@@ -478,17 +478,17 @@ public final class Printer extends BlockEntity {
         }
         return inventory;
     }
-    static boolean credit(List<ItemStack> slots,ItemStack sample,int remaining){
-        for(var stack:slots)if(remaining>0&&!stack.isEmpty()&&ItemStack.isSameItemSameTags(stack,sample)
-                &&stack.save(new CompoundTag()).getCompound("ForgeCaps").isEmpty()){
-            int take=Math.min(remaining,Math.max(0,stack.getMaxStackSize()-stack.getCount()));
-            stack.grow(take);remaining-=take;
+    private static final RefundPacking.Slots<ItemStack> REFUND_SLOTS=new RefundPacking.Slots<>(){
+        public boolean empty(ItemStack value){return value.isEmpty();}
+        public boolean merge(ItemStack into,ItemStack sample){
+            return ItemStack.isSameItemSameTags(into,sample)&&into.save(new CompoundTag()).getCompound("ForgeCaps").isEmpty();
         }
-        for(int i=0;i<slots.size()&&remaining>0;i++)if(slots.get(i).isEmpty()){
-            int take=Math.min(remaining,sample.getMaxStackSize());
-            var stack=sample.copy();stack.setCount(take);slots.set(i,stack);remaining-=take;
-        }
-        return remaining==0;
+        public int count(ItemStack value){return value.getCount();}
+        public int cap(ItemStack value){return value.getMaxStackSize();}
+        public ItemStack withCount(ItemStack value,int count){var copy=value.copy();copy.setCount(count);return copy;}
+    };
+    private static boolean credit(List<ItemStack> slots,ItemStack sample,int remaining){
+        return RefundPacking.add(slots,sample,remaining,REFUND_SLOTS);
     }
     void release(){
         if(dismantling)return;
