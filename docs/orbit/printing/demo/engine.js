@@ -24,7 +24,7 @@ const steel=solid(0x546783),white=solid(0xe0e9f6),pale=solid(0xabbdd3),dark=soli
 add(scene,new T.HemisphereLight(0xdbe9ff,0x8697bc,1.15));
 add(scene,new T.DirectionalLight(0xfff2e7,2.15),-24,52,34);
 add(scene,new T.DirectionalLight(0x86caff,2.6),10,25,-46);
-const coreLight=add(scene,new T.PointLight(0x35ceff,120,21,1.65),0,22,0),topLight=add(scene,new T.PointLight(0x369dff,230,22,1.5),0,31,0);
+const coreLight=add(scene,new T.PointLight(0x9cd1d1,120,21,1.65),0,22,0),topLight=add(scene,new T.PointLight(0xa2dddc,230,22,1.5),0,31,0);
 let seed=8147;function rnd(){seed=seed*16807%2147483647;return seed/2147483647}
 // The backdrop is screen-aligned. The measuring grid and all luminous geometry live in world space.
 const shader=(uniforms,frag,opts={})=>new T.ShaderMaterial({uniforms,vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'varying vec2 v;'+frag,...opts});
@@ -158,7 +158,7 @@ const beams=[0,1].map(i=>{
  float y=v.y*mix(6.04,96.,upper), x=(v.x-.5)*mix(10.,19.,upper);
  float r=mix(1.36-y*.117, .79+.039*y+1.22*smoothstep(4.,14.,y),upper);
  float pulse=.023*sin(y*2.-clock*9.)+.03*sin(clock*5.-y*.7);
- r*=.95+pulse;float d=abs(x)/min(3.85,r);
+ r*=.95+pulse;float d=abs(x)*2.35/min(3.85,r);
  float e=exp(-d*d*.47),f=pow(max(0.,1.-d*1.18),2.);
  float bands=.5+.5*sin(x*37./r+sin(x*20./r+clock*2.-y*.9)*2.+sin(y*1.75-clock*12.));
  float fil=pow(bands,5.)*(.66+.34*sin(x*4.-clock*13.+y*3.));
@@ -170,7 +170,7 @@ const beams=[0,1].map(i=>{
  c+=vec3(.02,.39,1.3)*exp(-strands*42.)*exp(-d*d*.32)*(.6+.4*cos(y*2.3-19.*clock+x*7.));
  c+=vec3(.002,.039,.35)*exp(-d*d*.18)*upper;
  float amp=(1.-smoothstep(head-1.,head,y+upper*7.))*(1.-smoothstep(.62,1.,v.y)*upper);
- gl_FragColor=vec4(c*power*amp*(1.-smoothstep(.64,1.,abs(v.x-.5)*2.)),1.);}`,{blending:T.AdditiveBlending,transparent:true,depthWrite:false,side:T.DoubleSide});
+ gl_FragColor=vec4(vec3(c.r*.9+c.b*.16,c.g*.7+c.b*.46,c.b*.64)*power*amp*(1.-smoothstep(.64,1.,abs(v.x-.5)*2.)),1.);}`,{blending:T.AdditiveBlending,transparent:true,depthWrite:false,side:T.DoubleSide});
  let o=mesh(scene,new T.PlaneGeometry(w,h),m,0,(i?27.5:20.46)+h/2,0);o.renderOrder=3;return o
 });
 const flares=[];
@@ -244,27 +244,27 @@ function streams(t,power){
    const tight=i<1060,spread=tight?.16:2.1;
    let drift=(.5-d)*spread;
    phi=(tight?Math.floor(i/2)/530:a)*tau+s*t*(tight?.335:.27+.15*e)+j*.88;
-   r=15.85+j*.49+drift+.26*sin(phi*3+t*.55);
+   r=15.35+j*.35+drift+.12*sin(phi*3+t*.55);
    let theta=phi+.16*sin(t*.32)+1.00-j*.48;
-   y=16+s*(5.76+9.18*cos(theta))+(c-.5)*spread;
-   pitch=-s*9.18*sin(theta)/r;
+   y=12+s*(.53+.23*cos(phi*3+.3*t))+(c-.5)*spread;
+   pitch=-s*.69*sin(phi*3+.3*t)/r;
    let phase=phi*5-s*t*3.04+j*.88;
    let wave=Math.pow(.5+.5*cos(phase),7);
    width=(tight?.049+.072*b*b:.035+.114*e*e)*(1+.5*wave);
    len=width*(tight?1.78+wave*2.15:1);
    lum=(tight?.51+.74*d:1.6*b*b+.09)+1.37*wave;
    if(tight&&sin(phase+.9)<-.37&&b<.73)continue;
-   color=wave>.89?0xe7faff:(j?(e>.2?0x4adbff:0x8caaff):(e>.2?0xb297ff:0x6d78ff));
+   color=wave>.89?0xe7faff:(j?(e>.2?0xa6e2e8:0x9ad2db):(e>.2?0xc5ffff:0x9ad6dd));
   }else{
    let pos=(a+t*(.062+.052*b))%1;
    phi=c*tau+t*(.24+.27*d)+pos*2.2;
    y=.1+32.8*pos;r=15.3+2.1*e;
    width=len=.04+.096*b*b;lum=(.46+1.08*sin(d*22+t*2.5)**2)*sin(pi*pos);
-   color=d>.5?0x65dfff:0xb39aff
+   color=d>.5?0x9fdce6:0xbfe6ec
   }
   dummy.position.set(r*sin(phi),y,r*cos(phi));
   dummy.rotation.set(0,phi,Math.atan(pitch),'YXZ');dummy.scale.set(len,width,width);dummy.updateMatrix();
-  flow.setMatrixAt(count,dummy.matrix);flow.setColorAt(count++,tint.set(color).multiplyScalar(lum*power*1.43))
+  flow.setMatrixAt(count,dummy.matrix);flow.setColorAt(count++,tint.set(color).multiplyScalar(lum*power*.74))
  }
  flow.count=count;flow.instanceMatrix.needsUpdate=true;if(count)flow.instanceColor.needsUpdate=true
 }

@@ -1,8 +1,12 @@
 {
-  "parent": "minecraft:block/orientable",
+  "parent": "minecraft:block/cube",
   "textures": {
-    "top": "void_aperture:block/orbit_panel",
-    "front": "void_aperture:block/orbit_lens_face",
-    "side": "void_aperture:block/orbit_panel"
+    "particle": "void_aperture:block/orbit_panel",
+    "up": "void_aperture:block/orbit_panel",
+    "down": "void_aperture:block/orbit_panel",
+    "north": "void_aperture:block/orbit_panel",
+    "east": "void_aperture:block/orbit_panel",
+    "west": "void_aperture:block/orbit_panel",
+    "south": "void_aperture:block/orbit_lens_face"
   }
 }

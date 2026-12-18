@@ -26,7 +26,7 @@ final class WormScreen extends AbstractContainerScreen<WormMenu> {
     private static final int[] BY = {191,67,139,67,139,191,164,164,191,89,89,211,211,211};
     private static final int[] BW = {79,54,54,54,54,79,54,54,112,22,22,79,79,112};
     private static final String[] TIPS = {
-        "先登记一端，再到另一端申请配对。重复按本端会取消登记。对端未加载只保存意向。",
+        "登记后，去自己的另一只虫洞配对。支持同维和跨维。重复按本端会取消登记。对端未加载只保存意向。",
         "仅暂停或恢复物品通道，不改变流体通道。",
         "仅暂停或恢复流体通道，不改变物品通道。",
         "暂停物品并结清在途后，才能改物品方向。",
@@ -68,7 +68,7 @@ final class WormScreen extends AbstractContainerScreen<WormMenu> {
 
     private String buttonText(int index) {
         return switch (index) {
-            case LINK -> menu.has(FIRST) ? "取消登记" : "登记 / 配对";
+            case LINK -> menu.has(FIRST) ? "取消登记" : menu.has(SECOND) ? "连接首端" : "登记首端";
             case ITEM_PAUSE -> menu.has(ITEM_STOP) ? "恢复物品" : "暂停物品";
             case FLUID_PAUSE -> menu.has(FLUID_STOP) ? "恢复流体" : "暂停流体";
             case ITEM_FLIP -> "物品换向";
@@ -93,7 +93,7 @@ final class WormScreen extends AbstractContainerScreen<WormMenu> {
             if (!menu.has(READY)) return "已配对 · 等待对端加载或就绪";
             return menu.bothStopped() ? "已配对 · 两路已暂停" : "已配对 · 两种介质各走一向";
         }
-        return menu.has(FIRST) ? "本端已登记 · 去另一端申请连线" : "尚未配对 · 先登记，再去另一端申请";
+        return menu.has(FIRST) ? "已登记 · 到另一只虫洞点连接首端" : menu.has(SECOND) ? "首端已登记 · 点击连接首端" : "先登记首端，再选另一只虫洞（可跨维）";
     }
 
     private String tankName() {
@@ -169,7 +169,7 @@ final class WormScreen extends AbstractContainerScreen<WormMenu> {
     }
 
     @Override protected void renderLabels(GuiGraphics g, int mouseX, int mouseY) {
-        text(g, "虫洞 · 跨维端点", 30, 10, 121, EDGE);
+        text(g, "虫洞 · 物流端点", 30, 10, 121, EDGE);
         right(g, "仅运介质 · 不传送玩家", 298, 10, 129, STEEL);
         boolean wait = menu.has(INTENT) || (menu.has(CONNECTED) && !menu.has(READY));
         int statusColor = wait ? ALERT : menu.has(CONNECTED) ? MINT : VIOLET;

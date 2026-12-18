@@ -74,6 +74,7 @@ final class OrbitVisuals {
         var sites=new ArrayList<Site>();
         if(machine.invalid==null){
             for(var station:machine.stations.values()){
+                if(station.printed)continue;
                 int installed=0;for(var arm:station.arms.keySet())installed|=bit(arm);
                 var pending=machine.expansionAppearance.get(station.origin);
                 sites.add(new Site(station.origin,station.layout,station,installed,pending==null?0:bit(pending)&~installed,station.epoch));

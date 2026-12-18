@@ -12,17 +12,21 @@ button,input{color:inherit;font:inherit;border:1px solid #38506c;border-radius:5
 nav{bottom:4%;left:5%;display:flex;gap:8px}nav button{background:#0c192bc9}button.sel{color:var(--ice);border-color:#4786a5}.guide{bottom:5%;right:4%;color:var(--dim);font-size:13px}#coordinates{right:4%;top:5%;text-align:right}
 @media(max-width:1060px){.guide,#coordinates{display:none}aside{gap:14px}}@media(max-width:760px){body{display:block;overflow:auto}#scene{height:59dvh}aside{padding:22px}header p,header small{display:none}nav{bottom:2%;width:92%;justify-content:center}nav button{font-size:12px;padding:7px}h1{font-size:20px}header{top:2%}}
 </style><body>
-<main id="scene"><header><small>VOID APERTURE　/　02</small><h1>穹轨折向阵</h1><p>方案二　·　核心打印演示</p></header><div id="coordinates"><small>29 × 33 × 29</small><p>向北展开 28 格</p></div>
+<main id="scene"><header><small>VOID APERTURE　/　02</small><h1>穹轨折向阵</h1><p>星轨方芯　·　核心打印演示</p></header><div id="coordinates"><small>29 × 33 × 29</small><p>沿朝向展开 28 格</p></div>
 <nav><button class="sel">全阵</button><button>俯视</button><button>定位核心</button><button id="turn">自转</button></nav><div class="guide">拖动旋转　滚轮缩放　右键交互</div></main>
 <aside>
-<div class="descr"><div><small>CONTROLLER　 /　01</small><h2>穹轨打印核心</h2><p>南侧底座 · 右键操作</p></div><img alt="核心" src="ICON"></div>
-<hr><section><div class="title"><h3>玩家背包</h3><p>持有 / 还需</p></div>
+<div class="descr"><div><small>CONTROLLER　 /　01</small><h2 id="stationName">穹轨打印核心</h2><p id="stationTip">施工 · 投影 · 维修</p></div><img id="face" alt="操作方块" src="ICON"></div>
+<button id="jump">预览成型主控器</button>
+<hr><section id="prodInfo" hidden><small>PRODUCTION   /   04</small><h3>四臂生产</h3>
+<p>在游戏里右击四向星图方块，主手持真实空腔专属材料，先点东臂投产。</p>
+<p>接入其他分臂后，可独立启停、投入样本、领取产物。退样前先暂停并清空库存。</p></section>
+<section id="bag"><div class="title"><h3>玩家背包</h3><p>持有 / 还需</p></div>
 <label class="row" style="--color:#72dcff"><b>实相框架</b><input value="686" min="0" max="2304" type="number"><span></span></label>
-<label class="row" style="--color:#caacff"><b>折向透镜</b><input value="32" min="0" max="2304" type="number"><span></span></label>
-<label class="row" style="--color:#ffc173"><b>分臂信标</b><input value="4" min="0" max="2304" type="number"><span></span></label>
+<label class="row" style="--color:#a9e7e9"><b>折向透镜</b><input value="32" min="0" max="2304" type="number"><span></span></label>
+<label class="row" style="--color:#d3faff"><b>分臂信标</b><input value="4" min="0" max="2304" type="number"><span></span></label>
 <div class="buttons"><button id="short">模拟缺料</button><button id="supply">补齐材料</button></div></section>
 <hr><section><div class="title"><strong id="status"></strong><small id="prog"></small></div><div id="bar"><i id="fill"></i></div><p id="msg" aria-live="polite"></p>
 <div class="buttons"><button id="main"></button></div>
 <div class="buttons"><button id="hide">收起投影</button><button id="reset">重新演示</button></div></section>
-<p>蓝色为结构投影，实心为已打印部件。核心独立放置，背包只扣除另外 722 件材料。</p>
+<p>此演示仅预览位置。游戏内生产与施工分别操作。核心独立放置，背包只扣除另外 722 件材料。</p>
 </aside><script>/*THREE*/</script><script>/*CODE*/</script></body></html>

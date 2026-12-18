@@ -1,0 +1,56 @@
+package dev.voidaperture.orbitprint;
+
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.MenuScreens;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
+
+@Mod.EventBusSubscriber(modid=OrbitPrint.ID,value=Dist.CLIENT,bus=Mod.EventBusSubscriber.Bus.MOD)
+public final class PrintScreen extends AbstractContainerScreen<PrintMenu> {
+    private static final String[] PHASE={"待机","投影中","打印中","已暂停","已成型"};
+    private static final String[] ACTION={"展开投影","开始打印","暂停打印","继续打印","核验结构"};
+    private static final String[] FACE={"北","东","南","西"};
+    private Button go,hide;
+    PrintScreen(PrintMenu m,Inventory inv,Component title){super(m,inv,title);imageWidth=236;imageHeight=166;}
+    @SubscribeEvent public static void setup(FMLClientSetupEvent e){
+        e.enqueueWork(()->MenuScreens.register(OrbitPrint.panel,PrintScreen::new));
+    }
+    private void send(int id){if(minecraft.gameMode!=null)minecraft.gameMode.handleInventoryButtonClick(menu.containerId,id);}
+    @Override protected void init(){
+        super.init();
+        go=addRenderableWidget(Button.builder(Component.empty(),b->send(menu.get(0))).bounds(leftPos+12,topPos+135,105,20).build());
+        hide=addRenderableWidget(Button.builder(Component.literal("收起投影"),b->send(5)).bounds(leftPos+121,topPos+135,103,20).build());
+    }
+    @Override public void render(GuiGraphics g,int x,int y,float t){
+        int state=menu.get(0);
+        go.setMessage(Component.literal(state==3&&menu.get(1)==Blueprint.SIZE?"重新成型":ACTION[state]));go.active=menu.get(3)!=0;
+        hide.active=go.active&&(state==1||state==3);
+        renderBackground(g);super.render(g,x,y,t);
+    }
+    @Override protected void renderBg(GuiGraphics g,float t,int x,int y){
+        int l=leftPos,h=topPos;
+        g.fill(l,h,l+236,h+166,0xff7995ab);g.fill(l+1,h+1,l+235,h+165,0xff172531);
+        g.fill(l+12,h+43,l+224,h+48,0xff354f61);
+        g.fill(l+12,h+43,l+12+212*menu.get(1)/Blueprint.SIZE,h+48,0xff7ae4db);
+    }
+    @Override protected void renderLabels(GuiGraphics g,int x,int y){
+        int mint=0xff89ecde,white=0xfff0fbff,soft=0xffb1cada;
+        g.drawString(font,"穹轨折向阵  /  "+PHASE[menu.get(0)],12,12,white,false);
+        g.drawString(font,"向"+FACE[menu.get(2)]+"展开 28 格",12,29,soft,false);
+        g.drawString(font,menu.get(1)+" / "+Blueprint.SIZE,150,29,mint,false);
+        g.drawString(font,"构件",12,57,soft,false);g.drawString(font,"背包",84,57,soft,false);g.drawString(font,"还需",151,57,soft,false);
+        for(var mat:Blueprint.Material.values()){
+            int i=mat.ordinal(),row=73+i*14,have=menu.get(i+4),need=menu.get(i+7);
+            g.drawString(font,mat.label,12,row,white,false);
+            g.drawString(font,""+have,84,row,white,false);
+            g.drawString(font,""+need,151,row,have>=need?mint:0xffffb572,false);
+        }
+        g.drawString(font,menu.get(3)==0?"仅放置者可以操作":menu.get(0)==4?"生产请右击上方横梁的穹轨主控器":"缺件可原位补回，也可从背包续打",12,117,soft,false);
+    }
+}

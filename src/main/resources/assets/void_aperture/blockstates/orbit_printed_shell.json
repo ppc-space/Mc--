@@ -1,7 +1,60 @@
 {
   "variants": {
-    "": {
-      "model": "void_aperture:block/orbit_printed_shell"
+    "skin=0": {
+      "model": "void_aperture:block/reality_frame"
+    },
+    "skin=1": {
+      "model": "void_aperture:block/orbit_lens",
+      "y": 0
+    },
+    "skin=2": {
+      "model": "void_aperture:block/orbit_lens",
+      "y": 90
+    },
+    "skin=3": {
+      "model": "void_aperture:block/orbit_lens",
+      "y": 180
+    },
+    "skin=4": {
+      "model": "void_aperture:block/orbit_lens",
+      "y": 270
+    },
+    "skin=5": {
+      "model": "void_aperture:block/orbit_beacon",
+      "y": 0
+    },
+    "skin=6": {
+      "model": "void_aperture:block/orbit_beacon",
+      "y": 90
+    },
+    "skin=7": {
+      "model": "void_aperture:block/orbit_beacon",
+      "y": 180
+    },
+    "skin=8": {
+      "model": "void_aperture:block/orbit_beacon",
+      "y": 270
+    },
+    "skin=9": {
+      "model": "void_aperture:block/vault"
+    },
+    "skin=10": {
+      "model": "void_aperture:block/rib"
+    },
+    "skin=11": {
+      "model": "void_aperture:block/current"
+    },
+    "skin=12": {
+      "model": "void_aperture:block/lock"
+    },
+    "skin=13": {
+      "model": "void_aperture:block/phase"
+    },
+    "skin=14": {
+      "model": "void_aperture:block/aether"
+    },
+    "skin=15": {
+      "model": "void_aperture:block/pupil"
     }
   }
 }

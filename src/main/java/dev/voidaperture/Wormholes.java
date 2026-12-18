@@ -78,7 +78,7 @@ final class Wormholes extends SavedData {
         a.buffer.addListener(ignored -> setDirty());
     }
     private void index(WormRoute r) {
-        if (nodes.get(r.first.id).dim == nodes.get(r.second.id).dim || nodes.get(r.first.id).recovery
+        if (r.first.id.equals(r.second.id) || nodes.get(r.first.id).recovery
                 || nodes.get(r.second.id).recovery || routes.putIfAbsent(r.id, r) != null
                 || byAnchor.putIfAbsent(r.first.id, r) != null || byAnchor.putIfAbsent(r.second.id, r) != null)
             throw new IllegalStateException("Invalid wormhole pairing");
@@ -189,6 +189,8 @@ final class Wormholes extends SavedData {
         TerminalRoutes.Target found = null;
         for (WormRoute route : List.copyOf(routes.values())) {
             if (preferred != null && !preferred.equals(route.id) || route.pending || !route.first.owner.equals(player.getUUID())) continue;
+            // A local pair has no remote dimension for the terminal.
+            if(level(server,route.first)==level(server,route.second))continue;
             Anchor local = level(server,route.first) == player.serverLevel() ? route.first
                     : level(server,route.second) == player.serverLevel() ? route.second : null;
             if (local == null || local.wall.pos().distSqr(terminal) > 25 || !check(server,route,player)) continue;
@@ -236,7 +238,7 @@ final class Wormholes extends SavedData {
                 | (linked && first == route.liquid.forward ? 64 : 0)
                 | (!linked || route.items.paused ? 128 : 0)
                 | (!linked || route.liquid.paused ? 256 : 0)
-                | (a.id.equals(n.selected.get(a.owner)) ? 512 : 0);
+                | (a.id.equals(n.selected.get(a.owner)) ? 512 : n.selected.containsKey(a.owner) && route==null ? 4096 : 0);
         return new View(flags, a.tank.amount(), a.tank.amount() == 0 ? 0 :
                 BuiltInRegistries.FLUID.getId(a.tank.contents().getFluid()),
                 linked ? route.items.last : 0, linked ? route.liquid.last : 0, a.tier().slots,
@@ -274,7 +276,7 @@ final class Wormholes extends SavedData {
         create(level, data, a, false);
         data.selected.remove(a.owner, a.id);
         if (!p.isCreative()) hand.shrink(1);
-        note(p,"原锚已升级 · 空手右击管理，需在另一维度再选一端");
+        note(p,"原锚已升级 · 空手右击管理，两端分别登记，可跨维");
     }
     static void create(ServerLevel level, ApertureManager data, Anchor a, boolean expanded) {
         create(level,data,a,expanded ? WormTier.EXPANDED : WormTier.BASIC);
@@ -360,7 +362,7 @@ final class Wormholes extends SavedData {
             note(p,"本机已扩至 18 格，不增加吞吐量");
             return;
         }
-        if (route == null) { note(p,"请先选定两个跨维端点"); return; }
+        if (route == null) { note(p,"请先选定两个虫洞端点"); return; }
         if (button == 5) {
             if (!route.stopped()) { note(p,"请先暂停两路"); return; }
             net.unlink(route);
@@ -387,24 +389,25 @@ final class Wormholes extends SavedData {
     }
     private void link(ServerPlayer p, Anchor a) {
         if (byAnchor.containsKey(a.id)) { note(p,"端点已有连接或意向"); return; }
-        var start = selected.remove(a.owner);
+        var start = selected.get(a.owner);
         if (start == null) {
             selected.put(a.owner, a.id);
-            note(p,"首端已选 · 默认物出液入。到另一维度选择第二端，/va cancel 取消");
+            note(p,"首端已选 · 默认物出液入。再选另一只自有虫洞（可跨维），/va cancel 取消");
             return;
         }
-        if (start.equals(a.id)) { note(p,"已取消首端登记"); return; }
+        if (start.equals(a.id)) { selected.remove(a.owner); note(p,"已取消首端登记"); return; }
         var n = nodes.get(start);
-        if (n == null || n.recovery || n.dim == p.serverLevel().dimension() || !a.owner.equals(n.anchor.owner)
-                || byAnchor.containsKey(n.anchor.id)) { note(p,"需另一维度的自有、空闲虫洞"); return; }
+        if (n == null || n.recovery || !a.owner.equals(n.anchor.owner)
+                || byAnchor.containsKey(n.anchor.id)) { selected.remove(a.owner,start); note(p,"首端已失效，请重新登记自有空闲虫洞"); return; }
         var route = new WormRoute(UUID.randomUUID(), n.anchor, a);
         index(route);
         route.runnable = check(p.getServer(), route, p);
         if (!routes.containsKey(route.id)) { note(p,"端点失效，请检查宿主"); return; }
+        selected.remove(a.owner,start);
         route.pending = !route.runnable;
         route.changed();
         setDirty();
-        note(p, route.pending ? "只登记了意向 · 端点未就绪，不扣货，不强载" : "跨维接通 · 首端送物、此端送液");
+        note(p, route.pending ? "只登记了意向 · 端点未就绪，不扣货，不强载" : "虫洞接通 · 首端送物、此端送液");
     }
 
     static int execute(ServerPlayer p, Anchor a, String op) {
@@ -414,7 +417,7 @@ final class Wormholes extends SavedData {
         var route = net.byAnchor.get(a.id);
         switch (op) {
             case "open" -> p.openMenu(new SimpleMenuProvider((id,inv,player) -> new WormMenu(id,inv,level,a),
-                    Component.literal("跨维虫洞")));
+                    Component.literal("虫洞物流")));
             case "link" -> action(p,a,0);
             case "unlink" -> action(p,a,5);
             case "pause", "resume" -> {

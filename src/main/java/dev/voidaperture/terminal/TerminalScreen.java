@@ -77,7 +77,7 @@ final class TerminalScreen extends AbstractContainerScreen<TerminalMenu>{
     @Override protected void renderLabels(GuiGraphics g,int px,int py){
         text(g,title,12,8,195,WHITE);text(g,k("area"),213,8,93,VIOLET);
         text(g,!menu.ready()?k("sync"):menu.active()?k("active"):menu.remote()?(menu.target()?k("linked"):k("waiting")):k("local"),
-                18,30,254,menu.active()?MINT:menu.target()?VIOLET:ALERT);
+                18,30,232,menu.active()?MINT:menu.target()?VIOLET:ALERT);
         text(g,k("count",menu.count()),257,30,57,SOFT);
         text(g,k("cursor"),14,51,128,WHITE);
         int[] xyz={menu.x(),menu.y(),menu.z()};
@@ -86,12 +86,12 @@ final class TerminalScreen extends AbstractContainerScreen<TerminalMenu>{
             text(g,Component.literal(Integer.toString(xyz[i])),56,67+i*20,55,WHITE);
         }
         var c=menu.cell()==null?k("empty"):TerminalModule.material(menu.cell()).getDescription();
-        text(g,k("cell",c),14,147,128,SOFT);
-        text(g,k("relative"),14,158,132,SOFT);
+        text(g,k("cell",c),14,145,128,SOFT);
+        text(g,k("relative"),14,156,132,SOFT);
         text(g,k("palette"),164,51,140,WHITE);
-        text(g,k("selected",TerminalModule.material(menu.selection()).getDescription(),menu.supply()),162,139,143,MINT);
+        text(g,k("selected",TerminalModule.material(menu.selection()).getDescription(),menu.supply()),162,138,143,MINT);
         text(g,k("unsupported"),162,151,144,ALERT);
-        text(g,k("exclusives"),162,160,144,SOFT);
+
         text(g,menu.feedback(),12,195,W-24,menu.feedbackFailed()?ALERT:MINT);
     }
 }

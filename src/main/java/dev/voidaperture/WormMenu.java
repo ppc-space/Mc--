@@ -15,7 +15,7 @@ import net.minecraft.world.item.Items;
 /** Local stock only; cross-dimensional state is a bounded, read-only snapshot. */
 final class WormMenu extends AbstractContainerMenu {
     static final int SYNC = 1, EXPANDED = 2, CONNECTED = 4, INTENT = 8, READY = 16,
-            ITEM_OUT = 32, FLUID_OUT = 64, ITEM_STOP = 128, FLUID_STOP = 256, FIRST = 512, MAY_BULK = 1024, TIER_ENABLED = 2048;
+            ITEM_OUT = 32, FLUID_OUT = 64, ITEM_STOP = 128, FLUID_STOP = 256, FIRST = 512, MAY_BULK = 1024, TIER_ENABLED = 2048, SECOND = 4096;
     static final int LINK = 0, ITEM_PAUSE = 1, FLUID_PAUSE = 2, ITEM_FLIP = 3, FLUID_FLIP = 4,
             UNLINK = 5, FILL_TANK = 6, DRAIN_TANK = 7, EXPAND = 8,
             PAGE_LEFT = 9, PAGE_RIGHT = 10, BULK_MODE = 11, BULK_COMMIT = 12, TIER_UP = 13;

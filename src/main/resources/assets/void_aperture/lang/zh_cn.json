@@ -1,4 +1,8 @@
 {
+  "block.void_aperture.orbit_command": "穹轨主控器",
+  "black_hole_compass.void_aperture.help1": "指向本维度最近的自有、已开放拟似黑洞",
+  "black_hole_compass.void_aperture.help2": "手持右击空气查询，或放在地上空手右击",
+  "black_hole_compass.void_aperture.help3": "灰点表示无目标。无需装在洞或虫洞上。",
   "item.void_aperture.stable_shard": "稳定碎片",
   "item.void_aperture.assimilated_shard": "同化碎片",
   "item.void_aperture.crystal": "晶",

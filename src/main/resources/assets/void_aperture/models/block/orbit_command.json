@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "side": "void_aperture:block/orbit_command",
+    "top": "void_aperture:block/orbit_command_top",
+    "bottom": "void_aperture:block/lock"
+  }
+}

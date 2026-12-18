@@ -35,6 +35,32 @@ import net.minecraftforge.items.IItemHandler;
 import net.minecraftforge.registries.*;
 
 public final class OrbitMachine extends SavedData {
+    /** R5 stored production by the detached pedestal position. Move its single ledger in place. */
+    public static boolean moveLegacyCommand(ServerLevel level,UUID owner,BlockPos oldPos,BlockPos newPos){
+        var data=get(level);
+        if(data.invalid!=null)return false;
+        var old=data.stations.get(oldPos);
+        if(old==null||!old.printed||!old.legacyPedestal||!old.owner.equals(owner))return true;
+        if(data.stations.containsKey(newPos)||data.claims.containsKey(newPos)
+                ||data.constructionPermits.containsKey(newPos)||data.claims.get(oldPos)!=old)return false;
+        var moved=new Station(old.id,owner,newPos.immutable(),old.layout);
+        moved.printed=true;moved.arms.putAll(old.arms);moved.epoch=old.epoch+1;
+        data.stations.remove(oldPos);data.claims.remove(oldPos);
+        data.cachedChunks.remove(old);data.verified.clear();
+        data.stations.put(moved.origin,moved);data.installClaims(moved);data.dirty=true;data.setDirty();
+        return true;
+    }
+    /** An assembled printer opens the existing four-arm production menu at its own terminal. */
+    public static void openCommand(ServerLevel level,ServerPlayer player,BlockPos pos){
+        if(!may(level,player,pos)||!loaded(level,pos))return;
+        if(command(level,pos,player.getUUID())==null){
+            player.displayClientMessage(Component.literal("仅机主可操作，请确认整机已成型并加载"),true);return;
+        }
+        OrbitMenu.open(level,player,pos);
+    }
+    static dev.voidaperture.orbitprint.Printer command(ServerLevel l,BlockPos pos,UUID owner){
+        return dev.voidaperture.orbitprint.Printer.attached(l,pos,owner);
+    }
     static final DeferredRegister<Block> BLOCKS = DeferredRegister.create(ForgeRegistries.BLOCKS, VoidAperture.ID);
     private static final DeferredRegister<BlockEntityType<?>> ENTITIES = DeferredRegister.create(ForgeRegistries.BLOCK_ENTITY_TYPES,VoidAperture.ID);
     static final RegistryObject<Block> CORE = BLOCKS.register("orbit_controller",Core::new);
@@ -58,6 +84,7 @@ public final class OrbitMachine extends SavedData {
         final UUID id, owner;
         final BlockPos origin;
         final Layout layout;
+        boolean printed,legacyPedestal;
         long epoch;
         int workSinceDisplay,waitPower,waitPrice; // transient telemetry only; not an authorization or production input
         final EnumMap<Arm,ArmState> arms=new EnumMap<>(Arm.class);
@@ -78,10 +105,10 @@ public final class OrbitMachine extends SavedData {
     boolean dirty=true;
     static OrbitMachine get(ServerLevel l){return l.getDataStorage().computeIfAbsent(OrbitMachine::load, OrbitMachine::new,"void_aperture_orbit");}
     public static boolean claimed(ServerLevel l,BlockPos p){var d=get(l);return d.invalid!=null||d.claims.containsKey(p);}
-    public static boolean controller(BlockState s){return s.is(CORE.get());}
+    public static boolean controller(BlockState s){return s.is(CORE.get())||dev.voidaperture.orbitprint.OrbitPrint.isConsole(s);}
     static BlockPos pos(OrbitShape.Point p){return new BlockPos(p.x(),p.y(),p.z());}
     static OrbitShape.Point pt(BlockPos p){return new OrbitShape.Point(p.getX(),p.getY(),p.getZ());}
-    static BlockPos portPos(Station s,Arm arm){return s.origin.offset(pos(s.layout.beacon(arm)));}
+    static BlockPos portPos(Station s,Arm arm){return s.printed?s.origin:s.origin.offset(pos(s.layout.beacon(arm)));}
     static boolean loaded(ServerLevel l,BlockPos p){return l.getChunkSource().getChunkNow(p.getX()>>4,p.getZ()>>4)!=null;}
     static boolean invalidPosition(ServerLevel l, BlockPos p){return !loaded(l,p)||!MachineBoundary.permits(l,p);}
     boolean foreign(ServerLevel l,BlockPos p,Station s){
@@ -91,6 +118,15 @@ public final class OrbitMachine extends SavedData {
         return false;
     }
     OrbitShape.Assembly audit(ServerLevel l,Station s,Set<Arm> arms){
+        if(s.printed){
+            var printer=command(l,s.origin,s.owner);
+            boolean ready=printer!=null&&printer.verifyProduction(at->!invalidPosition(l,at)
+                &&l.getWorldBorder().isWithinBounds(at)&&!foreign(l,at,s));
+            var result=new OrbitShape.Check(ready?OrbitShape.Status.READY:OrbitShape.Status.WRONG_BLOCK,pt(s.origin));
+            var selected=new EnumMap<Arm,OrbitShape.Check>(Arm.class);
+            for(var a:arms)selected.put(a,result);
+            return new OrbitShape.Assembly(result,selected);
+        }
         return s.layout.audit(new OrbitForgeWorld(l,CORE.get(),WarehouseBlocks.FRAME.get(),LENS.get(),BEACON.get(),p->foreign(l,p,s)),pt(s.origin),arms);
     }
     static boolean may(ServerLevel l,ServerPlayer p,BlockPos target){
@@ -98,6 +134,10 @@ public final class OrbitMachine extends SavedData {
             p.distanceToSqr(target.getX()+0.5,target.getY()+0.5,target.getZ()+0.5)<=36 && l.mayInteract(p,target);
     }
     boolean hasBuildRights(ServerLevel l,Station s,ServerPlayer p,Arm arm){
+        if(s.printed){
+            var printer=command(l,s.origin,p.getUUID());
+            return printer!=null&&printer.verifyProduction(at->l.mayInteract(p,at));
+        }
         for(var cell:s.layout.cells(Set.of(arm))) if(!l.mayInteract(p,s.origin.offset(pos(cell.point()))))return false;
         return true;
     }
@@ -148,6 +188,7 @@ public final class OrbitMachine extends SavedData {
         if(!BuildPrinter.AVAILABLE||invalid!=null||p.isCreative()||!may(l,p,origin)||invalidPosition(l,origin)
             ||!l.getBlockState(origin).is(CORE.get()))return null;
         var station=stations.get(origin);
+        if(station!=null&&station.printed)return null;
         var layout=station==null?Layout.COMPACT_V3:station.layout;
         if(!layout.aligned(pt(origin)))return null;
         UUID actor=p.getUUID();
@@ -158,6 +199,7 @@ public final class OrbitMachine extends SavedData {
     BuildPrinter.Blueprint layerPlan(ServerLevel l,ServerPlayer p,BlockPos origin){
         if(invalid!=null||!may(l,p,origin)||invalidPosition(l,origin)||!l.getBlockState(origin).is(CORE.get()))return null;
         var station=stations.get(origin);
+        if(station!=null&&station.printed)return null;
         // An unformed site gets only its authorized starter. The read-only tool cannot register a permit.
         if(station==null)return printPlan(l,p,origin,Arm.E);
         if(!station.owner.equals(p.getUUID())||!station.layout.aligned(pt(origin)))return null;
@@ -190,10 +232,15 @@ public final class OrbitMachine extends SavedData {
         if(invalid!=null||BuildPrinter.activeAt(l,origin)||!may(l,p,origin)||invalidPosition(l,origin))return false;
         Station s=stations.get(origin);
         boolean initial=s==null;
+        boolean printed=dev.voidaperture.orbitprint.OrbitPrint.isConsole(l.getBlockState(origin));
+        if(!initial&&s.printed!=printed||printed&&command(l,origin,p.getUUID())==null)return false;
         var permit=constructionPermits.get(origin);
         if(initial&&permit!=null&&(!p.getUUID().equals(permit.owner)||!permit.serial.equals(serial(l,proof))))return false;
         if(initial && arm!=Arm.E || !initial && (!s.owner.equals(p.getUUID()) || s.arms.containsKey(arm)))return false;
-        if(initial) s=new Station(UUID.randomUUID(),p.getUUID(),origin.immutable());
+        if(initial){
+            s=new Station(UUID.randomUUID(),p.getUUID(),origin.immutable());
+            s.printed=printed;
+        }
         if(!audit(l,s,Set.of(arm)).permits(arm)||!hasBuildRights(l,s,p,arm))return false;
         if(initial && !OrbitForgeBoundary.spendHeartProof(l,origin,proof,s.id))return false;
         s.arms.put(arm,new ArmState(Ledger.fresh(new Identity(s.id,arm,0)),true));
@@ -202,6 +249,11 @@ public final class OrbitMachine extends SavedData {
         installClaims(s); s.epoch++; dirty=true; setDirty();return true;
     }
     void installClaims(Station s){
+        if(s.printed){
+            var previous=claims.putIfAbsent(s.origin,s);
+            if(previous!=null&&previous!=s)throw new IllegalArgumentException("Conflicting production console");
+            return;
+        }
         for(var cell:s.layout.cells(s.arms.keySet())) {
             var p=s.origin.offset(pos(cell.point()));var old=claims.putIfAbsent(p,s);
             if(old!=null&&old!=s)throw new IllegalArgumentException("Orbit claims overlap");
@@ -212,18 +264,21 @@ public final class OrbitMachine extends SavedData {
         var d=new OrbitMachine();
         try {
             int schema=tag.getInt("schema");
-            if((schema!=1&&schema!=2)||!tag.contains("stations",Tag.TAG_LIST))throw new IllegalArgumentException();
+            if((schema!=1&&schema!=2&&schema!=3)||!tag.contains("stations",Tag.TAG_LIST))throw new IllegalArgumentException();
             for(Tag t:tag.getList("stations",Tag.TAG_COMPOUND)){
                 var n=(CompoundTag)t;
-                if(schema==1&&n.contains("layout")||schema==2&&!n.contains("layout",Tag.TAG_INT))
+                if(schema==1&&n.contains("layout")||schema>=2&&!n.contains("layout",Tag.TAG_INT))
                     throw new IllegalArgumentException("Invalid Orbit layout tag");
                 var layout=schema==1?Layout.LEGACY_V2:Layout.byId(n.getInt("layout"));
                 var s=new Station(n.getUUID("id"),n.getUUID("owner"),BlockPos.of(n.getLong("origin")),layout);
+                if(n.contains("printed")&&(schema<3||!n.contains("printed",Tag.TAG_BYTE)||n.getByte("printed")!=1))
+                    throw new IllegalArgumentException("Invalid printed station tag");
+                s.printed=n.getBoolean("printed");s.legacyPedestal=s.printed&&!n.getBoolean("embedded");
                 for(Tag a:n.getList("arms",Tag.TAG_COMPOUND)){
                     var r=(CompoundTag)a;var ledger=OrbitLedgerCodec.load(r.getCompound("ledger"));
                     if(!s.id.equals(ledger.port().structure())||s.arms.put(ledger.port().arm(),new ArmState(ledger,r.getBoolean("enabled")))!=null)throw new IllegalArgumentException();
                 }
-                if(!s.layout.aligned(pt(s.origin))||!s.arms.containsKey(Arm.E)||d.stations.put(s.origin,s)!=null)throw new IllegalArgumentException();
+                if(!s.printed&&!s.layout.aligned(pt(s.origin))||!s.arms.containsKey(Arm.E)||d.stations.put(s.origin,s)!=null)throw new IllegalArgumentException();
                 d.installClaims(s);
             }
         } catch(RuntimeException e){ d.stations.clear();d.claims.clear();d.ports.clear();d.invalid=tag.copy(); }
@@ -232,13 +287,13 @@ public final class OrbitMachine extends SavedData {
     @Override public CompoundTag save(CompoundTag tag){
         if(invalid!=null)return invalid.copy();
         var list=new ListTag();for(var s:stations.values()){
-            var n=new CompoundTag();n.putUUID("owner",s.owner);n.putUUID("id",s.id);n.putLong("origin",s.origin.asLong());n.putInt("layout",s.layout.id);
+            var n=new CompoundTag();n.putUUID("owner",s.owner);n.putUUID("id",s.id);n.putLong("origin",s.origin.asLong());n.putInt("layout",s.layout.id);if(s.printed){n.putBoolean("printed",true);n.putBoolean("embedded",!s.legacyPedestal);}
             var arms=new ListTag();for(var a:s.arms.values()){
                 var r=new CompoundTag();r.put("ledger",OrbitLedgerCodec.save(a.ledger));r.putBoolean("enabled",a.enabled);arms.add(r);
             }
             n.put("arms",arms);list.add(n);
         }
-        tag.putInt("schema",2);tag.put("stations",list);return tag;
+        tag.putInt("schema",stations.values().stream().anyMatch(s->s.printed)?3:2);tag.put("stations",list);return tag;
     }
     static boolean itemAllowed(ItemStack item){return OrbitResourcePolicy.itemAllowed(item);}
     static boolean fluidAllowed(FluidStack f){return OrbitResourcePolicy.fluidAllowed(f);}
@@ -256,6 +311,7 @@ public final class OrbitMachine extends SavedData {
             &&audit(l,s,Set.of(k.arm)).permits(k.arm);
     }
     static List<Set<Long>> chunks(Station station) {
+        if(station.printed)return Collections.nCopies(4,Set.of(net.minecraft.world.level.ChunkPos.asLong(station.origin)));
         var origin=station.origin;
         var out=new ArrayList<Set<Long>>();
         for(var arm:Arm.values()) {
@@ -285,7 +341,9 @@ public final class OrbitMachine extends SavedData {
         int fluidPrice=FoldWorldProfile.orbitFluidPrice(l);
         for(var s:d.stations.values()) {
             s.waitPower=0;
+            Boolean printedAudit=null;
             s.waitPrice=0;
+            if(s.printed&&command(l,s.origin,s.owner)==null)continue;
             for(var entry:s.arms.entrySet()){
                 var a=entry.getValue();var arm=entry.getKey();var sample=a.ledger.sample();
                 if(!a.enabled||sample==null||sample.capacity()-a.ledger.buffer()<sample.batch()||seats>=4)continue;
@@ -295,8 +353,12 @@ public final class OrbitMachine extends SavedData {
                     metered&&owner.serverLevel()!=l||!l.mayInteract(owner,s.origin)||!l.mayInteract(owner,portPos(s,arm)))continue;
                 var k=new PortKey(s,arm);
                 if(!chunksLoaded(l,d.cachedChunks.computeIfAbsent(s,v->chunks(s)).get(arm.ordinal()))){d.verified.remove(k);continue;}
-                if(a.ledger.progress()+1==OrbitProduction.PERIOD || now%20==0 || !d.verified.containsKey(k))
-                    d.verified.put(k,d.audit(l,s,Set.of(arm)).permits(arm));
+                if(a.ledger.progress()+1==OrbitProduction.PERIOD || now%20==0 || !d.verified.containsKey(k)){
+                    if(s.printed){
+                        if(printedAudit==null)printedAudit=d.audit(l,s,Set.of(arm)).permits(arm);
+                        d.verified.put(k,printedAudit);
+                    }else d.verified.put(k,d.audit(l,s,Set.of(arm)).permits(arm));
+                }
                 if(!Boolean.TRUE.equals(d.verified.get(k)))continue;
                 if(metered){
                     int fee=FoldOrbitWork.fee(sample,fluidPrice);
@@ -326,8 +388,22 @@ public final class OrbitMachine extends SavedData {
     static void recordVisualWork(Station station,Arm arm){station.workSinceDisplay|=1<<arm.ordinal();}
     private static void broken(BlockEvent.BreakEvent e){if(e.getLevel() instanceof ServerLevel l){var d=get(l);var s=d.claims.get(e.getPos());if(s!=null){d.dirty=true;s.epoch++;}}}
     private static void placed(BlockEvent.EntityPlaceEvent e){if(e.getLevel() instanceof ServerLevel l){var d=get(l);var s=d.claims.get(e.getPos());if(s!=null){d.dirty=true;s.epoch++;}}}
+    boolean commandAction(ServerLevel l,ServerPlayer p,Station station,Arm arm,int op){
+        if(!station.printed||!station.owner.equals(p.getUUID())||!station.arms.containsKey(arm)
+            ||command(l,station.origin,p.getUUID())==null)return false;
+        var at=station.origin;var key=new PortKey(station,arm);var hand=p.getMainHandItem();
+        return switch(op){
+            case 0->sample(l,p,at,Direction.UP,hand,key);
+            case 1->withdrawManual(l,p,at,OrbitForgeWorld.direction(arm),hand,key);
+            case 2->retire(l,p,at,Direction.UP,hand,key);
+            default->false;
+        };
+    }
     static boolean sample(ServerLevel l,ServerPlayer p,BlockPos at,Direction face,ItemStack hand) {
-        var d=get(l);var k=d.ports.get(at); if(face!=Direction.UP||k==null||!may(l,p,at)||!p.getUUID().equals(k.station.owner)||!d.gate(l,k))return false;
+        var d=get(l);return sample(l,p,at,face,hand,d.ports.get(at));
+    }
+    private static boolean sample(ServerLevel l,ServerPlayer p,BlockPos at,Direction face,ItemStack hand,PortKey k){
+        var d=get(l); if(face!=Direction.UP||k==null||!may(l,p,at)||!p.getUUID().equals(k.station.owner)||!d.gate(l,k))return false;
         var arm=k.station.arms.get(k.arm); if(arm.ledger.sample()!=null||hand.isEmpty()||arm.ledger.port().version()==Long.MAX_VALUE)return false;
         Sample s=OrbitForgeBoundary.item(hand,OrbitMachine::itemAllowed);
         ItemStack returned=ItemStack.EMPTY;
@@ -341,7 +417,10 @@ public final class OrbitMachine extends SavedData {
         k.station.arms.put(k.arm,new ArmState(next,arm.enabled));d.setDirty();return true;
     }
     static boolean withdrawManual(ServerLevel l,ServerPlayer p,BlockPos at,Direction face,ItemStack hand){
-        var d=get(l);var k=d.ports.get(at);
+        var d=get(l);return withdrawManual(l,p,at,face,hand,d.ports.get(at));
+    }
+    private static boolean withdrawManual(ServerLevel l,ServerPlayer p,BlockPos at,Direction face,ItemStack hand,PortKey k){
+        var d=get(l);
         if(k==null||face!=OrbitForgeWorld.direction(k.arm)||!may(l,p,at)||!p.getUUID().equals(k.station.owner)||!d.gate(l,k))return false;
         var arm=k.station.arms.get(k.arm);var s=arm.ledger.sample();if(s==null)return false;
         if(s.medium()==Medium.FLUID && hand.is(Items.BUCKET)&&hand.getCount()==1&&!hand.hasTag()&&arm.ledger.buffer()>=1000){
@@ -358,7 +437,10 @@ public final class OrbitMachine extends SavedData {
         k.station.arms.put(k.arm,new ArmState(take.next(),arm.enabled));d.setDirty();return true;
     }
     static boolean retire(ServerLevel l,ServerPlayer p,BlockPos at,Direction face,ItemStack hand){
-        var d=get(l);var k=d.ports.get(at);
+        var d=get(l);return retire(l,p,at,face,hand,d.ports.get(at));
+    }
+    private static boolean retire(ServerLevel l,ServerPlayer p,BlockPos at,Direction face,ItemStack hand,PortKey k){
+        var d=get(l);
         if(k==null||face!=Direction.UP||!may(l,p,at)||!p.getUUID().equals(k.station.owner)||!d.gate(l,k))return false;
         var arm=k.station.arms.get(k.arm);var s=arm.ledger.sample();
         if(s==null||arm.enabled||arm.ledger.buffer()!=0)return false;

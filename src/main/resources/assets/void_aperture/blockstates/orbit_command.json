@@ -1,0 +1,52 @@
+{
+  "variants": {
+    "skin=0": {
+      "model": "void_aperture:block/reality_frame"
+    },
+    "skin=1": {
+      "model": "void_aperture:block/orbit_command"
+    },
+    "skin=2": {
+      "model": "void_aperture:block/orbit_command"
+    },
+    "skin=3": {
+      "model": "void_aperture:block/orbit_command"
+    },
+    "skin=4": {
+      "model": "void_aperture:block/orbit_command"
+    },
+    "skin=5": {
+      "model": "void_aperture:block/orbit_command"
+    },
+    "skin=6": {
+      "model": "void_aperture:block/orbit_command"
+    },
+    "skin=7": {
+      "model": "void_aperture:block/orbit_command"
+    },
+    "skin=8": {
+      "model": "void_aperture:block/orbit_command"
+    },
+    "skin=9": {
+      "model": "void_aperture:block/orbit_command"
+    },
+    "skin=10": {
+      "model": "void_aperture:block/orbit_command"
+    },
+    "skin=11": {
+      "model": "void_aperture:block/orbit_command"
+    },
+    "skin=12": {
+      "model": "void_aperture:block/orbit_command"
+    },
+    "skin=13": {
+      "model": "void_aperture:block/orbit_command"
+    },
+    "skin=14": {
+      "model": "void_aperture:block/orbit_command"
+    },
+    "skin=15": {
+      "model": "void_aperture:block/orbit_command"
+    }
+  }
+}

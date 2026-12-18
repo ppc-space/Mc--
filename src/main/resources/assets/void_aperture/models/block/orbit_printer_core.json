@@ -1,3 +1,8 @@
 {
-  "parent": "void_aperture:block/orbit_controller"
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "side": "void_aperture:block/orbit_printer_shell",
+    "top": "void_aperture:block/orbit_printer_cap",
+    "bottom": "void_aperture:block/orbit_silver_cap"
+  }
 }

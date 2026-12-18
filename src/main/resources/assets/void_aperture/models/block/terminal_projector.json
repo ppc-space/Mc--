@@ -1,11 +1,11 @@
 {
   "textures": {
-    "particle": "minecraft:block/polished_deepslate",
-    "rim": "minecraft:block/cut_copper",
-    "shell": "minecraft:block/polished_deepslate",
-    "armor": "minecraft:block/obsidian",
-    "core": "minecraft:block/amethyst_block",
-    "light": "minecraft:block/sea_lantern"
+    "particle": "void_aperture:block/projector/terminal_shell",
+    "rim": "void_aperture:block/projector/terminal_rim",
+    "shell": "void_aperture:block/projector/terminal_shell",
+    "armor": "void_aperture:block/projector/terminal_armor",
+    "core": "void_aperture:block/projector/terminal_core",
+    "light": "void_aperture:block/projector/terminal_light"
   },
   "elements": [
     {

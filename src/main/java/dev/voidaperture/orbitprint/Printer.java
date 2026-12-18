@@ -22,39 +22,63 @@ import static dev.voidaperture.orbitprint.Blueprint.*;
 public final class Printer extends BlockEntity {
     enum Phase { IDLE, PREVIEW, PRINTING, PAUSED, FORMED }
     Phase phase=Phase.IDLE;
-    final BitSet built=new BitSet(SIZE);
+    final BitSet built=new BitSet(SIZE),manual=new BitSet(SIZE);
+    int turns;
+    String heading(){return switch(turns){case 1->"东";case 2->"南";case 3->"西";default->"北";};}
+    boolean controls(Player p){return p.mayBuild()&&level.mayInteract(p,worldPosition)&&(owner==null||p.getUUID().equals(owner));}
     UUID station=UUID.randomUUID();
     private UUID owner;
     long formedAt;
     private long nextCheck;
     private boolean checked;
+    private boolean migrateConsole;
     Printer(BlockPos pos,BlockState state){super(OrbitPrint.printerType,pos,state);}
     @Override public boolean onlyOpCanSetNbt(){return true;}
-    @Override public AABB getRenderBoundingBox(){return new AABB(worldPosition).inflate(19,124,31);}
-    // 核心在南侧塔脚。把以中轴为原点的蓝图向北平移 14 格，让成型后的核心仍可交互。
-    static BlockPos target(BlockPos origin,int index){
-        Cell c=PLAN.get(index);return origin.offset(c.x(),c.y(),c.z()-14);
+    @Override public AABB getRenderBoundingBox(){return new AABB(worldPosition).inflate(32,124,32);}
+    // Old stations without Turns keep their north-facing coordinates.
+    static BlockPos offset(BlockPos origin,int turns,int x,int y,int z){
+        return origin.offset(rotatedX(turns,x,z),y,rotatedZ(turns,x,z));
     }
-    BlockPos target(int index){return target(worldPosition,index);}
+    static BlockPos target(BlockPos origin,int index,int turns){
+        if(index>=SIZE){
+            var v=VOLUME.get(index-SIZE);return offset(origin,turns,v.x(),v.y(),v.z()-14);
+        }
+        Cell c=PLAN.get(index);return offset(origin,turns,c.x(),c.y(),c.z()-14);
+    }
+    BlockPos target(int index){return target(worldPosition,index,turns);}
+    BlockPos center(){return offset(worldPosition,turns,0,0,-14);}
     static Item item(Material m){
         Item i=ForgeRegistries.ITEMS.getValue(OrbitPrint.id(m.path));return i==Items.AIR?null:i;
     }
+    static BlockState materialState(int slot,int turns){
+        Cell c=PLAN.get(slot);
+        if(!(item(c.material()) instanceof BlockItem bi))return null;
+        var state=bi.getBlock().defaultBlockState();
+        var facing=net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING;
+        if(!state.hasProperty(facing))return state;
+        Direction d=c.x()<0?Direction.WEST:c.x()>0?Direction.EAST:c.z()<0?Direction.NORTH:Direction.SOUTH;
+        for(int i=0;i<turns;i++)d=d.getClockWise();
+        return state.setValue(facing,d);
+    }
     void claim(Player p){if(owner==null){owner=p.getUUID();setChanged();}}
     private CompoundTag display(CompoundTag t){
-        t.putString("Phase",phase.name());t.putLongArray("Built",built.toLongArray());t.putLong("FormedAt",formedAt);return t;
+        t.putInt("Turns",turns);t.putLongArray("Manual",manual.toLongArray());t.putString("Phase",phase.name());t.putLongArray("Built",built.toLongArray());t.putLong("FormedAt",formedAt);return t;
     }
     @Override public CompoundTag getUpdateTag(){return display(new CompoundTag());}
     @Override public ClientboundBlockEntityDataPacket getUpdatePacket(){return ClientboundBlockEntityDataPacket.create(this);}
     @Override protected void saveAdditional(CompoundTag t){
-        super.saveAdditional(t);display(t);t.putUUID("Station",station);if(owner!=null)t.putUUID("Owner",owner);
+        super.saveAdditional(t);t.putBoolean("EmbeddedConsole",!migrateConsole);t.putBoolean("ConfirmVolume",needsConfirmation);display(t);t.putUUID("Station",station);if(owner!=null)t.putUUID("Owner",owner);
     }
     @Override public void load(CompoundTag t){
         super.load(t);
         try{phase=Phase.valueOf(t.getString("Phase"));}catch(IllegalArgumentException e){phase=Phase.IDLE;}
         built.clear();built.or(BitSet.valueOf(t.getLongArray("Built")));built.clear(SIZE,Math.max(SIZE,built.length()));
+        turns=t.getInt("Turns")&3;manual.clear();manual.or(BitSet.valueOf(t.getLongArray("Manual")));manual.and(built);
         formedAt=t.getLong("FormedAt");
+        needsConfirmation=t.getBoolean("ConfirmVolume");resetShell=phase==Phase.PAUSED;
         if(t.hasUUID("Station"))station=t.getUUID("Station");
         if(t.hasUUID("Owner"))owner=t.getUUID("Owner");
+        migrateConsole=t.hasUUID("Station")&&!t.getBoolean("EmbeddedConsole");
         checked=false;nextCheck=0;
     }
     private void sync(){
@@ -64,9 +88,10 @@ public final class Printer extends BlockEntity {
         if(p!=null)p.displayClientMessage(Component.literal("穹轨折向阵 · "+msg),false);
     }
     private void pause(Player p,String why){
-        phase=Phase.PAUSED;sync();tell(p,why+"。处理后右键核心续打。");
+        if(phase==Phase.FORMED)resetShell=true;
+        phase=Phase.PAUSED;sync();tell(p,why+"。处理后在核心面板继续打印。");
     }
-    private int[] count(Player p){
+    int[] count(Player p){
         int[] have=new int[3];
         for(var m:Material.values()){
             Item it=item(m);
@@ -86,21 +111,48 @@ public final class Printer extends BlockEntity {
     }
     private boolean loaded(){
         for(int x:new int[]{-14,0,14})for(int z:new int[]{-28,-14,0})
-            if(!level.hasChunkAt(worldPosition.offset(x,0,z)))return false;
+            if(!level.hasChunkAt(offset(worldPosition,turns,x,0,z)))return false;
         return true;
     }
     private boolean ours(int index){
         BlockPos at=target(index);
-        return level.getBlockState(at).is(OrbitPrint.part)&&level.getBlockEntity(at) instanceof Member m&&m.belongs(this,index);
+        return (level.getBlockState(at).is(OrbitPrint.part)||index==CONSOLE&&OrbitPrint.isConsole(level.getBlockState(at)))&&level.getBlockEntity(at) instanceof Member m&&m.belongs(this,index);
+    }
+    public static Printer attached(ServerLevel world,BlockPos pos,UUID expectedOwner){
+        if(!world.hasChunkAt(pos)||!OrbitPrint.isConsole(world.getBlockState(pos))
+            ||!(world.getBlockEntity(pos) instanceof Member m))return null;
+        Printer p=m.controller();
+        return p!=null&&p.phase==Phase.FORMED&&p.owner!=null&&p.owner.equals(expectedOwner)
+            &&p.built.cardinality()==SIZE&&p.loaded()?p:null;
+    }
+    public boolean verifyProduction(java.util.function.Predicate<BlockPos> permitted){
+        if(phase!=Phase.FORMED||!loaded()||!permitted.test(worldPosition))return false;
+        for(int i=0;i<TOTAL;i++){
+            var at=target(i);
+            if(!permitted.test(at))return false;
+            if(ours(i))continue;
+            if(i>=SIZE||!manual.get(i)||!(item(PLAN.get(i).material()) instanceof BlockItem bi)
+                ||!level.getBlockState(at).is(bi.getBlock()))return false;
+        }
+        return true;
     }
     /** Scan all cells even if a gap is found. Repairs may have holes in arbitrary positions. */
     private String inspect(Player applicant){
         if(!loaded())return "请先加载完整施工区域";
-        built.clear();String problem=null;
+        built.clear();manual.clear();String problem=null;
         for(int i=0;i<SIZE;i++){
             BlockPos at=target(i);
             if(ours(i)){built.set(i);continue;}
+            // A repaired real block remains its own block, including any port data.
+            Item required=item(PLAN.get(i).material());
+            if(required instanceof BlockItem bi && level.getBlockState(at).is(bi.getBlock())){
+                built.set(i);manual.set(i);continue;
+            }
             if(problem==null)problem=blocked(at,applicant);
+        }
+        // Check occupied deployment cells before charging the first material.
+        if(applicant!=null&&problem==null)for(int i=SIZE;i<TOTAL;i++){
+            if(!ours(i)&&(problem=blocked(target(i),applicant))!=null)break;
         }
         checked=true;return problem;
     }
@@ -110,39 +162,158 @@ public final class Printer extends BlockEntity {
         if(p!=null&&(!p.mayBuild()||!level.mayInteract(p,at)))return "没有施工权限 "+at.toShortString();
         return null;
     }
-    void use(Player p){
+    void use(Player p,boolean hide){
+        if(migrateConsole){tell(p,"旧主控器账本尚未迁移，请检查站点冲突");return;}
         if(!p.mayBuild()||!level.mayInteract(p,worldPosition))return;
         claim(p);
         if(!p.getUUID().equals(owner)){tell(p,"仅放置者可以操作");return;}
         if(phase==Phase.PRINTING){pause(p,"已暂停");return;}
+        needsConfirmation=false;
+        if(hide){
+            phase=Phase.IDLE;sync();tell(p,"已收起投影，已打印部分保留");return;
+        }
         String problem=inspect(p);
         if(problem!=null){pause(p,problem);return;}
         if(built.cardinality()==SIZE){form(p);return;}
-        if(p.isShiftKeyDown()){
-            phase=Phase.IDLE;sync();tell(p,"已收起投影，已打印部分保留");return;
-        }
         status(p);
         if(phase==Phase.IDLE||phase==Phase.FORMED){
-            phase=Phase.PREVIEW;sync();tell(p,"投影已展开，向北 28 格。再次右键打印，潜行右键收起。");return;
+            phase=Phase.PREVIEW;sync();tell(p,"投影已展开，向"+heading()+" 28 格。右键核心打开控制面板。");return;
         }
         for(Material m:Material.values())if(item(m)==null){pause(p,"找不到材料 "+m.path);return;}
         if(!enough(remaining(built),count(p))){pause(p,"材料不足，未扣料");return;}
-        phase=Phase.PRINTING;sync();tell(p,"开始打印，右键可暂停。请留在核心 32 格内。");
+        phase=Phase.PRINTING;sync();tell(p,"开始打印，面板可暂停。请留在核心 32 格内。");
+    }
+    private boolean resetShell,needsConfirmation;
+    private void skinFrame(boolean formed){
+        for(int i=0;i<SIZE;i++){
+            var pos=target(i);
+            if(!level.hasChunkAt(pos)||!ours(i))continue;
+            if(i==CONSOLE&&level.getBlockState(pos).is(OrbitPrint.part)){
+                ((Member)level.getBlockEntity(pos)).upgradeFrame(this,formed);continue;
+            }
+            var state=OrbitPrint.surface(i,turns,formed);
+            if(level.getBlockState(pos)!=state)level.setBlock(pos,state,Block.UPDATE_CLIENTS);
+        }
+    }
+    void volumeBroken(){
+        if(phase!=Phase.FORMED)return;
+        phase=Phase.PAUSED;resetShell=true;needsConfirmation=true;sync();
+    }
+    private void clearVolume(){
+        for(int i=SIZE;i<TOTAL;i++){
+            var at=target(i);
+            if(level.hasChunkAt(at)&&ours(i))((Member)level.getBlockEntity(at)).release();
+        }
+    }
+    private String fillVolume(Player p){
+        var missing=new ArrayList<Integer>();
+        for(int i=SIZE;i<TOTAL;i++){
+            if(ours(i))continue;
+            if(p==null||!controls(p)||!p.isAlive()||p.isSpectator()||p.level()!=level)return "请由放置者核验";
+            var at=target(i);
+            String problem=blocked(at,p);
+            if(problem!=null)return problem;
+            if(!level.getEntities((net.minecraft.world.entity.Entity)null,new AABB(at),e->!e.isSpectator()).isEmpty())return "成型空间有实体 "+at.toShortString();
+            missing.add(i);
+        }
+        if(missing.isEmpty())return null;
+        var before=new ArrayList<BlockSnapshot>();
+        boolean ok=false;
+        try{
+            for(int i:missing){
+                var at=target(i);
+                if(!level.getBlockState(at).isAir())return "成型空间已变化";
+                before.add(BlockSnapshot.create(level.dimension(),level,at));
+                if(!level.setBlock(at,OrbitPrint.surface(i,turns,true),Block.UPDATE_CLIENTS))
+                    return "无法成型 "+at.toShortString();
+                if(!(level.getBlockEntity(at) instanceof Member m)){
+                    before.get(before.size()-1).restore(true,false);
+                    return "无法绑定 "+at.toShortString();
+                }
+                m.bind(this,i);
+            }
+            boolean cancelled=before.size()==1?ForgeEventFactory.onBlockPlace(p,before.get(0),Direction.UP):
+                ForgeEventFactory.onMultiBlockPlace(p,before,Direction.UP);
+            if(cancelled||isRemoved())return "保护规则阻止成型";
+            for(int i=0;i<TOTAL;i++)if(!ours(i)&&!(i<SIZE&&manual.get(i)
+                &&level.getBlockState(target(i)).getBlock().asItem()==item(PLAN.get(i).material())))return "成型期间结构发生变化";
+            ok=true;return null;
+        }finally{
+            if(!ok)for(int k=before.size()-1;k>=0;k--){
+                int i=missing.get(k);
+                if(ours(i))before.get(k).restore(true,false);
+            }
+        }
+    }
+    // A hand-repaired frame is consumed in place only after the protection event succeeds.
+    private boolean bindManualFrame(Player p){
+        var at=target(CONSOLE);
+        if(!manual.get(CONSOLE))return ours(CONSOLE);
+        if(p==null||!controls(p)||!level.mayInteract(p,at)||level.getBlockEntity(at)!=null
+                ||!(item(Material.FRAME) instanceof BlockItem bi)||!level.getBlockState(at).is(bi.getBlock()))return false;
+        BlockSnapshot old=BlockSnapshot.create(level.dimension(),level,at);
+        if(!level.setBlock(at,OrbitPrint.surface(CONSOLE,turns,false),Block.UPDATE_CLIENTS))return false;
+        boolean bound=false;
+        try{
+            if(ForgeEventFactory.onBlockPlace(p,old,Direction.UP)||isRemoved()
+                    ||!(level.getBlockEntity(at) instanceof Member m)||!OrbitPrint.isConsole(level.getBlockState(at)))return false;
+            m.bind(this,CONSOLE);manual.clear(CONSOLE);bound=true;return true;
+        }finally{
+            if(!bound&&OrbitPrint.isConsole(level.getBlockState(at)))old.restore(true,false);
+        }
     }
     private void form(Player p){
+        if(!bindManualFrame(p)){needsConfirmation=true;pause(p,"无法安装横梁主控器，请检查权限");return;}
+        String problem=fillVolume(p);
+        if(problem!=null){
+            needsConfirmation=true;resetShell=true;pause(p,problem);return;
+        }
+        needsConfirmation=false;resetShell=false;
+        skinFrame(true);
         if(phase!=Phase.FORMED){formedAt=level.getGameTime();tell(p,"结构核验通过，已切换为整机模型");}
         phase=Phase.FORMED;nextCheck=level.getGameTime()+40;sync();
     }
     void damaged(int i){
-        built.clear(i);phase=Phase.PAUSED;sync();
+        if(phase==Phase.FORMED)resetShell=true;
+        needsConfirmation=false;
+        built.clear(i);manual.clear(i);phase=Phase.PAUSED;nextCheck=0;sync();
     }
     void step(ServerLevel w){
+        if(migrateConsole&&owner!=null){
+            var old=offset(worldPosition,turns,3,1,0);
+            if(!dev.voidaperture.OrbitMachine.moveLegacyCommand(w,owner,old,target(CONSOLE))){
+                if(phase!=Phase.PAUSED){phase=Phase.PAUSED;needsConfirmation=true;sync();}
+                return;
+            }
+            migrateConsole=false;setChanged();
+            if(ours(CONSOLE)&&w.getBlockEntity(target(CONSOLE)) instanceof Member member)
+                member.upgradeFrame(this,phase==Phase.FORMED);
+            if(manual.get(CONSOLE)&&phase==Phase.FORMED)volumeBroken();
+        }
+        if(resetShell){resetShell=false;clearVolume();skinFrame(false);}
+
+        if(phase==Phase.PAUSED && !needsConfirmation && w.getGameTime()>=nextCheck){
+            nextCheck=w.getGameTime()+20;
+            if(!loaded())return;
+            var old=(BitSet)built.clone();
+            var previousManual=(BitSet)manual.clone();
+            inspect(null);
+            if(built.cardinality()==SIZE&&!needsConfirmation){
+                var player=owner==null?null:w.getPlayerByUUID(owner);
+                if(player!=null&&worldPosition.distToCenterSqr(player.position())<=1024)form(player);
+                else if(!old.equals(built)||!previousManual.equals(manual))sync();
+            }
+            else if(!old.equals(built)||!previousManual.equals(manual))sync();
+            return;
+        }
         if(phase==Phase.FORMED){
             if(w.getGameTime()<nextCheck)return;
             nextCheck=w.getGameTime()+40;
             if(!loaded())return;
             inspect(null);
-            if(built.cardinality()!=SIZE)pause(w.getPlayerByUUID(owner),"检测到结构缺件");
+            if(built.cardinality()!=SIZE){
+                resetShell=true;pause(owner==null?null:w.getPlayerByUUID(owner),"检测到结构缺件");
+            }else for(int i=SIZE;i<TOTAL;i++)if(!ours(i)){volumeBroken();break;}
             return;
         }
         if(phase!=Phase.PRINTING)return;
@@ -172,7 +343,7 @@ public final class Printer extends BlockEntity {
     private String place(ServerLevel w,Player p,int i){
         BlockPos at=target(i);
         String why=blocked(at,p);if(why!=null)return why;
-        BlockState state=OrbitPrint.part.defaultBlockState();
+        BlockState state=OrbitPrint.surface(i,turns,false);
         if(!w.isUnobstructed(state,at,CollisionContext.empty()))return "实体占位 "+at.toShortString();
         Item required=item(PLAN.get(i).material());
         var slots=p.getInventory().items;
@@ -190,27 +361,15 @@ public final class Printer extends BlockEntity {
             member.bind(this,i);slots.get(k).shrink(1);p.getInventory().setChanged();committed=true;
             return null;
         }finally{
-            if(!committed&&w.getBlockState(at).is(OrbitPrint.part))before.restore(true,false);
+            if(!committed&&(w.getBlockState(at).is(OrbitPrint.part)||OrbitPrint.isConsole(w.getBlockState(at))))before.restore(true,false);
         }
     }
     private static boolean acceptable(ItemStack s,Item it){return it!=null&&!s.isEmpty()&&s.is(it)&&!s.hasTag();}
-    void dismantle(){
-        int[] refund=new int[3];
+    void release(){
+        clearVolume();
         for(int i=0;i<SIZE;i++){
             BlockPos at=target(i);
-            if(!level.hasChunkAt(at)||!ours(i))continue;
-            Member m=(Member)level.getBlockEntity(at);
-            boolean paid=m.reclaim();
-            if(level.removeBlock(at,false)){if(paid)refund[PLAN.get(i).material().ordinal()]++;}
-            else if(paid)m.bind(this,i);
-        }
-        for(Material mat:Material.values()){
-            Item it=item(mat);int left=refund[mat.ordinal()];
-            if(it==null)continue;
-            while(left>0){
-                int n=Math.min(left,it.getMaxStackSize());
-                Block.popResource(level,worldPosition,new ItemStack(it,n));left-=n;
-            }
+            if(level.hasChunkAt(at)&&ours(i))((Member)level.getBlockEntity(at)).release();
         }
     }
 }

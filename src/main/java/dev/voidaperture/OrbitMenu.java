@@ -19,16 +19,17 @@ final class OrbitMenu extends AbstractContainerMenu {
         ()->new MenuType<>(OrbitMenu::new,FeatureFlags.DEFAULT_FLAGS));
     private final ServerLevel level;
     private final BlockPos origin;
+    private final boolean command;
     private final Player viewer;
-    private final SimpleContainerData data=new SimpleContainerData(24);
+    private final SimpleContainerData data=new SimpleContainerData(25);
     OrbitMenu(int id,Inventory inv){this(id,inv,null,null);}
     OrbitMenu(int id,Inventory inv,ServerLevel level,BlockPos origin){
-        super(TYPE.get(),id);this.level=level;this.origin=origin;this.viewer=inv.player;addDataSlots(data);
+        super(TYPE.get(),id);this.level=level;this.origin=origin;command=level!=null&&dev.voidaperture.orbitprint.OrbitPrint.isConsole(level.getBlockState(origin));this.viewer=inv.player;addDataSlots(data);
         if(level!=null&&inv.player instanceof ServerPlayer sp)refresh(sp,true);
     }
     static void register(IEventBus ignored){}
     static void open(ServerLevel l,ServerPlayer p,BlockPos pos){
-        p.openMenu(new SimpleMenuProvider((id,inv,viewer)->new OrbitMenu(id,inv,l,pos),Component.translatable("orbit.va.title")));
+        p.openMenu(new SimpleMenuProvider((id,inv,viewer)->new OrbitMenu(id,inv,l,pos),dev.voidaperture.orbitprint.OrbitPrint.isConsole(l.getBlockState(pos))?Component.literal("穹轨主控器  /  四臂生产"):Component.translatable("orbit.va.title")));
     }
     private static final int UNFORMED=0, OWNER=1, READ_ONLY=2, UNAVAILABLE=3;
     private Arm selected=Arm.E;
@@ -41,13 +42,14 @@ final class OrbitMenu extends AbstractContainerMenu {
         var d=stillValid(viewer)?OrbitMachine.get(level):null;
         var s=d==null||d.invalid!=null?null:d.stations.get(origin);
         int access=d==null||d.invalid!=null?UNAVAILABLE:s==null?UNFORMED:s.owner.equals(viewer.getUUID())?OWNER:READ_ONLY;
-        String witness=access==UNFORMED&&BuildPrinter.AVAILABLE?d.constructionWitness(origin,viewer):null;
+        if(s!=null&&s.printed!=command){access=UNAVAILABLE;s=null;}
+        String witness=!command&&access==UNFORMED&&BuildPrinter.AVAILABLE?d.constructionWitness(origin,viewer):null;
         if(!periodic&&previousAccess==access&&previousStation==s&&Objects.equals(previousWitness,witness))return;
         if(access>=READ_ONLY||previousStation!=null&&previousStation!=s)selected=Arm.E;
         previousAccess=access;previousStation=s;previousWitness=witness;
 
         for(int i=0;i<data.getCount();i++)data.set(i,0);
-        data.set(0,access);data.set(13,1);
+        data.set(24,command?1:0);data.set(0,access);data.set(13,1);
         for(var arm:Arm.values()){
             var a=s==null?null:s.arms.get(arm);if(a==null)continue;
             int i=1+arm.ordinal()*3,bit=1<<arm.ordinal();
@@ -58,7 +60,7 @@ final class OrbitMenu extends AbstractContainerMenu {
                 data.set(i+2,sample==null?0:sample.medium()==Medium.ITEM?1:2);
             }
         }
-        if(access>=READ_ONLY)return;
+        if(access>=READ_ONLY||command)return;
         data.set(23,access==OWNER||witness!=null?1:0);
         boolean mayRegister=access==UNFORMED&&BuildPrinter.AVAILABLE&&d.canRegisterConstruction(level,viewer,origin);
         if(BuildPrinter.AVAILABLE&&(access==OWNER||mayRegister||witness!=null)){
@@ -76,6 +78,7 @@ final class OrbitMenu extends AbstractContainerMenu {
             }
         }
     }
+    boolean command(){return data.get(24)!=0;}
     int selection(){return data.get(18);}
     int printStatus(){return data.get(19);}
     int missing(){return data.get(20);}
@@ -96,12 +99,19 @@ final class OrbitMenu extends AbstractContainerMenu {
     @Override public boolean stillValid(Player p){
         if(level==null)return true;
         return p instanceof ServerPlayer sp&&OrbitMachine.may(level,sp,origin)&&OrbitMachine.loaded(level,origin)
-            &&level.getBlockState(origin).is(OrbitMachine.CORE.get());
+            &&(command?OrbitMachine.command(level,origin,p.getUUID())!=null:level.getBlockState(origin).is(OrbitMachine.CORE.get()));
     }
     @Override public boolean clickMenuButton(Player p,int action){
         if(!(p instanceof ServerPlayer sp)||p!=viewer||level==null||p.containerMenu!=this||!stillValid(p)||!getCarried().isEmpty())return false;
         var d=OrbitMachine.get(level);var s=d.stations.get(origin);
         if(d.invalid!=null||s!=null&&!s.owner.equals(p.getUUID()))return false;
+        if(s!=null&&s.printed!=command)return false;
+        if(command&&action>=8){
+            if(s==null||action<32||action>=44)return false;
+            boolean ok=d.commandAction(level,sp,s,Arm.values()[(action-32)%4],(action-32)/4);
+            if(!ok)p.displayClientMessage(Component.literal("请检查样本、主手物品、暂停状态及库存"),true);
+            refresh(sp,true);super.broadcastChanges();return ok;
+        }
         if(action==LayerBlueprintMenu.OPEN)return LayerBlueprintMenu.open(sp,()->d.layerPlan(level,sp,origin));
         if(action<0||action>15)return false;
         if(action>=8){

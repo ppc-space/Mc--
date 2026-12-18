@@ -18,7 +18,7 @@ final class ProjectionScreen extends AbstractContainerScreen<ProjectionMenu> {
             METAL = 0xffc3c9d6, STEEL = 0xff424b60, MID = 0xff66728c,
             SOFT = 0xffbbc6dd, VIOLET = 0xffc4a5ff, MINT = 0xffa0e4db, GOLD = 0xffffbd76;
     private static final int[] ACTIONS = {CLEAR, PRECHECK, ACTIVATE, EDIT_AGAIN, CLAIM, UNISOLATE};
-    private static final String[] BUTTON_NAMES = {"取消蓝图选择", "运行预检", "存储并投放", "退回编辑", "领取真实库存", "解除隔离"};
+    private static final String[] BUTTON_NAMES = {"取消选择", "检查布局", "确认投放", "退回编辑", "领取物品", "解除隔离"};
     private static final int[] AX = {8, 221, 221, 221, 221, 221};
     private static final int[] AY = {178, 51, 71, 91, 111, 131};
     private static final int[] AW = {118, 79, 79, 79, 79, 79};
@@ -64,7 +64,7 @@ final class ProjectionScreen extends AbstractContainerScreen<ProjectionMenu> {
             final var kind = list[i];
             rows[i] = addRenderableWidget(Button.builder(Component.literal(kind.label + " · " + capability(kind)),
                     ignored -> act(kind.ordinal()))
-                    .bounds(leftPos + 8, topPos + 64 + i * 16, 118, 15).build());
+                    .bounds(leftPos + 8, topPos + 62 + i * 14, 118, 13).build());
             rows[i].setTooltip(Tooltip.create(Component.literal(kind.label + "："
                     + (kind.runnable() ? "可编辑，可申请固化。" : kind.placeable() ? "可编辑；本版不可固化。" : "仅选择虚拟条目，不可摆放。")
                     + " 蓝图从不进入背包。")));
@@ -79,7 +79,7 @@ final class ProjectionScreen extends AbstractContainerScreen<ProjectionMenu> {
         }
         conditioner = addRenderableWidget(Button.builder(
                 Component.translatable(ConditionerMenu.KEY+"condition_title"),ignored->act(CONDITION))
-                .bounds(leftPos+130,topPos+6,103,16).build());
+                .bounds(leftPos+145,topPos+5,78,16).build());
         updateControls();
     }
 
@@ -122,14 +122,25 @@ final class ProjectionScreen extends AbstractContainerScreen<ProjectionMenu> {
             Button row = rows[k.ordinal()];
             row.visible = matches(k, q);
             row.active = row.visible && menu.suggests(k.ordinal());
-            if (row.visible) row.setY(topPos + 64 + i++ * 16);
+            if (row.visible) row.setY(topPos + 62 + i++ * 14);
         }
         for (int a = 0; a < ACTIONS.length; a++) {
             Button b = operations[a];
             boolean assembly = ACTIONS[a]==CLEAR && menu.receipt();
             int action=assembly?ASSEMBLE:ACTIONS[a];
             b.active = menu.suggests(action);
+            boolean editing=menu.mode()==ProjectionPlan.Mode.EDIT.ordinal();
+            b.visible=switch(action){
+                case PRECHECK,ACTIVATE -> editing;
+                case EDIT_AGAIN -> !editing&&menu.mode()==ProjectionPlan.Mode.ACTIVE.ordinal();
+                case UNISOLATE -> menu.isolated();
+                default -> true;
+            };
+            if(action==EDIT_AGAIN)b.setY(topPos+51);
+            if(action==CLAIM)b.setY(topPos+(editing?91:71));
+            if(action==UNISOLATE)b.setY(topPos+(editing?111:91));
             String label = confirming == action ? "再次点击确认" : assembly?"装配拟似黑洞核心":BUTTON_NAMES[a];
+            if(!assembly&&a==0&&!b.getMessage().getString().equals(label))b.setTooltip(Tooltip.create(Component.literal(BUTTON_TIPS[0])));
             if(assembly && !b.getMessage().getString().equals(label))
                 b.setTooltip(Tooltip.create(Component.literal("本轮回执一次、6 同化组件、2 哭泣的黑曜石。先领清库存与经验，背包留 1 空格。")));
             if (!b.getMessage().getString().equals(label)) b.setMessage(Component.literal(label));
@@ -157,15 +168,16 @@ final class ProjectionScreen extends AbstractContainerScreen<ProjectionMenu> {
         if (menu.mode() == ProjectionPlan.Mode.SETTLE.ordinal())
             return menu.receipt() ? "领取余料与经验后，左下装配核心" : "待结清 · 不发放探索专属物";
         if (menu.mode() == ProjectionPlan.Mode.ACTIVE.ordinal()) return "固化运行 · 仅已验证功能接受真实投入";
-        return "编辑中 · 右击放映像，左击删整组，不出物品";
+        if(menu.selected()==null)return "1 选蓝图   2 关闭界面右击放置   3 回来检查投放";
+        return "右击放置，左击移除整组。完成后回本机检查布局。";
     }
 
     private String issue() {
         if (!menu.synced()) return "同步中";
         if (menu.hasUnloadedWork()) return "布局区块未加载";
         if (menu.unsupported() > 0) return "不可固化 " + menu.unsupported() + " 组";
-        if (menu.mode() == ProjectionPlan.Mode.EDIT.ordinal()) return "提交时复查权限";
-        return menu.isolated() ? "外部接口已隔离" : "在本机领真货";
+        if (menu.mode() == ProjectionPlan.Mode.EDIT.ordinal()) return "待检查";
+        return menu.isolated() ? "外部接口已隔离" : "可领取";
     }
 
     @Override protected void renderBg(GuiGraphics g, float partial, int mouseX, int mouseY) {
@@ -186,20 +198,20 @@ final class ProjectionScreen extends AbstractContainerScreen<ProjectionMenu> {
 
     @Override protected void renderLabels(GuiGraphics g, int mouseX, int mouseY) {
         text(g, "基础物质投影仪", 28, 9, 118, INK);
-        right(g, menu.synced() ? "布局 " + menu.displayRevision() : "原版目录预览", 298, 9, 140, STEEL);
+        right(g, menu.synced() ? "布局 " + menu.displayRevision() : "同步中", 298, 9, 70, STEEL);
         int modeColor = menu.mode() == ProjectionPlan.Mode.ACTIVE.ordinal() ? MINT :
                 menu.mode() == ProjectionPlan.Mode.SETTLE.ordinal() ? GOLD : VIOLET;
         text(g, modeLine(), 14, 26, 241, modeColor);
         if (menu.isolated()) right(g, "隔离", 293, 26, 34, GOLD);
 
         String selected = menu.selected() == null ? "未选蓝图" : menu.selected().label + " × " + menu.quantity();
-        text(g, selected, 10, 167, 114, STEEL);
+        text(g, selected, 10, 164, 114, STEEL);
         boolean any = false;
         for (Button row : rows) if (row.visible) any = true;
         if (!any) text(g, "未找到目录条目", 10, 71, 114, STEEL);
 
-        text(g, "领域  3×3 区块", 132, 42, 82, INK);
-        text(g, "对本机布局操作", 221, 42, 79, INK);
+        text(g, "投影范围", 132, 42, 82, INK);
+        text(g, "布局操作", 221, 42, 79, INK);
         for (int i = 0; i < 9; i++) {
             int x = 135 + i % 3 * 25, y = 57 + i / 3 * 15;
             boolean loaded = menu.loaded(i);
@@ -216,19 +228,19 @@ final class ProjectionScreen extends AbstractContainerScreen<ProjectionMenu> {
             text(g, "Y " + menu.yMin(), 137, 146, 71, SOFT);
             text(g, "至 " + menu.yMax(), 137, 156, 71, LIGHT);
         }
-        text(g, "数字=布局格", 134, 180, 78, STEEL);
-        text(g, "×=未加载", 134, 190, 78, STEEL);
+        text(g, "数字为格数", 134, 180, 78, STEEL);
+        text(g, "× 未加载", 134, 188, 78, STEEL);
 
         int issueColor = menu.unsupported() > 0 || menu.hasUnloadedWork() ? GOLD : SOFT;
         text(g, issue(), 226, 157, 69, issueColor);
-        text(g, "真货待领", 226, 170, 69, LIGHT);
+        text(g, "待领物品", 226, 170, 69, LIGHT);
         text(g, menu.synced() ? menu.stock() + " 件" : "—", 226, 181, 69, MINT);
 
         int loadColor = menu.load() >= 192 ? GOLD : menu.load() >= 128 ? VIOLET : MINT;
         String tail = confirming == ACTIVATE ? "再次点击：提交本轮固化" :
                 confirming == EDIT_AGAIN ? "再次点击：关闭功能、结清并保留布局" :
                 menu.load() >= 192 ? "临界连续 " + menu.streak() + " / 100 刻" :
-                menu.load() >= 128 ? "预警 · 128 / 192" : "边界外蓝图不可用";
+                menu.load() >= 128 ? "预警 · 128 / 192" : "范围为 3×3 区块";
         text(g, "负载 " + menu.load() + "  ·  " + menu.size() + " 格", 15, 202, 123, loadColor);
         g.fill(15, 214, 13 + 125, 218, MID);
         if (menu.load() > 0) g.fill(15, 214, 15 + Math.min(123, 123 * Math.min(192, menu.load()) / 192), 218, loadColor);

@@ -41,7 +41,19 @@ final class BlackHoleCompass {
     private static final DeferredRegister<Block> BLOCKS=DeferredRegister.create(ForgeRegistries.BLOCKS,VoidAperture.ID);
     private static final DeferredRegister<BlockEntityType<?>> TYPES=DeferredRegister.create(ForgeRegistries.BLOCK_ENTITY_TYPES,VoidAperture.ID);
     static final RegistryObject<Block> BLOCK=BLOCKS.register(NAME,Dial::new);
-    static final RegistryObject<Item> ITEM=VoidAperture.ITEMS.register(NAME,()->new BlockItem(BLOCK.get(),new Item.Properties()));
+    static final RegistryObject<Item> ITEM=VoidAperture.ITEMS.register(NAME,()->new BlockItem(BLOCK.get(),new Item.Properties()){
+        @Override public void appendHoverText(net.minecraft.world.item.ItemStack stack,Level level,
+                java.util.List<Component> lines,net.minecraft.world.item.TooltipFlag flag){
+            super.appendHoverText(stack,level,lines,flag);
+            for(int i=1;i<=3;i++)lines.add(Component.translatable("black_hole_compass.void_aperture.help"+i)
+                .withStyle(i==1?net.minecraft.ChatFormatting.AQUA:net.minecraft.ChatFormatting.GRAY));
+        }
+        @Override public net.minecraft.world.InteractionResultHolder<net.minecraft.world.item.ItemStack> use(
+                Level level,Player p,InteractionHand hand){
+            if(p instanceof ServerPlayer sp)report(sp,p.position());
+            return net.minecraft.world.InteractionResultHolder.sidedSuccess(p.getItemInHand(hand),level.isClientSide);
+        }
+    });
     static final RegistryObject<BlockEntityType<Marker>> MARKER=TYPES.register(NAME,
             ()->BlockEntityType.Builder.of(Marker::new,BLOCK.get()).build(null));
     private static final String PROTOCOL="1";
@@ -108,6 +120,15 @@ final class BlackHoleCompass {
             dot(w,p,CENTER,x,y,z);
         }
     }
+    private static void report(ServerPlayer sp,Vec3 origin){
+        var a=sp.isSpectator()?CompassMath.NONE:bearing(sp,origin);
+        String key="black_hole_compass.void_aperture.";
+        Component tip=a==CompassMath.NONE ? Component.translatable(key+"none")
+                : a==CompassMath.VERTICAL ? Component.translatable(key+"vertical")
+                : Component.translatable(key+"direction",Component.translatable(key+"bearing_"+a));
+        sp.displayClientMessage(tip,true);
+    }
+
     private static final class Dial extends Block implements EntityBlock {
         Dial(){super(Properties.of().strength(1.8f,5).sound(SoundType.COPPER));}
         @Override public BlockState getStateForPlacement(BlockPlaceContext ctx){
@@ -122,14 +143,7 @@ final class BlackHoleCompass {
         }
         @Override public InteractionResult use(BlockState s,Level w,BlockPos pos,Player p,InteractionHand hand,BlockHitResult hit){
             if(hand!=InteractionHand.MAIN_HAND||!p.getMainHandItem().isEmpty())return InteractionResult.PASS;
-            if(p instanceof ServerPlayer sp){
-                var a=sp.isSpectator()?CompassMath.NONE:bearing(sp,Vec3.atCenterOf(pos));
-                String key="black_hole_compass.void_aperture.";
-                Component tip=a==CompassMath.NONE ? Component.translatable(key+"none")
-                        : a==CompassMath.VERTICAL ? Component.translatable(key+"vertical")
-                        : Component.translatable(key+"direction",Component.translatable(key+"bearing_"+a));
-                sp.displayClientMessage(tip,true);
-            }
+            if(p instanceof ServerPlayer sp)report(sp,Vec3.atCenterOf(pos));
             return InteractionResult.sidedSuccess(w.isClientSide);
         }
     }

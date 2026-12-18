@@ -1,3 +1,6 @@
 {
-  "parent": "void_aperture:block/orbit_lens"
+  "parent": "void_aperture:block/orbit_lens",
+  "textures": {
+    "north": "void_aperture:block/orbit_lens_face"
+  }
 }
