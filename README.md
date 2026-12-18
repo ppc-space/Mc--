@@ -1,5 +1,7 @@
 # 虚空孔隙 · V2 Dev.2｜虫洞与界流中继阵
 
+**开发导航：** [按功能查文档](docs/README.md) · [验证入口](qa/README.md) · [正式源码](src/main/java/) · [正式资源](src/main/resources/)
+
 > [穹轨折向阵 · 打印核心 V1](docs/orbit/printing/README.md) 提供方案二模型、核心投影、逐格打印与补打演示。当前为源码原型，尚未接入生产账本或完成游戏实测。
 
 **建议先试两只裸虫洞，再接两座中继。** 不盖中继也能从本地虫洞菜单手动收发。中继的作用是接自动化，不复制库存，也不增加跨维额度。人工虫洞只运物品和流体，不能用来传送玩家。
@@ -76,4 +78,4 @@ F 和 M 都是实相框架。C 是中继控制器。L、R 都是实相端口，�
 /give @s minecraft:bucket
 ~~~
 
-本版只覆盖普通锚、折距货栈、裸虫洞和界流中继接入。**不含黑洞探索维度、投影、白洞或毕业量产**。正常退出后备份完整世界，不要单独恢复某个维度、玩家或某一份账本。未验证异常断电或强杀进程下的跨文件结算。源码包内 [Alpha 3 说明](docs/alpha3.md) 只作旧玩法参考，不要按旧版文件名换包。构建使用 JDK 17 和 Gradle Wrapper，运行 `./gradlew build`（Windows 用 `gradlew.bat build`），只取 build/libs 下模组 JAR。
+本版只覆盖普通锚、折距货栈、裸虫洞和界流中继接入。**不含黑洞探索维度、投影、白洞或毕业量产**。正常退出后备份完整世界，不要单独恢复某个维度、玩家或某一份账本。未验证异常断电或强杀进程下的跨文件结算。源码包内 [Alpha 3 说明](docs/versions/alpha3.md) 只作旧玩法参考，不要按旧版文件名换包。构建使用 JDK 17 和 Gradle Wrapper，运行 `./gradlew build`（Windows 用 `gradlew.bat build`），只取 build/libs 下模组 JAR。
