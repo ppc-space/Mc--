@@ -3,6 +3,7 @@ package dev.voidaperture.orbitprint;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.MenuScreens;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
@@ -16,8 +17,8 @@ public final class PrintScreen extends AbstractContainerScreen<PrintMenu> {
     private static final String[] PHASE={"待机","投影中","打印中","已暂停","已成型"};
     private static final String[] ACTION={"展开投影","开始打印","暂停打印","继续打印","核验结构"};
     private static final String[] FACE={"北","东","南","西"};
-    private Button go,hide;
-    PrintScreen(PrintMenu m,Inventory inv,Component title){super(m,inv,title);imageWidth=236;imageHeight=166;}
+    private Button go,hide,creative,survival;
+    PrintScreen(PrintMenu m,Inventory inv,Component title){super(m,inv,title);imageWidth=236;imageHeight=207;}
     @SubscribeEvent public static void setup(FMLClientSetupEvent e){
         e.enqueueWork(()->MenuScreens.register(OrbitPrint.panel,PrintScreen::new));
     }
@@ -26,16 +27,29 @@ public final class PrintScreen extends AbstractContainerScreen<PrintMenu> {
         super.init();
         go=addRenderableWidget(Button.builder(Component.empty(),b->send(menu.get(0))).bounds(leftPos+12,topPos+135,105,20).build());
         hide=addRenderableWidget(Button.builder(Component.literal("收起投影"),b->send(5)).bounds(leftPos+121,topPos+135,103,20).build());
+        creative=addRenderableWidget(Button.builder(Component.literal("免材料自动成型"),
+            b->send(PrintMenu.CREATIVE_FORM)).bounds(leftPos+12,topPos+163,212,20)
+            .tooltip(Tooltip.create(Component.literal("仅创造模式。不消耗材料，仍需有效施工区域。"))).build());
+        survival=addRenderableWidget(Button.builder(Component.literal("一键拆除并归还"),
+            b->send(PrintMenu.SURVIVAL_DISMANTLE)).bounds(leftPos+12,topPos+163,212,20)
+            .tooltip(Tooltip.create(Component.literal("仅生存模式。只退实际消耗的材料；背包空间不足时不拆除、不掉落。"))).build());
+        creative.visible=false;
+        survival.visible=false;
     }
     @Override public void render(GuiGraphics g,int x,int y,float t){
         int state=menu.get(0);
         go.setMessage(Component.literal(state==3&&menu.get(1)==Blueprint.SIZE?"重新成型":ACTION[state]));go.active=menu.get(3)!=0;
         hide.active=go.active&&(state==1||state==3);
+        creative.visible=menu.get(PrintMenu.MODE)==PrintMenu.CREATIVE;
+        survival.visible=menu.get(PrintMenu.MODE)==PrintMenu.SURVIVAL;
+        creative.active=creative.visible&&go.active&&state!=Printer.Phase.FORMED.ordinal();
+        survival.active=survival.visible&&go.active;
         renderBackground(g);super.render(g,x,y,t);
     }
     @Override protected void renderBg(GuiGraphics g,float t,int x,int y){
         int l=leftPos,h=topPos;
-        g.fill(l,h,l+236,h+166,0xff7995ab);g.fill(l+1,h+1,l+235,h+165,0xff172531);
+        g.fill(l,h,l+imageWidth,h+imageHeight,0xff7995ab);
+        g.fill(l+1,h+1,l+imageWidth-1,h+imageHeight-1,0xff172531);
         g.fill(l+12,h+43,l+224,h+48,0xff354f61);
         g.fill(l+12,h+43,l+12+212*menu.get(1)/Blueprint.SIZE,h+48,0xff7ae4db);
     }
@@ -52,5 +66,9 @@ public final class PrintScreen extends AbstractContainerScreen<PrintMenu> {
             g.drawString(font,""+need,151,row,have>=need?mint:0xffffb572,false);
         }
         g.drawString(font,menu.get(3)==0?"仅放置者可以操作":menu.get(0)==4?"生产请右击上方横梁的穹轨主控器":"缺件可原位补回，也可从背包续打",12,117,soft,false);
+        if(menu.get(PrintMenu.MODE)==PrintMenu.CREATIVE)
+            g.drawString(font,"创造：免费成型，仍会检查施工区域",12,189,soft,false);
+        else if(menu.get(PrintMenu.MODE)==PrintMenu.SURVIVAL)
+            g.drawString(font,"只退实扣材料；背包空间不足则不拆",12,189,soft,false);
     }
 }

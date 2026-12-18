@@ -1,14 +1,18 @@
 package dev.voidaperture.orbitprint;
 
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.player.*;
 import net.minecraft.world.inventory.*;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameType;
 import static dev.voidaperture.orbitprint.Blueprint.*;
 
 final class PrintMenu extends AbstractContainerMenu {
-    private final SimpleContainerData fields=new SimpleContainerData(10);
+    static final int CREATIVE_FORM=6, SURVIVAL_DISMANTLE=7;
+    static final int MODE=10, CREATIVE=1, SURVIVAL=2;
+    private final SimpleContainerData fields=new SimpleContainerData(11);
     private final Printer core;
     private final Player viewer;
     PrintMenu(int id,Inventory inv){this(id,inv,null);}
@@ -22,10 +26,15 @@ final class PrintMenu extends AbstractContainerMenu {
         if(core==null)return;
         fields.set(0,core.phase.ordinal());fields.set(1,core.built.cardinality());fields.set(2,core.turns);
         fields.set(3,core.controls(viewer)?1:0);
+        fields.set(MODE,viewer instanceof ServerPlayer sp?mode(sp):0);
         int[] stock=core.count(viewer),need=remaining(core.built);
         for(int i=0;i<3;i++){fields.set(4+i,stock[i]);fields.set(7+i,need[i]);}
     }
     int get(int i){return fields.get(i);}
+    private static int mode(ServerPlayer p){
+        GameType mode=p.gameMode.getGameModeForPlayer();
+        return mode==GameType.CREATIVE?CREATIVE:mode==GameType.SURVIVAL?SURVIVAL:0;
+    }
     @Override public void broadcastChanges(){refresh();super.broadcastChanges();}
     @Override public boolean stillValid(Player p){
         if(core==null)return p.level().isClientSide;
@@ -35,6 +44,17 @@ final class PrintMenu extends AbstractContainerMenu {
     }
     @Override public boolean clickMenuButton(Player p,int action){
         if(core==null||p.containerMenu!=this||!stillValid(p)||!core.controls(p)||p.isSpectator())return false;
+        if(action==CREATIVE_FORM||action==SURVIVAL_DISMANTLE){
+            if(!(p instanceof ServerPlayer sp)||mode(sp)!=(action==CREATIVE_FORM?CREATIVE:SURVIVAL))return false;
+            if(core.getBlockPos().distToCenterSqr(p.position())>32*32){
+                p.displayClientMessage(Component.literal("请靠近打印核心至 32 格内"),false);
+                return false;
+            }
+            if(action==CREATIVE_FORM){core.creativeForm(sp);return true;}
+            if(!core.dismantle(sp))return false;
+            sp.closeContainer();
+            return true;
+        }
         if(action==5){
             if(core.phase!=Printer.Phase.PREVIEW&&core.phase!=Printer.Phase.PAUSED)return false;
         }else if(action!=core.phase.ordinal())return false;

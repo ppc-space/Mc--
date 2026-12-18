@@ -269,6 +269,24 @@ public final class OrbitMachine extends SavedData {
         constructionPermits.remove(origin); constructionOwners.remove(origin); expansionAppearance.remove(origin);
         installClaims(s); s.epoch++; dirty=true; setDirty();return true;
     }
+    /** A commissioned but empty station returns the same core sealed with its existing authority. */
+    public static boolean withPrinterDismantle(ServerLevel level,ServerPlayer player,BlockPos console,
+            java.util.function.Function<ItemStack,Boolean> dismantle){
+        if(!level.getServer().isSameThread()||player.serverLevel()!=level||player.gameMode.getGameModeForPlayer()!=net.minecraft.world.level.GameType.SURVIVAL)return false;
+        var data=get(level);
+        if(data.invalid!=null)return false;
+        var s=data.stations.get(console);
+        if(s==null)return Boolean.TRUE.equals(dismantle.apply(new ItemStack(dev.voidaperture.orbitprint.OrbitPrint.printerItem())));
+        if(!s.printed||!s.owner.equals(player.getUUID())||data.claims.get(console)!=s
+           ||s.outputMask!=0||s.program.substrates()!=0||!OrbitMoving.active(level,s))return false;
+        for(var arm:Arm.values()){
+            var a=s.arms.get(arm);
+            if(a!=null&&(a.enabled||a.ledger.sample()!=null||a.ledger.buffer()!=0||a.ledger.progress()!=0))return false;
+            var r=s.program.rule(arm);
+            if(s.program.armBusy(arm)||r.remaining()!=0||r.high()!=0)return false;
+        }
+        return OrbitMoving.sealDismantle(level,player,s,dismantle);
+    }
     boolean detachForMove(Station s){
         if(invalid!=null||!s.printed||stations.get(s.origin)!=s||claims.get(s.origin)!=s)return false;
         stations.remove(s.origin);

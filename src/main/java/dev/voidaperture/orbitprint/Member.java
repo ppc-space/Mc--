@@ -24,18 +24,22 @@ final class Member extends BlockEntity {
     private BlockPos origin;
     private UUID station;
     private int index=-1,turns;
-    private boolean paid;
+    private boolean paid,suppressRemoval;
     private long outputGeneration;
     private LazyOptional<IItemHandler> itemOutput;
     private LazyOptional<IFluidHandler> fluidOutput;
 
     Member(BlockPos pos,BlockState state){super(OrbitPrint.memberType,pos,state);}
-    void bind(Printer core,int slot){
+    void bind(Printer core,int slot){bind(core,slot,slot<Blueprint.SIZE);}
+    void bind(Printer core,int slot,boolean refundable){
         boolean changed=!core.station.equals(station)||!core.getBlockPos().equals(origin)||index!=slot||turns!=core.turns;
-        origin=core.getBlockPos();station=core.station;index=slot;turns=core.turns;paid=slot<Blueprint.SIZE;setChanged();
+        origin=core.getBlockPos();station=core.station;index=slot;turns=core.turns;paid=slot<Blueprint.SIZE&&refundable;suppressRemoval=false;setChanged();
         if(changed)retireOutputs();
-        if(paid)level.sendBlockUpdated(worldPosition,getBlockState(),getBlockState(),Block.UPDATE_CLIENTS);
+        if(slot<Blueprint.SIZE)level.sendBlockUpdated(worldPosition,getBlockState(),getBlockState(),Block.UPDATE_CLIENTS);
     }
+    boolean wasPaid(){return paid;}
+    void suppressRemoval(){suppressRemoval=true;retireOutputs();}
+    void resumeRemoval(){suppressRemoval=false;}
     @Override public boolean onlyOpCanSetNbt(){return true;}
     @Override protected void saveAdditional(CompoundTag t){
         super.saveAdditional(t);
@@ -74,7 +78,7 @@ final class Member extends BlockEntity {
     }
     private boolean liveOutput(ServerLevel world,Direction side,Printer printer,UUID identity){
         return level==world&&world.getServer().isSameThread()&&!isRemoved()
-            &&side==outputFace()&&paid&&valid()&&identity.equals(station)
+            &&side==outputFace()&&!suppressRemoval&&valid()&&identity.equals(station)
             &&world.hasChunkAt(worldPosition)&&world.getBlockEntity(worldPosition)==this
             &&world.hasChunkAt(origin)&&world.getBlockEntity(origin)==printer
             &&printer.phase==Printer.Phase.FORMED&&printer.built.get(index)&&belongs(printer,index)
@@ -108,7 +112,7 @@ final class Member extends BlockEntity {
         if(cap!=ForgeCapabilities.ITEM_HANDLER&&cap!=ForgeCapabilities.FLUID_HANDLER)
             return super.getCapability(cap,side);
         if(side==null||side!=outputFace()||!(level instanceof ServerLevel world)
-            ||!world.getServer().isSameThread()||isRemoved()||!paid||!valid()
+            ||!world.getServer().isSameThread()||isRemoved()||suppressRemoval||!valid()
             ||!world.hasChunkAt(worldPosition)||world.getBlockEntity(worldPosition)!=this)
             return super.getCapability(cap,side);
         UUID identity=station;
@@ -166,23 +170,26 @@ final class Member extends BlockEntity {
         var expected=OrbitPrint.surface(index,turns,formed);
         if(getBlockState()!=expected)level.setBlock(worldPosition,expected,Block.UPDATE_CLIENTS);
     }
-    // Keep the original paid frame. A normal removal would refund it and pause the printer.
+    // Preserve refund provenance across replacement, without a drop or a false damage event.
     void upgradeFrame(Printer pr,boolean formed){
-        if(!paid||!belongs(pr,Blueprint.CONSOLE)||!getBlockState().is(OrbitPrint.part))return;
-        paid=false;
+        if(!belongs(pr,Blueprint.CONSOLE)||!getBlockState().is(OrbitPrint.part))return;
+        boolean refundable=paid;
+        suppressRemoval();
         if(level.setBlock(worldPosition,OrbitPrint.surface(index,turns,formed),Block.UPDATE_CLIENTS)
-            &&level.getBlockEntity(worldPosition) instanceof Member replacement)replacement.bind(pr,index);
-        else paid=true;
+            &&level.getBlockEntity(worldPosition) instanceof Member replacement)replacement.bind(pr,index,refundable);
+        else resumeRemoval();
     }
     void removed(){
-        if(valid()&&index>=Blueprint.SIZE){
+        if(suppressRemoval||!valid())return;
+        if(index>=Blueprint.SIZE){
             if(level.hasChunkAt(origin)&&level.getBlockEntity(origin) instanceof Printer p&&belongs(p,index))p.volumeBroken();
             return;
         }
-        if(!valid()||!paid)return;
-        paid=false;
-        var item=Printer.item(Blueprint.PLAN.get(index).material());
-        if(item!=null)Block.popResource(level,worldPosition,new ItemStack(item));
+        if(paid){
+            paid=false;
+            var item=Printer.item(Blueprint.PLAN.get(index).material());
+            if(item!=null)Block.popResource(level,worldPosition,new ItemStack(item));
+        }
         if(level.hasChunkAt(origin)&&level.getBlockEntity(origin) instanceof Printer p&&belongs(p,index))p.damaged(index);
     }
     @Override public CompoundTag getUpdateTag(){
@@ -205,19 +212,19 @@ final class Member extends BlockEntity {
         var item=Printer.item(Blueprint.PLAN.get(index).material());
         return item==null?ItemStack.EMPTY:new ItemStack(item);
     }
-    // Return each paid cell in place. Never also issue a drop for that cell.
+    // Paid members become their original materials in place. Free members and visual volumes vanish.
     void release(){
-        if(valid()&&index>=Blueprint.SIZE){
-            station=null;
-            level.removeBlock(worldPosition,false);return;
+        if(!valid())return;
+        suppressRemoval();
+        boolean changed;
+        if(index>=Blueprint.SIZE||!paid)changed=level.removeBlock(worldPosition,false);
+        else{
+            var state=Printer.materialState(index,turns);
+            changed=state!=null&&level.setBlock(worldPosition,state,Block.UPDATE_ALL);
         }
-        if(!valid()||!paid)return;
-        var state=Printer.materialState(index,turns);
-        if(state!=null){
-            paid=false;
-            if(level.setBlock(worldPosition,state,Block.UPDATE_ALL))return;
-            paid=true;
+        if(!changed){
+            resumeRemoval();
+            level.scheduleTick(worldPosition,getBlockState().getBlock(),80);
         }
-        level.scheduleTick(worldPosition,getBlockState().getBlock(),80);
     }
 }

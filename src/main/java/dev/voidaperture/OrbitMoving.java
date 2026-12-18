@@ -65,6 +65,33 @@ final class OrbitMoving extends SavedData {
         p.getInventory().items.set(empty,encoded);p.getInventory().setChanged();
         return true;
     }
+    /** Seal the old site before handover; physical work is planned and reversible until it succeeds. */
+    static boolean sealDismantle(ServerLevel l,ServerPlayer p,OrbitMachine.Station s,
+            Function<ItemStack,Boolean> physical){
+        var data=OrbitMachine.get(l);var auth=get(l);
+        if(auth.unreadable!=null||data.stations.get(s.origin)!=s||data.claims.get(s.origin)!=s)return false;
+        var at=site(l,s.origin);var old=auth.grants.get(s.id);
+        var previous=old==null?OrbitRelocation.initial(auth.world,s.owner,s.id,at):old;
+        var next=previous.seal(p.getUUID(),at,UUID.randomUUID(),true);
+        if(next==previous)return false;
+        var core=new ItemStack(OrbitPrint.printerItem());
+        if(core.isEmpty())return false;
+        core.getOrCreateTag().put(TOKEN,encodeToken(next.token()));
+        auth.grants.put(s.id,next);auth.checkpoint(l);
+        boolean committed=false;
+        try{
+            committed=Boolean.TRUE.equals(physical.apply(core));
+            if(!committed)return false;
+            // No callbacks run between the physical commit and detaching the same authoritative station.
+            if(!data.detachForMove(s))throw new IllegalStateException("Orbit dismantle station changed");
+            return true;
+        }finally{
+            if(!committed){
+                if(old==null)auth.grants.remove(s.id);else auth.grants.put(s.id,old);
+                auth.checkpoint(l);
+            }
+        }
+    }
     static boolean isToken(ItemStack item){
         return !item.isEmpty()&&item.is(OrbitPrint.printerItem())&&item.hasTag()&&item.getTag().contains(TOKEN);
     }

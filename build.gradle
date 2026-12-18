@@ -307,3 +307,11 @@ tasks.register('verifyOrbitProgram', JavaExec) {
     javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(17) }
 }
 tasks.named('check') { dependsOn 'verifyOrbitProgram' }
+
+tasks.register('verifyOrbitRefund', JavaExec) {
+    dependsOn checksClasses
+    classpath = sourceSets.checks.output + sourceSets.checks.compileClasspath
+    mainClass = 'dev.voidaperture.orbitprint.PrinterRefundCheck'
+    javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(17) }
+}
+tasks.named('check') { dependsOn 'verifyOrbitRefund' }
