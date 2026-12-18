@@ -1,4 +1,6 @@
 import dev.voidaperture.orbit.OrbitSeatRotation;
+import dev.voidaperture.orbit.OrbitProduction.*;
+import dev.voidaperture.orbit.OrbitShape.Arm;
 import java.util.*;
 import java.util.function.BiPredicate;
 
@@ -82,9 +84,35 @@ public final class OrbitSeatRotationCheck {
         for(int t=0;t<8;t++)wins.addAll(tick(f->rot.run((s,a)->f.test(s,a)),added,(s,a)->true).advanced);
         check(wins.size()==8,"some re-registered stations never resumed");
     }
+    static void schedulerPlusLedger(){
+        // Both classes are production code. Only the two stations, ownership and gate inputs are fixtures.
+        var roster=List.of("A","B"); var rot=new OrbitSeatRotation<String,String>();
+        rot.setRoster(roster,k->k);
+        var ledgers=new HashMap<Slot,Ledger>();
+        for(int i=0;i<roster.size();i++)for(int arm=0;arm<4;arm++){
+            var sample=arm%2==0?new Sample(Medium.ITEM,"minecraft:stone",64):new Sample(Medium.FLUID,"minecraft:water",1);
+            var id=new Identity(new UUID(0,i+1),Arm.values()[arm],0);
+            ledgers.put(new Slot(roster.get(i),arm),Ledger.fresh(id).configure(sample));
+        }
+        for(long tick=0;tick<80;tick++){
+            final long now=tick;
+            var round=tick(f->rot.run((s,a)->f.test(s,a)),roster,(station,arm)->{
+                Slot key=new Slot(station,arm); var current=ledgers.get(key);
+                var update=current.tick(current.port(),Gate.READY,now);
+                boolean advanced=update.state()==State.ADVANCED||update.state()==State.PRODUCED;
+                if(advanced)ledgers.put(key,update.next());
+                return advanced;
+            });
+            check(round.advanced.size()==4,"four valid ledgers should progress");
+        }
+        for(var l:ledgers.values()){
+            check(l.completed()==4&&l.progress()==0&&l.buffer()==4*l.sample().batch(),
+                "each of eight arms gets 40 advances, four batches: "+l.port());
+        }
+    }
     public static void main(String[] args){
         for(int n:new int[]{0,1,4,5,8,12})boundedLiveness(n);
-        unequalOwners();gatesAndRosterChanges();
+        unequalOwners();gatesAndRosterChanges();schedulerPlusLedger();
         System.out.println("PASS orbit seat rotation: "+checks+" assertions; four-slot budget, owner/station/arm fairness, blocked work and roster changes");
     }
 }
