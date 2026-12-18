@@ -1,0 +1,46 @@
+{
+  "type": "void_aperture:fold_shapeless",
+  "category": "redstone",
+  "ingredients": [
+    {
+      "type": "forge:nbt",
+      "item": "void_aperture:fold_energy_box"
+    },
+    {
+      "type": "forge:nbt",
+      "item": "void_aperture:conditioned_substrate"
+    },
+    {
+      "type": "forge:nbt",
+      "item": "void_aperture:conditioned_substrate"
+    },
+    {
+      "type": "forge:nbt",
+      "item": "void_aperture:conditioned_substrate"
+    },
+    {
+      "type": "forge:nbt",
+      "item": "void_aperture:conditioned_substrate"
+    },
+    {
+      "type": "forge:nbt",
+      "item": "minecraft:copper_block"
+    },
+    {
+      "type": "forge:nbt",
+      "item": "minecraft:copper_block"
+    },
+    {
+      "type": "forge:nbt",
+      "item": "minecraft:copper_block"
+    },
+    {
+      "type": "forge:nbt",
+      "item": "minecraft:copper_block"
+    }
+  ],
+  "result": {
+    "item": "void_aperture:fold_energy_tower"
+  },
+  "fold_feature": "process"
+}

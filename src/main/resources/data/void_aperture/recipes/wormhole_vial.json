@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "redstone",
+  "ingredients": [
+    {
+      "type": "forge:nbt",
+      "item": "minecraft:glass_bottle"
+    },
+    {
+      "type": "forge:nbt",
+      "item": "minecraft:copper_ingot"
+    },
+    {
+      "type": "forge:nbt",
+      "item": "minecraft:redstone"
+    }
+  ],
+  "result": {
+    "item": "void_aperture:wormhole_vial",
+    "count": 1
+  }
+}

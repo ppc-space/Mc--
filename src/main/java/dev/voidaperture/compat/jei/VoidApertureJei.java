@@ -1,0 +1,160 @@
+package dev.voidaperture.compat.jei;
+
+import dev.voidaperture.StructureGuide;
+import dev.voidaperture.StructureGuide.Cell;
+import dev.voidaperture.StructureGuide.Plan;
+import dev.voidaperture.StructureGuide.Role;
+import dev.voidaperture.VoidAperture;
+import java.util.*;
+import mezz.jei.api.IModPlugin;
+import mezz.jei.api.JeiPlugin;
+import mezz.jei.api.gui.builder.IRecipeLayoutBuilder;
+import mezz.jei.api.gui.builder.ITooltipBuilder;
+import mezz.jei.api.gui.drawable.IDrawable;
+import mezz.jei.api.gui.ingredient.IRecipeSlotsView;
+import mezz.jei.api.helpers.IGuiHelper;
+import mezz.jei.api.recipe.IFocusGroup;
+import mezz.jei.api.recipe.RecipeIngredientRole;
+import mezz.jei.api.recipe.RecipeType;
+import mezz.jei.api.recipe.category.IRecipeCategory;
+import mezz.jei.api.registration.*;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraftforge.registries.ForgeRegistries;
+
+/** Only JEI loads this class. No common mod initialization or server code refers to its API. */
+@JeiPlugin
+public final class VoidApertureJei implements IModPlugin {
+    private static final String ID=VoidAperture.ID;
+    private static final String KEY="jei."+ID;
+    private List<Plan> plans;
+    private List<Plan> plans() { if(plans==null) plans=StructureGuide.plans(); return plans; }
+    private static ResourceLocation id(String path){return new ResourceLocation(ID,path);}
+    private static Component tr(String suffix,Object... args){return Component.translatable(KEY+"."+suffix,args);}
+    private static RecipeType<Layer> type(Plan plan){return RecipeType.create(ID,"structure_"+plan.path(),Layer.class);}
+
+    @Override public ResourceLocation getPluginUid(){return id("compat_jei");}
+    @Override public void registerCategories(IRecipeCategoryRegistration registration) {
+        var helper=registration.getJeiHelpers().getGuiHelper();
+        for(var plan:plans())registration.addRecipeCategories(new LayerCategory(plan,helper));
+    }
+    @Override public void registerRecipes(IRecipeRegistration registration) {
+        for(var plan:plans()) {
+            var rows=new ArrayList<Layer>(plan.height());
+            for(int y=0;y<plan.height();y++) {
+                var cells=new ArrayList<Cell>();
+                for(var c:plan.cells())if(c.pos().getY()==y)cells.add(c);
+                rows.add(new Layer(y,List.copyOf(cells)));
+            }
+            registration.addRecipes(type(plan),rows);
+        }
+        // No invented ItemStack outputs or transfer handler; true shaped/shapeless recipes are picked up by JEI itself.
+        var basic=dev.voidaperture.projection.ProjectionModule.basicIngredientItems();
+        var rows=new ArrayList<Component>();
+        rows.add(tr("basic_projector_recipe"));
+        for(int slot=0;slot<9;slot+=3)rows.add(tr("recipe_row",new ItemStack(basic.get(slot)).getHoverName(),
+                new ItemStack(basic.get(slot+1)).getHoverName(),new ItemStack(basic.get(slot+2)).getHoverName()));
+        registration.addItemStackInfo(new ItemStack(dev.voidaperture.projection.ProjectionModule.MACHINE.get()), rows.toArray(Component[]::new));
+        info(registration,"terminal_spatial_matter","exploration_only");
+        info(registration,"singularity_core","collapse_assembly");
+        info(registration,"orbit_controller","orbit_authorization");
+        info(registration,"terminal_projector","terminal_assembly");
+    }
+    private static void info(IRecipeRegistration registration,String path,String text) {
+        var item=ForgeRegistries.ITEMS.getValue(id(path));
+        if(item!=null)registration.addItemStackInfo(new ItemStack(item),tr(text));
+    }
+    @Override public void registerRecipeCatalysts(IRecipeCatalystRegistration registration) {
+        for(var plan:plans())registration.addRecipeCatalyst(new ItemStack(plan.core()),type(plan));
+    }
+
+    private record Layer(int y,List<Cell> cells) {}
+
+    private static final class LayerCategory implements IRecipeCategory<Layer> {
+        private static final int INK=0x252a2e;
+        private final Plan plan;
+        private final RecipeType<Layer> type;
+        private final IDrawable icon,background;
+        private final StructureGuidePanel panel;
+        LayerCategory(Plan plan,IGuiHelper helper){
+            this.plan=plan;
+            type=type(plan);
+            icon=helper.createDrawableItemStack(new ItemStack(plan.core()));
+            background=helper.createBlankDrawable(StructureGuidePanel.WIDTH,StructureGuidePanel.HEIGHT);
+            panel=new StructureGuidePanel(plan.width(),plan.depth(),plan.minX(),plan.minZ(),plan.materials().size());
+        }
+        @Override public IDrawable getBackground(){return background;}
+        @Override public RecipeType<Layer> getRecipeType(){return type;}
+        @Override public Component getTitle(){return tr("plan."+plan.path());}
+        @Override public IDrawable getIcon(){return icon;}
+        @Override public ResourceLocation getRegistryName(Layer layer){return id("structure/"+plan.path()+"/"+layer.y());}
+        @Override public void setRecipe(IRecipeLayoutBuilder builder,Layer layer,IFocusGroup focuses) {
+            int idx=0;
+            for(var e:plan.materials().entrySet()){
+                Block block=e.getKey();
+                int total=e.getValue();
+                long count=layer.cells().stream().filter(c->c.block()==block).count();
+                builder.addSlot(RecipeIngredientRole.INPUT,panel.materialX(idx),panel.materialY(idx)).setStandardSlotBackground()
+                    .addItemStack(new ItemStack(block))
+                    .addRichTooltipCallback((slot,tooltip)->tooltip.add(tr("counts",total,count)));
+                idx++;
+            }
+        }
+        private int x(Cell cell){return panel.pixelX(cell.pos().getX());}
+        private int y(Cell cell){return panel.pixelY(cell.pos().getZ());}
+        @Override public void draw(Layer layer,IRecipeSlotsView views,GuiGraphics g,double mx,double my) {
+            var font=Minecraft.getInstance().font;
+            g.drawString(font,tr("layer",layer.y(),plan.height()-1),2,2,INK,false);
+            g.drawString(font,tr("totals",plan.solid(),plan.keepClear()),2,12,INK,false);
+            g.drawString(font,tr("materials"),98,25,INK,false);
+            int step=panel.step;
+            g.fill(StructureGuidePanel.MAP_X,StructureGuidePanel.MAP_Y,
+                StructureGuidePanel.MAP_X+StructureGuidePanel.MAP_SIZE,StructureGuidePanel.MAP_Y+StructureGuidePanel.MAP_SIZE,0xff25303d);
+            for(var cell:layer.cells()){
+                int x=x(cell), y=y(cell), edge=step>=6?1:0;
+                if(cell.role()==Role.CLEAR){
+                    g.fill(x,y,x+step-edge,y+step-edge,cell.role().color);
+                    if(step>=4)g.fill(x+1,y+1,x+step-1,y+step-1,0xff25303d);
+                    else if(step==2)g.fill(x,y,x+1,y+1,0xffd7c9ee);
+                    if(step>=12)g.drawString(font,"×",x+(step-6)/2,y+(step-7)/2,0xffefdbff,false);
+                } else {
+                    g.fill(x,y,x+step-edge,y+step-edge,cell.role().color);
+                    if(step>=12){
+                        String symbol=cell.role()==Role.CORE?"◆":cell.face()!=null?arrow(cell.face()):"·";
+                        g.drawString(font,symbol,x+(step-font.width(symbol))/2,y+(step-7)/2,0xff101722,false);
+                    }
+                }
+            }
+            int i=0;
+            for(int count:plan.materials().values()){
+                var number=Integer.toString(count);
+                g.drawString(font,number,panel.materialX(i)+36-font.width(number),panel.materialY(i)+5,INK,false);
+                i++;
+            }
+            g.drawString(font,tr("legend_compact"),2,107,INK,false);
+            if(layer.cells().isEmpty())g.drawCenteredString(font,tr("empty_compact"),44,60,0xffe5eaf8);
+        }
+
+        @Override public void getTooltip(ITooltipBuilder tooltip,Layer layer,IRecipeSlotsView views,double mx,double my) {
+            if(!panel.inside(mx,my))return;
+            int px=panel.cellX(mx),pz=panel.cellZ(my);
+            for(var cell:layer.cells()){
+                if(cell.pos().getX()!=px||cell.pos().getZ()!=pz)continue;
+                tooltip.add(tr("role."+cell.role().name().toLowerCase(Locale.ROOT)));
+                if(cell.block()!=null&&cell.block()!=Blocks.AIR)tooltip.add(cell.block().getName());
+                if(cell.face()!=null)tooltip.add(tr("face",tr("dir."+cell.face().getName())));
+                tooltip.add(tr("relative",px,layer.y(),pz));
+                return;
+            }
+        }
+
+        private static String arrow(net.minecraft.core.Direction direction) {
+            return switch(direction){case NORTH->"↑";case SOUTH->"↓";case EAST->"→";case WEST->"←";default->"·";};
+        }
+    }
+}

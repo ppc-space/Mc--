@@ -1,0 +1,46 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "redstone",
+  "ingredients": [
+    {
+      "type": "forge:nbt",
+      "item": "minecraft:copper_ingot"
+    },
+    {
+      "type": "forge:nbt",
+      "item": "minecraft:copper_ingot"
+    },
+    {
+      "type": "forge:nbt",
+      "item": "minecraft:copper_ingot"
+    },
+    {
+      "type": "forge:nbt",
+      "item": "minecraft:copper_ingot"
+    },
+    {
+      "type": "forge:nbt",
+      "item": "minecraft:iron_ingot"
+    },
+    {
+      "type": "forge:nbt",
+      "item": "minecraft:iron_ingot"
+    },
+    {
+      "type": "forge:nbt",
+      "item": "minecraft:iron_ingot"
+    },
+    {
+      "type": "forge:nbt",
+      "item": "minecraft:iron_ingot"
+    },
+    {
+      "type": "forge:nbt",
+      "item": "minecraft:obsidian"
+    }
+  ],
+  "result": {
+    "item": "void_aperture:reality_frame",
+    "count": 8
+  }
+}

@@ -1,0 +1,7 @@
+# Fold cells: private world accounts, not item balances
+
+This cut replaces the earliest recovery prototype's test cell NBT balance with a server-owned single account. A cell carries only an opaque handle; even a copied stack cannot duplicate credit. An unrelated player does not see or draw the account. A fully discharged UUID is retired, so older copies cannot be used again. Charging/withdrawal use one conservation transaction and cannot create multiple authoritative balances. Ordinary access checks, world border and loaded chunk requirements remain. Physical box and tower register under the historical block-entity ID so a historical payload is read for protection rather than silently treated as a missing type; unreviewed legacy storage data is frozen, not migrated. Earlier item tags are refused without changing their content.
+
+This cut restores a new isolated storage schema. It does not attach legacy account files, add remote delivery, imply safe handling of abrupt cross-file process loss, or authorize players to open old experimental worlds. Game verification will need a fresh/cold copied test world, plus a case with a saved copied handle and a separate permission case.
+
+Source verification recorded: 8,400 new ownership, copied-handle, invalid data, saturation and reconstructed account restart checks, and all older recovery source checks. Forge mapped compile verified both native block-use and vanilla crouch item fallback call the same owner-gated server entry. Actual game input and crash persistence are untested.

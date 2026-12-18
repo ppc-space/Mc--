@@ -1,0 +1,52 @@
+{
+  "variants": {
+    "facing=north,signal=0": {
+      "model": "void_aperture:block/critical_ring_controller_stopped",
+      "y": 0
+    },
+    "facing=east,signal=0": {
+      "model": "void_aperture:block/critical_ring_controller_stopped",
+      "y": 90
+    },
+    "facing=south,signal=0": {
+      "model": "void_aperture:block/critical_ring_controller_stopped",
+      "y": 180
+    },
+    "facing=west,signal=0": {
+      "model": "void_aperture:block/critical_ring_controller_stopped",
+      "y": 270
+    },
+    "facing=north,signal=1": {
+      "model": "void_aperture:block/critical_ring_controller_ready",
+      "y": 0
+    },
+    "facing=east,signal=1": {
+      "model": "void_aperture:block/critical_ring_controller_ready",
+      "y": 90
+    },
+    "facing=south,signal=1": {
+      "model": "void_aperture:block/critical_ring_controller_ready",
+      "y": 180
+    },
+    "facing=west,signal=1": {
+      "model": "void_aperture:block/critical_ring_controller_ready",
+      "y": 270
+    },
+    "facing=north,signal=2": {
+      "model": "void_aperture:block/critical_ring_controller_alert",
+      "y": 0
+    },
+    "facing=east,signal=2": {
+      "model": "void_aperture:block/critical_ring_controller_alert",
+      "y": 90
+    },
+    "facing=south,signal=2": {
+      "model": "void_aperture:block/critical_ring_controller_alert",
+      "y": 180
+    },
+    "facing=west,signal=2": {
+      "model": "void_aperture:block/critical_ring_controller_alert",
+      "y": 270
+    }
+  }
+}

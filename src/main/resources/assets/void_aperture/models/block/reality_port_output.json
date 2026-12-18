@@ -1,0 +1,7 @@
+{
+  "parent": "void_aperture:block/reality_port_template",
+  "textures": {
+    "front": "void_aperture:block/reality_port_output",
+    "bottom": "void_aperture:block/reality_port_output_bottom"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "void_aperture:assimilated_shard"
+    },
+    {
+      "item": "void_aperture:assimilated_shard"
+    },
+    {
+      "item": "minecraft:amethyst_shard"
+    }
+  ],
+  "result": {
+    "item": "void_aperture:assimilation_component"
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "redstone",
+  "ingredients": [
+    {
+      "type": "forge:nbt",
+      "item": "minecraft:iron_ingot"
+    },
+    {
+      "type": "forge:nbt",
+      "item": "minecraft:iron_ingot"
+    },
+    {
+      "type": "forge:nbt",
+      "item": "minecraft:iron_ingot"
+    },
+    {
+      "type": "forge:nbt",
+      "item": "minecraft:iron_ingot"
+    },
+    {
+      "type": "forge:nbt",
+      "item": "minecraft:barrel"
+    },
+    {
+      "type": "forge:nbt",
+      "item": "void_aperture:stable_shard"
+    }
+  ],
+  "result": {
+    "item": "void_aperture:warehouse_controller",
+    "count": 1
+  }
+}

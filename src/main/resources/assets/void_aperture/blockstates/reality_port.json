@@ -1,0 +1,109 @@
+{
+  "variants": {
+    "facing=north,role=unbound": {
+      "model": "void_aperture:block/reality_port"
+    },
+    "facing=north,role=input": {
+      "model": "void_aperture:block/reality_port_input"
+    },
+    "facing=north,role=output": {
+      "model": "void_aperture:block/reality_port_output"
+    },
+    "facing=east,role=unbound": {
+      "model": "void_aperture:block/reality_port",
+      "y": 90
+    },
+    "facing=east,role=input": {
+      "model": "void_aperture:block/reality_port_input",
+      "y": 90
+    },
+    "facing=east,role=output": {
+      "model": "void_aperture:block/reality_port_output",
+      "y": 90
+    },
+    "facing=south,role=unbound": {
+      "model": "void_aperture:block/reality_port",
+      "y": 180
+    },
+    "facing=south,role=input": {
+      "model": "void_aperture:block/reality_port_input",
+      "y": 180
+    },
+    "facing=south,role=output": {
+      "model": "void_aperture:block/reality_port_output",
+      "y": 180
+    },
+    "facing=west,role=unbound": {
+      "model": "void_aperture:block/reality_port",
+      "y": 270
+    },
+    "facing=west,role=input": {
+      "model": "void_aperture:block/reality_port_input",
+      "y": 270
+    },
+    "facing=west,role=output": {
+      "model": "void_aperture:block/reality_port_output",
+      "y": 270
+    },
+    "facing=north,role=relay_input": {
+      "model": "void_aperture:block/relay_port_item_input"
+    },
+    "facing=north,role=relay_output": {
+      "model": "void_aperture:block/relay_port_item_output"
+    },
+    "facing=north,role=fluid_input": {
+      "model": "void_aperture:block/relay_port_fluid_input"
+    },
+    "facing=north,role=fluid_output": {
+      "model": "void_aperture:block/relay_port_fluid_output"
+    },
+    "facing=east,role=relay_input": {
+      "model": "void_aperture:block/relay_port_item_input",
+      "y": 90
+    },
+    "facing=east,role=relay_output": {
+      "model": "void_aperture:block/relay_port_item_output",
+      "y": 90
+    },
+    "facing=east,role=fluid_input": {
+      "model": "void_aperture:block/relay_port_fluid_input",
+      "y": 90
+    },
+    "facing=east,role=fluid_output": {
+      "model": "void_aperture:block/relay_port_fluid_output",
+      "y": 90
+    },
+    "facing=south,role=relay_input": {
+      "model": "void_aperture:block/relay_port_item_input",
+      "y": 180
+    },
+    "facing=south,role=relay_output": {
+      "model": "void_aperture:block/relay_port_item_output",
+      "y": 180
+    },
+    "facing=south,role=fluid_input": {
+      "model": "void_aperture:block/relay_port_fluid_input",
+      "y": 180
+    },
+    "facing=south,role=fluid_output": {
+      "model": "void_aperture:block/relay_port_fluid_output",
+      "y": 180
+    },
+    "facing=west,role=relay_input": {
+      "model": "void_aperture:block/relay_port_item_input",
+      "y": 270
+    },
+    "facing=west,role=relay_output": {
+      "model": "void_aperture:block/relay_port_item_output",
+      "y": 270
+    },
+    "facing=west,role=fluid_input": {
+      "model": "void_aperture:block/relay_port_fluid_input",
+      "y": 270
+    },
+    "facing=west,role=fluid_output": {
+      "model": "void_aperture:block/relay_port_fluid_output",
+      "y": 270
+    }
+  }
+}

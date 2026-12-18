@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "side": "void_aperture:block/orbit_silver_frame",
+    "top": "void_aperture:block/orbit_silver_cap",
+    "bottom": "void_aperture:block/orbit_silver_cap"
+  }
+}

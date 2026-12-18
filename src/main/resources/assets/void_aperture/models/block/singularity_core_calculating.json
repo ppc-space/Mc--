@@ -1,0 +1,7 @@
+{
+  "parent": "void_aperture:block/singularity_core_geometry",
+  "textures": {
+    "top": "void_aperture:block/singularity/core_top_calculating",
+    "front": "void_aperture:block/singularity/core_front_calculating"
+  }
+}

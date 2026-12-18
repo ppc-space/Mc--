@@ -1,0 +1,64 @@
+{
+  "variants": {
+    "facing=north,phase=idle": {
+      "model": "void_aperture:block/singularity_core"
+    },
+    "facing=north,phase=calculating": {
+      "model": "void_aperture:block/singularity_core_calculating"
+    },
+    "facing=north,phase=gate": {
+      "model": "void_aperture:block/singularity_core_gate"
+    },
+    "facing=north,phase=white": {
+      "model": "void_aperture:block/singularity_core_white"
+    },
+    "facing=east,phase=idle": {
+      "model": "void_aperture:block/singularity_core",
+      "y": 90
+    },
+    "facing=east,phase=calculating": {
+      "model": "void_aperture:block/singularity_core_calculating",
+      "y": 90
+    },
+    "facing=east,phase=gate": {
+      "model": "void_aperture:block/singularity_core_gate",
+      "y": 90
+    },
+    "facing=east,phase=white": {
+      "model": "void_aperture:block/singularity_core_white",
+      "y": 90
+    },
+    "facing=south,phase=idle": {
+      "model": "void_aperture:block/singularity_core",
+      "y": 180
+    },
+    "facing=south,phase=calculating": {
+      "model": "void_aperture:block/singularity_core_calculating",
+      "y": 180
+    },
+    "facing=south,phase=gate": {
+      "model": "void_aperture:block/singularity_core_gate",
+      "y": 180
+    },
+    "facing=south,phase=white": {
+      "model": "void_aperture:block/singularity_core_white",
+      "y": 180
+    },
+    "facing=west,phase=idle": {
+      "model": "void_aperture:block/singularity_core",
+      "y": 270
+    },
+    "facing=west,phase=calculating": {
+      "model": "void_aperture:block/singularity_core_calculating",
+      "y": 270
+    },
+    "facing=west,phase=gate": {
+      "model": "void_aperture:block/singularity_core_gate",
+      "y": 270
+    },
+    "facing=west,phase=white": {
+      "model": "void_aperture:block/singularity_core_white",
+      "y": 270
+    }
+  }
+}

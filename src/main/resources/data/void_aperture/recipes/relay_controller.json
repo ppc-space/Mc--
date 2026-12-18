@@ -1,0 +1,46 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "redstone",
+  "ingredients": [
+    {
+      "type": "forge:nbt",
+      "item": "minecraft:copper_ingot"
+    },
+    {
+      "type": "forge:nbt",
+      "item": "minecraft:copper_ingot"
+    },
+    {
+      "type": "forge:nbt",
+      "item": "minecraft:copper_ingot"
+    },
+    {
+      "type": "forge:nbt",
+      "item": "minecraft:copper_ingot"
+    },
+    {
+      "type": "forge:nbt",
+      "item": "minecraft:ender_eye"
+    },
+    {
+      "type": "forge:nbt",
+      "item": "minecraft:ender_eye"
+    },
+    {
+      "type": "forge:nbt",
+      "item": "void_aperture:assimilated_shard"
+    },
+    {
+      "type": "forge:nbt",
+      "item": "void_aperture:assimilated_shard"
+    },
+    {
+      "type": "forge:nbt",
+      "item": "minecraft:comparator"
+    }
+  ],
+  "result": {
+    "item": "void_aperture:relay_controller",
+    "count": 1
+  }
+}

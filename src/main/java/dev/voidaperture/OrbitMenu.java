@@ -1,0 +1,138 @@
+package dev.voidaperture;
+
+import dev.voidaperture.orbit.OrbitShape.Arm;
+import dev.voidaperture.orbit.OrbitProduction.Medium;
+import java.util.Objects;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.*;
+import net.minecraft.world.SimpleMenuProvider;
+import net.minecraft.world.entity.player.*;
+import net.minecraft.world.flag.FeatureFlags;
+import net.minecraft.world.inventory.*;
+import net.minecraft.world.item.ItemStack;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.registries.RegistryObject;
+
+final class OrbitMenu extends AbstractContainerMenu {
+    static final RegistryObject<MenuType<OrbitMenu>> TYPE=VoidAperture.MENUS.register("orbit",
+        ()->new MenuType<>(OrbitMenu::new,FeatureFlags.DEFAULT_FLAGS));
+    private final ServerLevel level;
+    private final BlockPos origin;
+    private final Player viewer;
+    private final SimpleContainerData data=new SimpleContainerData(24);
+    OrbitMenu(int id,Inventory inv){this(id,inv,null,null);}
+    OrbitMenu(int id,Inventory inv,ServerLevel level,BlockPos origin){
+        super(TYPE.get(),id);this.level=level;this.origin=origin;this.viewer=inv.player;addDataSlots(data);
+        if(level!=null&&inv.player instanceof ServerPlayer sp)refresh(sp,true);
+    }
+    static void register(IEventBus ignored){}
+    static void open(ServerLevel l,ServerPlayer p,BlockPos pos){
+        p.openMenu(new SimpleMenuProvider((id,inv,viewer)->new OrbitMenu(id,inv,l,pos),Component.translatable("orbit.va.title")));
+    }
+    private static final int UNFORMED=0, OWNER=1, READ_ONLY=2, UNAVAILABLE=3;
+    private Arm selected=Arm.E;
+    private int previousAccess=-1;
+    private OrbitMachine.Station previousStation;
+    private String previousWitness;
+
+    /** Write permitted values to the real server data slots, not merely filter the client labels. */
+    private void refresh(ServerPlayer viewer,boolean periodic){
+        var d=stillValid(viewer)?OrbitMachine.get(level):null;
+        var s=d==null||d.invalid!=null?null:d.stations.get(origin);
+        int access=d==null||d.invalid!=null?UNAVAILABLE:s==null?UNFORMED:s.owner.equals(viewer.getUUID())?OWNER:READ_ONLY;
+        String witness=access==UNFORMED&&BuildPrinter.AVAILABLE?d.constructionWitness(origin,viewer):null;
+        if(!periodic&&previousAccess==access&&previousStation==s&&Objects.equals(previousWitness,witness))return;
+        if(access>=READ_ONLY||previousStation!=null&&previousStation!=s)selected=Arm.E;
+        previousAccess=access;previousStation=s;previousWitness=witness;
+
+        for(int i=0;i<data.getCount();i++)data.set(i,0);
+        data.set(0,access);data.set(13,1);
+        for(var arm:Arm.values()){
+            var a=s==null?null:s.arms.get(arm);if(a==null)continue;
+            int i=1+arm.ordinal()*3,bit=1<<arm.ordinal();
+            data.set(i,!a.enabled()?2:access==OWNER&&(s.waitPower&bit)!=0?3:access==OWNER&&(s.waitPrice&bit)!=0?4:1);
+            if(access==OWNER){
+                var sample=a.ledger().sample();
+                data.set(i+1,a.ledger().buffer());
+                data.set(i+2,sample==null?0:sample.medium()==Medium.ITEM?1:2);
+            }
+        }
+        if(access>=READ_ONLY)return;
+        data.set(23,access==OWNER||witness!=null?1:0);
+        boolean mayRegister=access==UNFORMED&&BuildPrinter.AVAILABLE&&d.canRegisterConstruction(level,viewer,origin);
+        if(BuildPrinter.AVAILABLE&&(access==OWNER||mayRegister||witness!=null)){
+            data.set(18,selected.ordinal());
+            var plan=d.printPlan(level,viewer,origin,selected);
+            var report=plan==null?null:BuildPrinter.view(plan,viewer);
+            data.set(19,report==null?0:report.status().ordinal());data.set(20,report==null?0:report.missing());
+            data.set(21,1);data.set(22,mayRegister?1:0);
+        }
+        if(access==OWNER){
+            var quality=d.audit(level,s,s.arms.keySet());
+            for(var arm:Arm.values()){
+                var check=quality.arms().get(arm);
+                data.set(14+arm.ordinal(),check!=null?check.status().ordinal():quality.hub().status().ordinal());
+            }
+        }
+    }
+    int selection(){return data.get(18);}
+    int printStatus(){return data.get(19);}
+    int missing(){return data.get(20);}
+    boolean printing(){return data.get(21)!=0;}
+    boolean layers(){return data.get(23)!=0;}
+    boolean registration(){return data.get(22)!=0;}
+    int status(){return data.get(13)==0?3:data.get(0);}
+    int health(int arm){return data.get(14+arm);}
+    int value(int arm,int field){return data.get(1+arm*3+field);}
+    @Override public void broadcastChanges(){
+        if(level!=null&&viewer instanceof ServerPlayer p)refresh(p,level.getGameTime()%20==0);
+        super.broadcastChanges();
+    }
+    @Override public void sendAllDataToRemote(){
+        if(level!=null&&viewer instanceof ServerPlayer p)refresh(p,false);
+        super.sendAllDataToRemote();
+    }
+    @Override public boolean stillValid(Player p){
+        if(level==null)return true;
+        return p instanceof ServerPlayer sp&&OrbitMachine.may(level,sp,origin)&&OrbitMachine.loaded(level,origin)
+            &&level.getBlockState(origin).is(OrbitMachine.CORE.get());
+    }
+    @Override public boolean clickMenuButton(Player p,int action){
+        if(!(p instanceof ServerPlayer sp)||p!=viewer||level==null||p.containerMenu!=this||!stillValid(p)||!getCarried().isEmpty())return false;
+        var d=OrbitMachine.get(level);var s=d.stations.get(origin);
+        if(d.invalid!=null||s!=null&&!s.owner.equals(p.getUUID()))return false;
+        if(action==LayerBlueprintMenu.OPEN)return LayerBlueprintMenu.open(sp,()->d.layerPlan(level,sp,origin));
+        if(action<0||action>15)return false;
+        if(action>=8){
+            if(!BuildPrinter.AVAILABLE)return false;
+            if(action!=15&&s==null&&d.constructionWitness(origin,sp)==null&&!d.canRegisterConstruction(level,sp,origin))return false;
+            boolean ok;
+            if(action==15) ok=d.registerConstruction(level,sp,origin);
+            else if(action<12){selected=Arm.values()[action-8];ok=true;}
+            else {
+                var plan=d.printPlan(level,sp,origin,selected);
+                ok=plan!=null&&switch(action){
+                    case 12 -> BuildPrinter.preview(plan,sp);
+                    case 13 -> BuildPrinter.startOrPause(plan,sp);
+                    case 14 -> BuildPrinter.cancel(plan,sp);
+                    default -> false;
+                };
+            }
+            if(ok&&action==13&&s!=null)d.expansionAppearance.put(origin.immutable(),selected);
+            if(ok&&action==14)d.expansionAppearance.remove(origin);
+            if(!ok)p.displayClientMessage(Component.translatable("orbit.va.reject"),true);
+            refresh(sp,true);super.broadcastChanges();return ok;
+        }
+        var arm=Arm.values()[action%4];
+        boolean ok=false;
+        if(action<4)ok=d.configure(level,sp,origin,arm,p.getMainHandItem());
+        else if(d.invalid==null&&s!=null&&s.owner.equals(p.getUUID())&&s.arms.containsKey(arm)){
+            var a=s.arms.get(arm);s.arms.put(arm,new OrbitMachine.ArmState(a.ledger(),!a.enabled()));s.epoch++;d.dirty=true;d.setDirty();ok=true;
+        }
+        if(!ok) p.displayClientMessage(Component.translatable("orbit.va.reject"),true);
+        refresh(sp,true);
+        return ok;
+    }
+    @Override public ItemStack quickMoveStack(Player p,int slot){return ItemStack.EMPTY;}
+}

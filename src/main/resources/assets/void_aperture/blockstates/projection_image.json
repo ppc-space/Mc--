@@ -1,0 +1,452 @@
+{
+ "variants": {
+  "active=false,facing=north,look=door_base,open=false": {
+   "model": "void_aperture:block/projection_door_base_edit",
+   "y": 0
+  },
+  "active=false,facing=north,look=door_base,open=true": {
+   "model": "void_aperture:block/projection_door_base_edit",
+   "y": 90
+  },
+  "active=false,facing=east,look=door_base,open=false": {
+   "model": "void_aperture:block/projection_door_base_edit",
+   "y": 90
+  },
+  "active=false,facing=east,look=door_base,open=true": {
+   "model": "void_aperture:block/projection_door_base_edit",
+   "y": 180
+  },
+  "active=false,facing=south,look=door_base,open=false": {
+   "model": "void_aperture:block/projection_door_base_edit",
+   "y": 180
+  },
+  "active=false,facing=south,look=door_base,open=true": {
+   "model": "void_aperture:block/projection_door_base_edit",
+   "y": 270
+  },
+  "active=false,facing=west,look=door_base,open=false": {
+   "model": "void_aperture:block/projection_door_base_edit",
+   "y": 270
+  },
+  "active=false,facing=west,look=door_base,open=true": {
+   "model": "void_aperture:block/projection_door_base_edit",
+   "y": 0
+  },
+  "active=true,facing=north,look=door_base,open=false": {
+   "model": "void_aperture:block/projection_door_base_on",
+   "y": 0
+  },
+  "active=true,facing=north,look=door_base,open=true": {
+   "model": "void_aperture:block/projection_door_base_on",
+   "y": 90
+  },
+  "active=true,facing=east,look=door_base,open=false": {
+   "model": "void_aperture:block/projection_door_base_on",
+   "y": 90
+  },
+  "active=true,facing=east,look=door_base,open=true": {
+   "model": "void_aperture:block/projection_door_base_on",
+   "y": 180
+  },
+  "active=true,facing=south,look=door_base,open=false": {
+   "model": "void_aperture:block/projection_door_base_on",
+   "y": 180
+  },
+  "active=true,facing=south,look=door_base,open=true": {
+   "model": "void_aperture:block/projection_door_base_on",
+   "y": 270
+  },
+  "active=true,facing=west,look=door_base,open=false": {
+   "model": "void_aperture:block/projection_door_base_on",
+   "y": 270
+  },
+  "active=true,facing=west,look=door_base,open=true": {
+   "model": "void_aperture:block/projection_door_base_on",
+   "y": 0
+  },
+  "active=false,facing=north,look=door_top,open=false": {
+   "model": "void_aperture:block/projection_door_top_edit",
+   "y": 0
+  },
+  "active=false,facing=north,look=door_top,open=true": {
+   "model": "void_aperture:block/projection_door_top_edit",
+   "y": 90
+  },
+  "active=false,facing=east,look=door_top,open=false": {
+   "model": "void_aperture:block/projection_door_top_edit",
+   "y": 90
+  },
+  "active=false,facing=east,look=door_top,open=true": {
+   "model": "void_aperture:block/projection_door_top_edit",
+   "y": 180
+  },
+  "active=false,facing=south,look=door_top,open=false": {
+   "model": "void_aperture:block/projection_door_top_edit",
+   "y": 180
+  },
+  "active=false,facing=south,look=door_top,open=true": {
+   "model": "void_aperture:block/projection_door_top_edit",
+   "y": 270
+  },
+  "active=false,facing=west,look=door_top,open=false": {
+   "model": "void_aperture:block/projection_door_top_edit",
+   "y": 270
+  },
+  "active=false,facing=west,look=door_top,open=true": {
+   "model": "void_aperture:block/projection_door_top_edit",
+   "y": 0
+  },
+  "active=true,facing=north,look=door_top,open=false": {
+   "model": "void_aperture:block/projection_door_top_on",
+   "y": 0
+  },
+  "active=true,facing=north,look=door_top,open=true": {
+   "model": "void_aperture:block/projection_door_top_on",
+   "y": 90
+  },
+  "active=true,facing=east,look=door_top,open=false": {
+   "model": "void_aperture:block/projection_door_top_on",
+   "y": 90
+  },
+  "active=true,facing=east,look=door_top,open=true": {
+   "model": "void_aperture:block/projection_door_top_on",
+   "y": 180
+  },
+  "active=true,facing=south,look=door_top,open=false": {
+   "model": "void_aperture:block/projection_door_top_on",
+   "y": 180
+  },
+  "active=true,facing=south,look=door_top,open=true": {
+   "model": "void_aperture:block/projection_door_top_on",
+   "y": 270
+  },
+  "active=true,facing=west,look=door_top,open=false": {
+   "model": "void_aperture:block/projection_door_top_on",
+   "y": 270
+  },
+  "active=true,facing=west,look=door_top,open=true": {
+   "model": "void_aperture:block/projection_door_top_on",
+   "y": 0
+  },
+  "active=false,facing=north,look=bed_head,open=false": {
+   "model": "void_aperture:block/projection_bed_head_edit",
+   "y": 0
+  },
+  "active=false,facing=north,look=bed_head,open=true": {
+   "model": "void_aperture:block/projection_bed_head_edit",
+   "y": 0
+  },
+  "active=false,facing=east,look=bed_head,open=false": {
+   "model": "void_aperture:block/projection_bed_head_edit",
+   "y": 90
+  },
+  "active=false,facing=east,look=bed_head,open=true": {
+   "model": "void_aperture:block/projection_bed_head_edit",
+   "y": 90
+  },
+  "active=false,facing=south,look=bed_head,open=false": {
+   "model": "void_aperture:block/projection_bed_head_edit",
+   "y": 180
+  },
+  "active=false,facing=south,look=bed_head,open=true": {
+   "model": "void_aperture:block/projection_bed_head_edit",
+   "y": 180
+  },
+  "active=false,facing=west,look=bed_head,open=false": {
+   "model": "void_aperture:block/projection_bed_head_edit",
+   "y": 270
+  },
+  "active=false,facing=west,look=bed_head,open=true": {
+   "model": "void_aperture:block/projection_bed_head_edit",
+   "y": 270
+  },
+  "active=true,facing=north,look=bed_head,open=false": {
+   "model": "void_aperture:block/projection_bed_head_on",
+   "y": 0
+  },
+  "active=true,facing=north,look=bed_head,open=true": {
+   "model": "void_aperture:block/projection_bed_head_on",
+   "y": 0
+  },
+  "active=true,facing=east,look=bed_head,open=false": {
+   "model": "void_aperture:block/projection_bed_head_on",
+   "y": 90
+  },
+  "active=true,facing=east,look=bed_head,open=true": {
+   "model": "void_aperture:block/projection_bed_head_on",
+   "y": 90
+  },
+  "active=true,facing=south,look=bed_head,open=false": {
+   "model": "void_aperture:block/projection_bed_head_on",
+   "y": 180
+  },
+  "active=true,facing=south,look=bed_head,open=true": {
+   "model": "void_aperture:block/projection_bed_head_on",
+   "y": 180
+  },
+  "active=true,facing=west,look=bed_head,open=false": {
+   "model": "void_aperture:block/projection_bed_head_on",
+   "y": 270
+  },
+  "active=true,facing=west,look=bed_head,open=true": {
+   "model": "void_aperture:block/projection_bed_head_on",
+   "y": 270
+  },
+  "active=false,facing=north,look=bed_foot,open=false": {
+   "model": "void_aperture:block/projection_bed_foot_edit",
+   "y": 0
+  },
+  "active=false,facing=north,look=bed_foot,open=true": {
+   "model": "void_aperture:block/projection_bed_foot_edit",
+   "y": 0
+  },
+  "active=false,facing=east,look=bed_foot,open=false": {
+   "model": "void_aperture:block/projection_bed_foot_edit",
+   "y": 90
+  },
+  "active=false,facing=east,look=bed_foot,open=true": {
+   "model": "void_aperture:block/projection_bed_foot_edit",
+   "y": 90
+  },
+  "active=false,facing=south,look=bed_foot,open=false": {
+   "model": "void_aperture:block/projection_bed_foot_edit",
+   "y": 180
+  },
+  "active=false,facing=south,look=bed_foot,open=true": {
+   "model": "void_aperture:block/projection_bed_foot_edit",
+   "y": 180
+  },
+  "active=false,facing=west,look=bed_foot,open=false": {
+   "model": "void_aperture:block/projection_bed_foot_edit",
+   "y": 270
+  },
+  "active=false,facing=west,look=bed_foot,open=true": {
+   "model": "void_aperture:block/projection_bed_foot_edit",
+   "y": 270
+  },
+  "active=true,facing=north,look=bed_foot,open=false": {
+   "model": "void_aperture:block/projection_bed_foot_on",
+   "y": 0
+  },
+  "active=true,facing=north,look=bed_foot,open=true": {
+   "model": "void_aperture:block/projection_bed_foot_on",
+   "y": 0
+  },
+  "active=true,facing=east,look=bed_foot,open=false": {
+   "model": "void_aperture:block/projection_bed_foot_on",
+   "y": 90
+  },
+  "active=true,facing=east,look=bed_foot,open=true": {
+   "model": "void_aperture:block/projection_bed_foot_on",
+   "y": 90
+  },
+  "active=true,facing=south,look=bed_foot,open=false": {
+   "model": "void_aperture:block/projection_bed_foot_on",
+   "y": 180
+  },
+  "active=true,facing=south,look=bed_foot,open=true": {
+   "model": "void_aperture:block/projection_bed_foot_on",
+   "y": 180
+  },
+  "active=true,facing=west,look=bed_foot,open=false": {
+   "model": "void_aperture:block/projection_bed_foot_on",
+   "y": 270
+  },
+  "active=true,facing=west,look=bed_foot,open=true": {
+   "model": "void_aperture:block/projection_bed_foot_on",
+   "y": 270
+  },
+  "active=false,facing=north,look=stone,open=false": {
+   "model": "void_aperture:block/projection_stone_edit",
+   "y": 0
+  },
+  "active=false,facing=north,look=stone,open=true": {
+   "model": "void_aperture:block/projection_stone_edit",
+   "y": 0
+  },
+  "active=false,facing=east,look=stone,open=false": {
+   "model": "void_aperture:block/projection_stone_edit",
+   "y": 90
+  },
+  "active=false,facing=east,look=stone,open=true": {
+   "model": "void_aperture:block/projection_stone_edit",
+   "y": 90
+  },
+  "active=false,facing=south,look=stone,open=false": {
+   "model": "void_aperture:block/projection_stone_edit",
+   "y": 180
+  },
+  "active=false,facing=south,look=stone,open=true": {
+   "model": "void_aperture:block/projection_stone_edit",
+   "y": 180
+  },
+  "active=false,facing=west,look=stone,open=false": {
+   "model": "void_aperture:block/projection_stone_edit",
+   "y": 270
+  },
+  "active=false,facing=west,look=stone,open=true": {
+   "model": "void_aperture:block/projection_stone_edit",
+   "y": 270
+  },
+  "active=true,facing=north,look=stone,open=false": {
+   "model": "void_aperture:block/projection_stone_on",
+   "y": 0
+  },
+  "active=true,facing=north,look=stone,open=true": {
+   "model": "void_aperture:block/projection_stone_on",
+   "y": 0
+  },
+  "active=true,facing=east,look=stone,open=false": {
+   "model": "void_aperture:block/projection_stone_on",
+   "y": 90
+  },
+  "active=true,facing=east,look=stone,open=true": {
+   "model": "void_aperture:block/projection_stone_on",
+   "y": 90
+  },
+  "active=true,facing=south,look=stone,open=false": {
+   "model": "void_aperture:block/projection_stone_on",
+   "y": 180
+  },
+  "active=true,facing=south,look=stone,open=true": {
+   "model": "void_aperture:block/projection_stone_on",
+   "y": 180
+  },
+  "active=true,facing=west,look=stone,open=false": {
+   "model": "void_aperture:block/projection_stone_on",
+   "y": 270
+  },
+  "active=true,facing=west,look=stone,open=true": {
+   "model": "void_aperture:block/projection_stone_on",
+   "y": 270
+  },
+  "active=false,facing=north,look=barrel,open=false": {
+   "model": "void_aperture:block/projection_barrel_edit",
+   "y": 0
+  },
+  "active=false,facing=north,look=barrel,open=true": {
+   "model": "void_aperture:block/projection_barrel_edit",
+   "y": 0
+  },
+  "active=false,facing=east,look=barrel,open=false": {
+   "model": "void_aperture:block/projection_barrel_edit",
+   "y": 90
+  },
+  "active=false,facing=east,look=barrel,open=true": {
+   "model": "void_aperture:block/projection_barrel_edit",
+   "y": 90
+  },
+  "active=false,facing=south,look=barrel,open=false": {
+   "model": "void_aperture:block/projection_barrel_edit",
+   "y": 180
+  },
+  "active=false,facing=south,look=barrel,open=true": {
+   "model": "void_aperture:block/projection_barrel_edit",
+   "y": 180
+  },
+  "active=false,facing=west,look=barrel,open=false": {
+   "model": "void_aperture:block/projection_barrel_edit",
+   "y": 270
+  },
+  "active=false,facing=west,look=barrel,open=true": {
+   "model": "void_aperture:block/projection_barrel_edit",
+   "y": 270
+  },
+  "active=true,facing=north,look=barrel,open=false": {
+   "model": "void_aperture:block/projection_barrel_on",
+   "y": 0
+  },
+  "active=true,facing=north,look=barrel,open=true": {
+   "model": "void_aperture:block/projection_barrel_on",
+   "y": 0
+  },
+  "active=true,facing=east,look=barrel,open=false": {
+   "model": "void_aperture:block/projection_barrel_on",
+   "y": 90
+  },
+  "active=true,facing=east,look=barrel,open=true": {
+   "model": "void_aperture:block/projection_barrel_on",
+   "y": 90
+  },
+  "active=true,facing=south,look=barrel,open=false": {
+   "model": "void_aperture:block/projection_barrel_on",
+   "y": 180
+  },
+  "active=true,facing=south,look=barrel,open=true": {
+   "model": "void_aperture:block/projection_barrel_on",
+   "y": 180
+  },
+  "active=true,facing=west,look=barrel,open=false": {
+   "model": "void_aperture:block/projection_barrel_on",
+   "y": 270
+  },
+  "active=true,facing=west,look=barrel,open=true": {
+   "model": "void_aperture:block/projection_barrel_on",
+   "y": 270
+  },
+  "active=false,facing=north,look=furnace,open=false": {
+   "model": "void_aperture:block/projection_furnace_edit",
+   "y": 0
+  },
+  "active=false,facing=north,look=furnace,open=true": {
+   "model": "void_aperture:block/projection_furnace_edit",
+   "y": 0
+  },
+  "active=false,facing=east,look=furnace,open=false": {
+   "model": "void_aperture:block/projection_furnace_edit",
+   "y": 90
+  },
+  "active=false,facing=east,look=furnace,open=true": {
+   "model": "void_aperture:block/projection_furnace_edit",
+   "y": 90
+  },
+  "active=false,facing=south,look=furnace,open=false": {
+   "model": "void_aperture:block/projection_furnace_edit",
+   "y": 180
+  },
+  "active=false,facing=south,look=furnace,open=true": {
+   "model": "void_aperture:block/projection_furnace_edit",
+   "y": 180
+  },
+  "active=false,facing=west,look=furnace,open=false": {
+   "model": "void_aperture:block/projection_furnace_edit",
+   "y": 270
+  },
+  "active=false,facing=west,look=furnace,open=true": {
+   "model": "void_aperture:block/projection_furnace_edit",
+   "y": 270
+  },
+  "active=true,facing=north,look=furnace,open=false": {
+   "model": "void_aperture:block/projection_furnace_on",
+   "y": 0
+  },
+  "active=true,facing=north,look=furnace,open=true": {
+   "model": "void_aperture:block/projection_furnace_on",
+   "y": 0
+  },
+  "active=true,facing=east,look=furnace,open=false": {
+   "model": "void_aperture:block/projection_furnace_on",
+   "y": 90
+  },
+  "active=true,facing=east,look=furnace,open=true": {
+   "model": "void_aperture:block/projection_furnace_on",
+   "y": 90
+  },
+  "active=true,facing=south,look=furnace,open=false": {
+   "model": "void_aperture:block/projection_furnace_on",
+   "y": 180
+  },
+  "active=true,facing=south,look=furnace,open=true": {
+   "model": "void_aperture:block/projection_furnace_on",
+   "y": 180
+  },
+  "active=true,facing=west,look=furnace,open=false": {
+   "model": "void_aperture:block/projection_furnace_on",
+   "y": 270
+  },
+  "active=true,facing=west,look=furnace,open=true": {
+   "model": "void_aperture:block/projection_furnace_on",
+   "y": 270
+  }
+ }
+}

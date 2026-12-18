@@ -1,0 +1,91 @@
+package dev.voidaperture;
+
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.Level;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.Items;
+import net.minecraftforge.event.entity.player.ItemTooltipEvent;
+import net.minecraftforge.event.RegisterCommandsEvent;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.level.BlockEvent;
+import net.minecraftforge.event.level.ChunkEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+import static net.minecraft.commands.Commands.literal;
+
+@Mod.EventBusSubscriber(modid = VoidAperture.ID)
+public final class Events {
+    @SubscribeEvent public static void commands(RegisterCommandsEvent e) {
+        var va = literal("va");
+        var sample = literal("sample").requires(s -> s.hasPermission(2))
+                .executes(c -> Gate.sample(c.getSource().getPlayerOrException(), Rules.Roll.RANDOM));
+        for (Rules.Roll roll : Rules.Roll.values())
+            sample.then(literal(roll.name().toLowerCase(java.util.Locale.ROOT))
+                    .executes(c -> Gate.sample(c.getSource().getPlayerOrException(), roll)));
+        va.then(sample);
+        Controls.register(va);
+        FoldWorldProfile.commands(va);
+        e.getDispatcher().register(va);
+    }
+    @SubscribeEvent(priority = net.minecraftforge.eventbus.api.EventPriority.LOWEST)
+    public static void rightClick(net.minecraftforge.event.entity.player.PlayerInteractEvent.RightClickBlock e) {
+        Controls.use(e);
+    }
+    // A delayed item-use packet must never empty a bucket into the world after a menu open.
+    @SubscribeEvent public static void bucketFallback(net.minecraftforge.event.entity.player.PlayerInteractEvent.RightClickItem e) {
+        if (e.getHand() != net.minecraft.world.InteractionHand.MAIN_HAND ||
+                !(e.getEntity() instanceof net.minecraft.server.level.ServerPlayer p) || !Controls.bucket(e.getItemStack())) return;
+        var face=Surface.aim(p);
+        if (face==null) return;
+        var data=ApertureManager.get(p.serverLevel());
+        Anchor a=data.at(face); var s=data.relay.station(face.pos());
+        if (a != null && a.worm() || s!=null && s.index(face.pos())>=0) {
+            e.setCanceled(true);
+            e.setCancellationResult(net.minecraft.world.InteractionResult.CONSUME);
+        }
+    }
+    @SubscribeEvent public static void tooltip(ItemTooltipEvent e) {
+        var stack = e.getItemStack();
+        if (stack.is(VoidAperture.WORM_VIAL.get())) {
+            var sample=WormVial.inspect(stack,VoidAperture.WORM_VIAL.get());
+            e.getToolTip().add(Component.literal(sample==null ?
+                    "潜行右击自有虫洞收取全部余量，或用来领取恢复记录" :
+                    (sample.fluid()==net.minecraft.world.level.material.Fluids.WATER?"水 ":"熔岩 ") +
+                    sample.amount()+" mB · 限原主潜行右击本机虫洞兑回"));
+        }
+        if (e.getEntity() != null && e.getEntity().containerMenu instanceof CrystalMenu &&
+                (stack.is(Items.TRAPPED_CHEST) || stack.is(Items.CHEST) && !CrystalMenu.chest(stack)))
+            e.getToolTip().add(Component.translatable("hint.void_aperture.plain_chest"));
+    }
+    @SubscribeEvent public static void serverTick(TickEvent.ServerTickEvent e) {
+        if (e.phase == TickEvent.Phase.END) Wormholes.tick(e.getServer());
+    }
+    @SubscribeEvent public static void levelTick(TickEvent.LevelTickEvent e) {
+        if (e.phase != TickEvent.Phase.END || !(e.level instanceof ServerLevel level)) return;
+        ApertureManager manager = ApertureManager.get(level);
+        if (level.dimension() == Level.OVERWORLD) {
+            manager.natural.tick(level, manager);
+            for (var p : level.players()) manager.gate.tick(p, manager);
+        }
+        if (level.getGameTime() % 15 == 0)
+            for (var p : level.players()) GogglesItem.inspect(p, manager);
+        if (level.getGameTime() % 20 == 0) manager.eachLoaded(level, a -> Freight.tick(level, manager, a));
+        if (level.getGameTime() % 5 == 0) manager.visuals.sync(level, manager);
+    }
+    @SubscribeEvent public static void notify(BlockEvent.NeighborNotifyEvent e) {
+        if (e.getLevel() instanceof ServerLevel l && l.getServer().isSameThread())
+            ApertureManager.get(l).checkAt(l, e.getPos());
+    }
+    @SubscribeEvent public static void load(ChunkEvent.Load e) { chunk(e, true); }
+    @SubscribeEvent public static void unload(ChunkEvent.Unload e) { chunk(e, false); }
+    private static void chunk(ChunkEvent e, boolean loaded) {
+        if (e.getLevel() instanceof ServerLevel l && l.getServer().isSameThread()) {
+            var data = ApertureManager.get(l);
+            long key = e.getChunk().getPos().toLong();
+            data.chunk(key, loaded);
+            if (l.dimension() == Level.OVERWORLD)
+                data.natural.chunk(l, data, key, loaded, e instanceof ChunkEvent.Load c && c.isNewChunk());
+        }
+    }
+}

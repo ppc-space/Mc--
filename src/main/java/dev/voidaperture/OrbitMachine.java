@@ -1,0 +1,482 @@
+package dev.voidaperture;
+
+import dev.voidaperture.orbit.*;
+import dev.voidaperture.orbit.OrbitShape.Arm;
+import dev.voidaperture.orbit.OrbitShape.Layout;
+import dev.voidaperture.orbit.OrbitProduction.*;
+import java.util.*;
+import java.util.function.BiPredicate;
+import net.minecraft.core.*;
+import net.minecraft.nbt.*;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.*;
+import net.minecraft.world.*;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.*;
+import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.*;
+import net.minecraft.world.level.block.entity.*;
+import net.minecraft.world.level.block.state.*;
+import net.minecraft.world.level.block.state.properties.*;
+import net.minecraft.world.level.material.Fluids;
+import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.common.capabilities.*;
+import net.minecraftforge.common.util.LazyOptional;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.level.BlockEvent;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.fluids.FluidStack;
+import net.minecraftforge.fluids.capability.IFluidHandler;
+import net.minecraftforge.items.IItemHandler;
+import net.minecraftforge.registries.*;
+
+public final class OrbitMachine extends SavedData {
+    static final DeferredRegister<Block> BLOCKS = DeferredRegister.create(ForgeRegistries.BLOCKS, VoidAperture.ID);
+    private static final DeferredRegister<BlockEntityType<?>> ENTITIES = DeferredRegister.create(ForgeRegistries.BLOCK_ENTITY_TYPES,VoidAperture.ID);
+    static final RegistryObject<Block> CORE = BLOCKS.register("orbit_controller",Core::new);
+    static final RegistryObject<Block> LENS = BLOCKS.register("orbit_lens",Lens::new);
+    static final RegistryObject<Block> BEACON = BLOCKS.register("orbit_beacon",Beacon::new);
+    static final RegistryObject<BlockEntityType<Port>> PORT = ENTITIES.register("orbit_beacon",() -> BlockEntityType.Builder.of(Port::new,BEACON.get()).build(null));
+    static final DirectionProperty FACE = BlockStateProperties.HORIZONTAL_FACING;
+    private static BiPredicate<ServerLevel,BlockPos> additionalClaim=(l,p)->false;
+    static void register(IEventBus bus) {
+        BLOCKS.register(bus); ENTITIES.register(bus);
+        for(var block: BLOCKS.getEntries()) VoidAperture.ITEMS.register(block.getId().getPath(), () -> new BlockItem(block.get(),new Item.Properties()));
+        OrbitMenu.register(bus);
+        OrbitVisuals.register();
+        MinecraftForge.EVENT_BUS.addListener(OrbitMachine::levelTick);
+        MinecraftForge.EVENT_BUS.addListener(OrbitMachine::broken);
+        MinecraftForge.EVENT_BUS.addListener(OrbitMachine::placed);
+    }
+    public static void setAdditionalClaim(BiPredicate<ServerLevel,BlockPos> hook) { additionalClaim=Objects.requireNonNull(hook); }
+    record ArmState(Ledger ledger,boolean enabled) {}
+    static final class Station {
+        final UUID id, owner;
+        final BlockPos origin;
+        final Layout layout;
+        long epoch;
+        int workSinceDisplay,waitPower,waitPrice; // transient telemetry only; not an authorization or production input
+        final EnumMap<Arm,ArmState> arms=new EnumMap<>(Arm.class);
+        Station(UUID id,UUID owner,BlockPos origin){this(id,owner,origin,Layout.COMPACT_V3);}
+        Station(UUID id,UUID owner,BlockPos origin,Layout layout){this.id=id;this.owner=owner;this.origin=origin;this.layout=layout;}
+    }
+    record PortKey(Station station,Arm arm) {}
+    final Map<BlockPos,Station> stations=new LinkedHashMap<>();
+    final Map<BlockPos,Station> claims=new HashMap<>();
+    final Map<BlockPos,PortKey> ports=new HashMap<>();
+    // Unformed construction is deliberately session-only; no production station or saved claim.
+    final Map<BlockPos,UUID> constructionOwners=new HashMap<>();
+    record ConstructionPermit(UUID owner,UUID serial) {}
+    final Map<BlockPos,ConstructionPermit> constructionPermits=new HashMap<>();
+    final Map<BlockPos,Arm> expansionAppearance=new HashMap<>();
+    private final OrbitVisuals display=new OrbitVisuals();
+    CompoundTag invalid;
+    boolean dirty=true;
+    static OrbitMachine get(ServerLevel l){return l.getDataStorage().computeIfAbsent(OrbitMachine::load, OrbitMachine::new,"void_aperture_orbit");}
+    public static boolean claimed(ServerLevel l,BlockPos p){var d=get(l);return d.invalid!=null||d.claims.containsKey(p);}
+    public static boolean controller(BlockState s){return s.is(CORE.get());}
+    static BlockPos pos(OrbitShape.Point p){return new BlockPos(p.x(),p.y(),p.z());}
+    static OrbitShape.Point pt(BlockPos p){return new OrbitShape.Point(p.getX(),p.getY(),p.getZ());}
+    static BlockPos portPos(Station s,Arm arm){return s.origin.offset(pos(s.layout.beacon(arm)));}
+    static boolean loaded(ServerLevel l,BlockPos p){return l.getChunkSource().getChunkNow(p.getX()>>4,p.getZ()>>4)!=null;}
+    static boolean invalidPosition(ServerLevel l, BlockPos p){return !loaded(l,p)||!MachineBoundary.permits(l,p);}
+    boolean foreign(ServerLevel l,BlockPos p,Station s){
+        var claimant=claims.get(p);
+        if(claimant!=null&&claimant!=s||MachineBoundary.logisticsClaim(l,p)||additionalClaim.test(l,p)) return true;
+        for(var side:Direction.values()) if(MachineBoundary.mounted(l,p,side)) return true;
+        return false;
+    }
+    OrbitShape.Assembly audit(ServerLevel l,Station s,Set<Arm> arms){
+        return s.layout.audit(new OrbitForgeWorld(l,CORE.get(),WarehouseBlocks.FRAME.get(),LENS.get(),BEACON.get(),p->foreign(l,p,s)),pt(s.origin),arms);
+    }
+    static boolean may(ServerLevel l,ServerPlayer p,BlockPos target){
+        return p.serverLevel()==l && !p.isSpectator() && p.isAlive() && p.getAbilities().mayBuild &&
+            p.distanceToSqr(target.getX()+0.5,target.getY()+0.5,target.getZ()+0.5)<=36 && l.mayInteract(p,target);
+    }
+    boolean hasBuildRights(ServerLevel l,Station s,ServerPlayer p,Arm arm){
+        for(var cell:s.layout.cells(Set.of(arm))) if(!l.mayInteract(p,s.origin.offset(pos(cell.point()))))return false;
+        return true;
+    }
+    private static UUID serial(ServerLevel l,ItemStack stack){
+        return dev.voidaperture.hollow.HollowGate.isAuthentic(l,stack)?stack.getTag().getUUID("Serial"):null;
+    }
+    private static boolean carries(ServerLevel l,ServerPlayer p,UUID proof){
+        return proof.equals(serial(l,p.getMainHandItem()))||proof.equals(serial(l,p.getOffhandItem()));
+    }
+    private boolean permittedConstruction(ServerLevel l,ServerPlayer p,BlockPos origin){
+        var permit=constructionPermits.get(origin);
+        return permit!=null&&permit.owner.equals(p.getUUID())&&carries(l,p,permit.serial);
+    }
+    String constructionWitness(BlockPos core,ServerPlayer player){
+        var station=stations.get(core);
+        if(station!=null)return station.owner.equals(player.getUUID())?"S"+station.id:null;
+        var level=player.serverLevel();
+        if(!permittedConstruction(level,player,core))return null;
+        return "C"+constructionPermits.get(core).serial;
+    }
+    private static boolean resumeProof(ServerLevel level,BlockPos core,ServerPlayer player,UUID proof){
+        return BuildPrinter.mayReregisterOrbit(level,core,player,proof,Layout.COMPACT_V3.template(Arm.E));
+    }
+    private boolean freshRegistration(ServerLevel level,BlockPos core,ServerPlayer player){
+        return !BuildPrinter.activeAt(level,core)&&!BuildPrinter.hasCheckpointOrJournal(level,core)
+                &&Objects.equals(constructionOwners.get(core),player.getUUID());
+    }
+    boolean canRegisterConstruction(ServerLevel level,ServerPlayer player,BlockPos core){
+        if(invalid!=null||stations.containsKey(core)||player.isCreative())return false;
+        if(freshRegistration(level,core,player))return true;
+        // activeAt also covers a sealed, resumable checkpoint: the strict helper, not this predicate,
+        // rejects live jobs and verifies the on-disk checkpoint for the actual held receipt.
+        return resumeProof(level,core,player,serial(level,player.getMainHandItem()))
+            ||resumeProof(level,core,player,serial(level,player.getOffhandItem()));
+    }
+    boolean registerConstruction(ServerLevel level,ServerPlayer player,BlockPos core){
+        if(!BuildPrinter.AVAILABLE||!may(level,player,core)||invalidPosition(level,core)
+            ||!level.getBlockState(core).is(CORE.get())||!Layout.COMPACT_V3.aligned(pt(core))||ProjectionClaims.blocked(level,core)
+            ||!canRegisterConstruction(level,player,core))return false;
+        boolean fresh=freshRegistration(level,core,player);
+        var proof=serial(level,player.getMainHandItem());
+        if(proof==null||!fresh&&!resumeProof(level,core,player,proof))proof=serial(level,player.getOffhandItem());
+        if(proof==null||!fresh&&!resumeProof(level,core,player,proof))return false;
+        constructionPermits.put(core.immutable(),new ConstructionPermit(player.getUUID(),proof));
+        return true;
+    }
+    BuildPrinter.Blueprint printPlan(ServerLevel l,ServerPlayer p,BlockPos origin,Arm arm){
+        if(!BuildPrinter.AVAILABLE||invalid!=null||p.isCreative()||!may(l,p,origin)||invalidPosition(l,origin)
+            ||!l.getBlockState(origin).is(CORE.get()))return null;
+        var station=stations.get(origin);
+        var layout=station==null?Layout.COMPACT_V3:station.layout;
+        if(!layout.aligned(pt(origin)))return null;
+        UUID actor=p.getUUID();
+        if(station==null && (arm!=Arm.E||!permittedConstruction(l,p,origin))
+            ||station!=null && (!station.owner.equals(actor)||station.arms.containsKey(arm)))return null;
+        return constructionPlan(l,p,origin,station,layout,arm,false);
+    }
+    BuildPrinter.Blueprint layerPlan(ServerLevel l,ServerPlayer p,BlockPos origin){
+        if(invalid!=null||!may(l,p,origin)||invalidPosition(l,origin)||!l.getBlockState(origin).is(CORE.get()))return null;
+        var station=stations.get(origin);
+        // An unformed site gets only its authorized starter. The read-only tool cannot register a permit.
+        if(station==null)return printPlan(l,p,origin,Arm.E);
+        if(!station.owner.equals(p.getUUID())||!station.layout.aligned(pt(origin)))return null;
+        return constructionPlan(l,p,origin,station,station.layout,Arm.E,true);
+    }
+    private BuildPrinter.Blueprint constructionPlan(ServerLevel l,ServerPlayer p,BlockPos origin,Station station,
+            Layout layout,Arm arm,boolean readOnly){
+        UUID actor=p.getUUID();
+        var cells=new ArrayList<BuildPrinter.Cell>();
+        for(var cell:layout.cells(readOnly?EnumSet.allOf(Arm.class):Set.of(arm))){
+            BlockPos at=origin.offset(pos(cell.point()));
+            switch(cell.role()){
+                case CORE -> cells.add(BuildPrinter.Cell.existing(at,st->st.is(CORE.get())));
+                case FRAME -> cells.add(BuildPrinter.Cell.place(at,WarehouseBlocks.FRAME.get().defaultBlockState(),st->st.is(WarehouseBlocks.FRAME.get())));
+                case FOCUSER -> cells.add(BuildPrinter.Cell.place(at,LENS.get().defaultBlockState().setValue(FACE,OrbitForgeWorld.direction(cell.outward()))));
+                case BEACON -> {
+                    var expected=BEACON.get().defaultBlockState().setValue(FACE,OrbitForgeWorld.direction(cell.outward()));
+                    cells.add(BuildPrinter.Cell.place(at,expected,st->st.equals(expected)&&l.getBlockEntity(at) instanceof Port));
+                }
+                case CLEAR -> cells.add(BuildPrinter.Cell.clear(at));
+            }
+        }
+        return new BuildPrinter.Blueprint(BuildPrinter.Kind.ORBIT,readOnly?100+layout.id:layout.template(arm),l,origin,actor,
+            (player,at)->(readOnly||!player.isCreative())&&invalid==null&&may(l,player,origin)&&loaded(l,origin)
+                &&l.getBlockState(origin).is(CORE.get())&&stations.get(origin)==station
+                &&(station==null?permittedConstruction(l,player,origin):readOnly||!station.arms.containsKey(arm)),
+            cells,at->ProjectionClaims.blockedWithoutOrbit(l,at)||foreign(l,at,station));
+    }
+    boolean configure(ServerLevel l,ServerPlayer p,BlockPos origin,Arm arm,ItemStack proof) {
+        if(invalid!=null||BuildPrinter.activeAt(l,origin)||!may(l,p,origin)||invalidPosition(l,origin))return false;
+        Station s=stations.get(origin);
+        boolean initial=s==null;
+        var permit=constructionPermits.get(origin);
+        if(initial&&permit!=null&&(!p.getUUID().equals(permit.owner)||!permit.serial.equals(serial(l,proof))))return false;
+        if(initial && arm!=Arm.E || !initial && (!s.owner.equals(p.getUUID()) || s.arms.containsKey(arm)))return false;
+        if(initial) s=new Station(UUID.randomUUID(),p.getUUID(),origin.immutable());
+        if(!audit(l,s,Set.of(arm)).permits(arm)||!hasBuildRights(l,s,p,arm))return false;
+        if(initial && !OrbitForgeBoundary.spendHeartProof(l,origin,proof,s.id))return false;
+        s.arms.put(arm,new ArmState(Ledger.fresh(new Identity(s.id,arm,0)),true));
+        stations.putIfAbsent(origin,s);
+        constructionPermits.remove(origin); constructionOwners.remove(origin); expansionAppearance.remove(origin);
+        installClaims(s); s.epoch++; dirty=true; setDirty();return true;
+    }
+    void installClaims(Station s){
+        for(var cell:s.layout.cells(s.arms.keySet())) {
+            var p=s.origin.offset(pos(cell.point()));var old=claims.putIfAbsent(p,s);
+            if(old!=null&&old!=s)throw new IllegalArgumentException("Orbit claims overlap");
+        }
+        for(var arm:s.arms.keySet())ports.put(portPos(s,arm),new PortKey(s,arm));
+    }
+    static OrbitMachine load(CompoundTag tag){
+        var d=new OrbitMachine();
+        try {
+            int schema=tag.getInt("schema");
+            if((schema!=1&&schema!=2)||!tag.contains("stations",Tag.TAG_LIST))throw new IllegalArgumentException();
+            for(Tag t:tag.getList("stations",Tag.TAG_COMPOUND)){
+                var n=(CompoundTag)t;
+                if(schema==1&&n.contains("layout")||schema==2&&!n.contains("layout",Tag.TAG_INT))
+                    throw new IllegalArgumentException("Invalid Orbit layout tag");
+                var layout=schema==1?Layout.LEGACY_V2:Layout.byId(n.getInt("layout"));
+                var s=new Station(n.getUUID("id"),n.getUUID("owner"),BlockPos.of(n.getLong("origin")),layout);
+                for(Tag a:n.getList("arms",Tag.TAG_COMPOUND)){
+                    var r=(CompoundTag)a;var ledger=OrbitLedgerCodec.load(r.getCompound("ledger"));
+                    if(!s.id.equals(ledger.port().structure())||s.arms.put(ledger.port().arm(),new ArmState(ledger,r.getBoolean("enabled")))!=null)throw new IllegalArgumentException();
+                }
+                if(!s.layout.aligned(pt(s.origin))||!s.arms.containsKey(Arm.E)||d.stations.put(s.origin,s)!=null)throw new IllegalArgumentException();
+                d.installClaims(s);
+            }
+        } catch(RuntimeException e){ d.stations.clear();d.claims.clear();d.ports.clear();d.invalid=tag.copy(); }
+        return d;
+    }
+    @Override public CompoundTag save(CompoundTag tag){
+        if(invalid!=null)return invalid.copy();
+        var list=new ListTag();for(var s:stations.values()){
+            var n=new CompoundTag();n.putUUID("owner",s.owner);n.putUUID("id",s.id);n.putLong("origin",s.origin.asLong());n.putInt("layout",s.layout.id);
+            var arms=new ListTag();for(var a:s.arms.values()){
+                var r=new CompoundTag();r.put("ledger",OrbitLedgerCodec.save(a.ledger));r.putBoolean("enabled",a.enabled);arms.add(r);
+            }
+            n.put("arms",arms);list.add(n);
+        }
+        tag.putInt("schema",2);tag.put("stations",list);return tag;
+    }
+    static boolean itemAllowed(ItemStack item){return OrbitResourcePolicy.itemAllowed(item);}
+    static boolean fluidAllowed(FluidStack f){return OrbitResourcePolicy.fluidAllowed(f);}
+    static ItemStack item(Sample s,int n){return OrbitResourcePolicy.restoreItem(s,n);}
+    static FluidStack fluid(Sample s,int n) {
+        if(s==null||s.medium()!=Medium.FLUID||n<=0)return FluidStack.EMPTY;
+        var f=ForgeRegistries.FLUIDS.getValue(new ResourceLocation(s.key()));
+        return f==Fluids.WATER||f==Fluids.LAVA?new FluidStack(f,n):FluidStack.EMPTY;
+    }
+    boolean gate(ServerLevel l,PortKey k) {
+        if(invalid!=null||stations.get(k.station.origin)!=k.station)return false;
+        var s=k.station;var owner=l.getServer().getPlayerList().getPlayer(s.owner);
+        return owner!=null&&owner.isAlive()&&!owner.isSpectator()&&owner.getAbilities().mayBuild
+            && l.mayInteract(owner,s.origin) && l.mayInteract(owner,portPos(s,k.arm))
+            &&audit(l,s,Set.of(k.arm)).permits(k.arm);
+    }
+    static List<Set<Long>> chunks(Station station) {
+        var origin=station.origin;
+        var out=new ArrayList<Set<Long>>();
+        for(var arm:Arm.values()) {
+            Set<Long> chunks=new HashSet<>();
+            for(var c:station.layout.cells(Set.of(arm))) {var p=origin.offset(pos(c.point()));chunks.add(net.minecraft.world.level.ChunkPos.asLong(p.getX()>>4,p.getZ()>>4));}
+            out.add(Set.copyOf(chunks));
+        }
+        return out;
+    }
+    static boolean chunksLoaded(ServerLevel l,Set<Long> chunks) {
+        for(long chunk:chunks) if(l.getChunkSource().getChunkNow((int)chunk,(int)(chunk>>>32))==null)return false;
+        return true;
+    }
+    private final Map<Station,List<Set<Long>>> cachedChunks=new IdentityHashMap<>();
+    private final Map<PortKey,Boolean> verified=new HashMap<>();
+    private static void levelTick(TickEvent.LevelTickEvent event){
+        if(event.phase!=TickEvent.Phase.END || !(event.level instanceof ServerLevel l))return;
+        var d=get(l);
+        long now=l.getGameTime();int seats=0;
+        if(d.invalid!=null||d.stations.isEmpty()){
+            if(now%10==0&&(!d.constructionPermits.isEmpty()||d.display.hadViewers()))d.display.sync(l,d,now);
+            return;
+        }
+        if(d.dirty){d.verified.clear();d.dirty=false;}
+        boolean metered=FoldWorldProfile.active(l,FoldWorldProfile.STRUCTURES);
+        boolean mustMeter=FoldWorldProfile.forbidUnmetered(l);
+        int fluidPrice=FoldWorldProfile.orbitFluidPrice(l);
+        for(var s:d.stations.values()) {
+            s.waitPower=0;
+            s.waitPrice=0;
+            for(var entry:s.arms.entrySet()){
+                var a=entry.getValue();var arm=entry.getKey();var sample=a.ledger.sample();
+                if(!a.enabled||sample==null||sample.capacity()-a.ledger.buffer()<sample.batch()||seats>=4)continue;
+                if(sample.medium()==Medium.ITEM?!itemAllowed(item(sample,1)):!fluidAllowed(fluid(sample,1)))continue;
+                var owner=l.getServer().getPlayerList().getPlayer(s.owner);
+                if(owner==null||!owner.isAlive()||owner.isSpectator()||!owner.getAbilities().mayBuild||
+                    metered&&owner.serverLevel()!=l||!l.mayInteract(owner,s.origin)||!l.mayInteract(owner,portPos(s,arm)))continue;
+                var k=new PortKey(s,arm);
+                if(!chunksLoaded(l,d.cachedChunks.computeIfAbsent(s,v->chunks(s)).get(arm.ordinal()))){d.verified.remove(k);continue;}
+                if(a.ledger.progress()+1==OrbitProduction.PERIOD || now%20==0 || !d.verified.containsKey(k))
+                    d.verified.put(k,d.audit(l,s,Set.of(arm)).permits(arm));
+                if(!Boolean.TRUE.equals(d.verified.get(k)))continue;
+                if(metered){
+                    int fee=FoldOrbitWork.fee(sample,fluidPrice);
+                    var worked=FoldOrbitWork.advance(a.ledger,now,fee,FoldEnergy.availableAt(l,s.origin,s.owner),
+                        (cost,step)->FoldEnergy.tryWork(l,s.origin,s.owner,cost,step),
+                        next->{entry.setValue(new ArmState(next,true));d.setDirty();});
+                    if(worked==FoldOrbitWork.Result.PRICE_LOCKED)s.waitPrice|=1<<arm.ordinal();
+                    if(worked==FoldOrbitWork.Result.WAIT_POWER)s.waitPower|=1<<arm.ordinal();
+                    if(worked!=FoldOrbitWork.Result.ADVANCED && worked!=FoldOrbitWork.Result.PRODUCED)continue;
+                }else{
+                    if(mustMeter){s.waitPower|=1<<arm.ordinal();continue;}
+                    var stepped=a.ledger.tick(a.ledger.port(),OrbitProduction.Gate.READY,now);
+                    if(stepped.state()!=OrbitProduction.State.ADVANCED && stepped.state()!=OrbitProduction.State.PRODUCED)continue;
+                    entry.setValue(new ArmState(stepped.next(),true));
+                    d.setDirty();
+                }
+                seats++;
+                recordVisualWork(s,arm);
+            }
+        }
+        if(now%10==0){
+            d.display.sync(l,d,now);
+            for(var station:d.stations.values())station.workSinceDisplay=0;
+        }
+    }
+    /** Work lights update only when the authoritative production code has advanced an arm. */
+    static void recordVisualWork(Station station,Arm arm){station.workSinceDisplay|=1<<arm.ordinal();}
+    private static void broken(BlockEvent.BreakEvent e){if(e.getLevel() instanceof ServerLevel l){var d=get(l);var s=d.claims.get(e.getPos());if(s!=null){d.dirty=true;s.epoch++;}}}
+    private static void placed(BlockEvent.EntityPlaceEvent e){if(e.getLevel() instanceof ServerLevel l){var d=get(l);var s=d.claims.get(e.getPos());if(s!=null){d.dirty=true;s.epoch++;}}}
+    static boolean sample(ServerLevel l,ServerPlayer p,BlockPos at,Direction face,ItemStack hand) {
+        var d=get(l);var k=d.ports.get(at); if(face!=Direction.UP||k==null||!may(l,p,at)||!p.getUUID().equals(k.station.owner)||!d.gate(l,k))return false;
+        var arm=k.station.arms.get(k.arm); if(arm.ledger.sample()!=null||hand.isEmpty()||arm.ledger.port().version()==Long.MAX_VALUE)return false;
+        Sample s=OrbitForgeBoundary.item(hand,OrbitMachine::itemAllowed);
+        ItemStack returned=ItemStack.EMPTY;
+        if(s==null&&(hand.is(Items.WATER_BUCKET)||hand.is(Items.LAVA_BUCKET))&&hand.getCount()==1&&!hand.hasTag()){
+            s=OrbitForgeBoundary.fluid(new FluidStack(hand.is(Items.WATER_BUCKET)?Fluids.WATER:Fluids.LAVA,1000),OrbitMachine::fluidAllowed);
+            returned=new ItemStack(Items.BUCKET);
+        }
+        if(s==null)return false;
+        var next=arm.ledger.configure(s);
+        hand.shrink(1); if(!returned.isEmpty())p.setItemInHand(InteractionHand.MAIN_HAND,returned);
+        k.station.arms.put(k.arm,new ArmState(next,arm.enabled));d.setDirty();return true;
+    }
+    static boolean withdrawManual(ServerLevel l,ServerPlayer p,BlockPos at,Direction face,ItemStack hand){
+        var d=get(l);var k=d.ports.get(at);
+        if(k==null||face!=OrbitForgeWorld.direction(k.arm)||!may(l,p,at)||!p.getUUID().equals(k.station.owner)||!d.gate(l,k))return false;
+        var arm=k.station.arms.get(k.arm);var s=arm.ledger.sample();if(s==null)return false;
+        if(s.medium()==Medium.FLUID && hand.is(Items.BUCKET)&&hand.getCount()==1&&!hand.hasTag()&&arm.ledger.buffer()>=1000){
+            var f=fluid(s,1000);if(f.isEmpty())return false;
+            var take=arm.ledger.withdraw(arm.ledger.port(),OrbitProduction.Gate.READY,1000,true);
+            p.setItemInHand(InteractionHand.MAIN_HAND,new ItemStack(f.getFluid()==Fluids.WATER?Items.WATER_BUCKET:Items.LAVA_BUCKET));
+            k.station.arms.put(k.arm,new ArmState(take.next(),arm.enabled));d.setDirty();return true;
+        }
+        if(s.medium()!=Medium.ITEM||!hand.isEmpty())return false;
+        var result=item(s,Math.min(arm.ledger.buffer(),s.stackCap()));
+        if(result.isEmpty())return false;
+        int requested=result.getCount(); p.getInventory().add(result);int accepted=requested-result.getCount();if(accepted==0)return false;
+        var take=arm.ledger.withdraw(arm.ledger.port(),OrbitProduction.Gate.READY,accepted,false);
+        k.station.arms.put(k.arm,new ArmState(take.next(),arm.enabled));d.setDirty();return true;
+    }
+    static boolean retire(ServerLevel l,ServerPlayer p,BlockPos at,Direction face,ItemStack hand){
+        var d=get(l);var k=d.ports.get(at);
+        if(k==null||face!=Direction.UP||!may(l,p,at)||!p.getUUID().equals(k.station.owner)||!d.gate(l,k))return false;
+        var arm=k.station.arms.get(k.arm);var s=arm.ledger.sample();
+        if(s==null||arm.enabled||arm.ledger.buffer()!=0)return false;
+        var release=arm.ledger.retireSample(arm.ledger.port(),OrbitProduction.Gate.READY);
+        if(release.backing()==null)return false;
+        if(s.medium()==Medium.FLUID){
+            if(!hand.is(Items.BUCKET)||hand.getCount()!=1||hand.hasTag())return false;
+            var f=fluid(s,1000); if(f.isEmpty())return false;
+            p.setItemInHand(InteractionHand.MAIN_HAND,new ItemStack(f.getFluid()==Fluids.WATER?Items.WATER_BUCKET:Items.LAVA_BUCKET));
+        } else {
+            var ret=item(s,1);if(ret.isEmpty()||!p.getInventory().add(ret)||!ret.isEmpty())return false;
+        }
+        k.station.arms.put(k.arm,new ArmState(release.next(),false));d.setDirty();return true;
+    }
+    private static class Base extends Block{
+        Base(){super(Properties.of().strength(4,8).requiresCorrectToolForDrops().pushReaction(net.minecraft.world.level.material.PushReaction.BLOCK).sound(SoundType.METAL));}
+        @Override public BlockState getStateForPlacement(BlockPlaceContext c){
+            return MachineBoundary.permits(c.getLevel(),c.getClickedPos())?defaultBlockState():null;
+        }
+    }
+    private static class Lens extends Base{
+        Lens(){registerDefaultState(defaultBlockState().setValue(FACE,Direction.NORTH));}
+        @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState>b){b.add(FACE);}
+        @Override public BlockState getStateForPlacement(BlockPlaceContext c){
+            var state=super.getStateForPlacement(c);return state==null?null:state.setValue(FACE,c.getHorizontalDirection().getOpposite());
+        }
+    }
+    private static boolean validSite(ServerLevel level,BlockPos pos,ServerPlayer player){
+        if(get(level).stations.containsKey(pos))return true;
+        int lo=level.getMinBuildHeight(),hi=level.getMaxBuildHeight()-33;
+        if(Layout.COMPACT_V3.aligned(pt(pos))&&pos.getY()>=lo&&pos.getY()<=hi)return true;
+        player.displayClientMessage(Component.translatable("orbit.va.site",OrbitShape.nearestAxis(pos.getX()),
+            Math.max(lo,Math.min(hi,pos.getY())),OrbitShape.nearestAxis(pos.getZ())),false);
+        return false;
+    }
+    private static class Core extends Base{
+        @Override public void setPlacedBy(Level l,BlockPos p,BlockState state,net.minecraft.world.entity.LivingEntity actor,ItemStack item){
+            if(l instanceof ServerLevel w&&actor instanceof ServerPlayer sp)validSite(w,p,sp);
+            if(BuildPrinter.AVAILABLE && l instanceof ServerLevel w && actor instanceof ServerPlayer sp &&
+                !sp.isCreative() && !(sp instanceof net.minecraftforge.common.util.FakePlayer)){
+                var d=get(w);
+                if(!d.stations.containsKey(p)&&d.constructionOwners.size()<1024)
+                    d.constructionOwners.put(p.immutable(),sp.getUUID());
+            }
+        }
+        @Override public void onRemove(BlockState state,Level l,BlockPos p,BlockState next,boolean moving){
+            if(!next.is(this)&&l instanceof ServerLevel w){
+                BuildPrinter.coreRemoved(w,p,BuildPrinter.Kind.ORBIT);
+                var d=get(w);d.constructionPermits.remove(p);d.constructionOwners.remove(p);d.expansionAppearance.remove(p);
+            }
+            super.onRemove(state,l,p,next,moving);
+        }
+        @Override public InteractionResult use(BlockState state,Level l,BlockPos p,Player player,InteractionHand hand,BlockHitResult hit){
+            if(hand!=InteractionHand.MAIN_HAND)return InteractionResult.PASS;
+            if(l instanceof ServerLevel server && player instanceof ServerPlayer sp && may(server,sp,p) && validSite(server,p,sp))
+                OrbitMenu.open(server,sp,p);
+            return InteractionResult.sidedSuccess(l.isClientSide());
+        }
+    }
+    private static class Beacon extends Lens implements EntityBlock{
+        @Override public BlockEntity newBlockEntity(BlockPos pos,BlockState state){return new Port(pos,state);}
+        @Override public InteractionResult use(BlockState state,Level l,BlockPos p,Player pl,InteractionHand hand,BlockHitResult hit){
+            if(hand!=InteractionHand.MAIN_HAND)return InteractionResult.PASS;
+            if(l instanceof ServerLevel server&&pl instanceof ServerPlayer sp){
+                var held=pl.getItemInHand(hand);
+                boolean done=pl.isShiftKeyDown()?retire(server,sp,p,hit.getDirection(),held):
+                    sample(server,sp,p,hit.getDirection(),held)||withdrawManual(server,sp,p,hit.getDirection(),held);
+                sp.displayClientMessage(Component.translatable(done?"orbit.va.done":"orbit.va.reject"),true);
+            }
+            return InteractionResult.sidedSuccess(l.isClientSide());
+        }
+    }
+    static final class Port extends BlockEntity {
+        Port(BlockPos p,BlockState s){super(PORT.get(),p,s);}
+        PortKey key(Direction side){
+            if(isRemoved()||side==null||!(level instanceof ServerLevel l)||!l.getServer().isSameThread()||!loaded(l,worldPosition))return null;
+            var d=get(l);var k=d.ports.get(worldPosition);
+            return k!=null&&OrbitForgeWorld.direction(k.arm)==side&&d.gate(l,k)?k:null;
+        }
+        @Override public <T> LazyOptional<T> getCapability(Capability<T> cap,Direction side){
+            if(side==null||!getBlockState().hasProperty(FACE)||side!=getBlockState().getValue(FACE))return super.getCapability(cap,side);
+            // Old handler references become inert on replacement, shape loss, claim changes, or sample-version change.
+            var k=key(side); if(k==null)return super.getCapability(cap,side);
+            long version=k.station.arms.get(k.arm).ledger.port().version();long epoch=k.station.epoch;
+            java.util.function.Supplier<PortKey> guarded=()->{
+                var now=key(side);return now==null||!now.equals(k)||now.station.epoch!=epoch||now.station.arms.get(now.arm).ledger.port().version()!=version?null:now;
+            };
+            if(cap==ForgeCapabilities.ITEM_HANDLER)return LazyOptional.of(()->new IItemHandler(){
+                public int getSlots(){return 9;}
+                public ItemStack getStackInSlot(int slot){var key=guarded.get();if(key==null||slot<0||slot>=9)return ItemStack.EMPTY;var a=key.station.arms.get(key.arm);var s=a.ledger.sample();return s==null?ItemStack.EMPTY:item(s,Math.max(0,Math.min(s.stackCap(),a.ledger.buffer()-slot*s.stackCap())));}
+                public int getSlotLimit(int slot){return 64;}
+                public boolean isItemValid(int slot,ItemStack item){return false;}
+                public ItemStack insertItem(int slot,ItemStack item,boolean simulate){return item;}
+                public ItemStack extractItem(int slot,int amount,boolean simulate){
+                    var key=guarded.get();if(key==null||amount<=0||slot<0||slot>=9)return ItemStack.EMPTY;
+                    var a=key.station.arms.get(key.arm);var s=a.ledger.sample();if(s==null||s.medium()!=Medium.ITEM)return ItemStack.EMPTY;
+                    var take=a.ledger.withdraw(a.ledger.port(),OrbitProduction.Gate.READY,Math.min(amount,Math.max(0,Math.min(s.stackCap(),a.ledger.buffer()-slot*s.stackCap()))),false);
+                    var result=item(s,take.removed());
+                    if(!simulate&&!result.isEmpty()){key.station.arms.put(key.arm,new ArmState(take.next(),a.enabled));get((ServerLevel)level).setDirty();}
+                    return result;
+                }
+            }).cast();
+            if(cap==ForgeCapabilities.FLUID_HANDLER)return LazyOptional.of(()->new IFluidHandler(){
+                public int getTanks(){return 1;}
+                public FluidStack getFluidInTank(int tank){var key=guarded.get();if(key==null||tank!=0)return FluidStack.EMPTY;var a=key.station.arms.get(key.arm);return fluid(a.ledger.sample(),a.ledger.buffer());}
+                public int getTankCapacity(int tank){return tank==0?4000:0;}
+                public boolean isFluidValid(int tank,FluidStack s){return false;}
+                public int fill(FluidStack s,FluidAction action){return 0;}
+                public FluidStack drain(FluidStack stack,FluidAction action){if(stack.isEmpty()||stack.hasTag()||!getFluidInTank(0).isFluidEqual(stack))return FluidStack.EMPTY;return drain(stack.getAmount(),action);}
+                public FluidStack drain(int amount,FluidAction action){
+                    var key=guarded.get();if(key==null||amount<=0)return FluidStack.EMPTY;var a=key.station.arms.get(key.arm);var s=a.ledger.sample();
+                    if(s==null||s.medium()!=Medium.FLUID)return FluidStack.EMPTY;
+                    var take=a.ledger.withdraw(a.ledger.port(),OrbitProduction.Gate.READY,amount,false);var result=fluid(s,take.removed());
+                    if(action.execute()&&!result.isEmpty()){key.station.arms.put(key.arm,new ArmState(take.next(),a.enabled));get((ServerLevel)level).setDirty();}
+                    return result;
+                }
+            }).cast();
+            return super.getCapability(cap,side);
+        }
+    }
+}

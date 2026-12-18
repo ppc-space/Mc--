@@ -1,0 +1,1384 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "side": "void_aperture:block/projector/base_side",
+    "rear": "void_aperture:block/projector/base_rear",
+    "deck": "void_aperture:block/projector/base_deck",
+    "sole": "void_aperture:block/projector/base_sole",
+    "copper": "void_aperture:block/projector/base_copper",
+    "collar": "void_aperture:block/projector/base_collar",
+    "front": "void_aperture:block/projector/base_front_idle",
+    "crystal": "void_aperture:block/projector/base_crystal_idle",
+    "channel": "void_aperture:block/projector/base_channel_idle",
+    "particle": "void_aperture:block/projector/base_side"
+  },
+  "elements": [
+    {
+      "name": "Graphite foot",
+      "from": [
+        2,
+        0,
+        2
+      ],
+      "to": [
+        14,
+        1,
+        14
+      ],
+      "faces": {
+        "down": {
+          "texture": "#sole",
+          "uv": [
+            2,
+            2,
+            14,
+            14
+          ]
+        },
+        "up": {
+          "texture": "#deck",
+          "uv": [
+            2,
+            2,
+            14,
+            14
+          ]
+        },
+        "north": {
+          "texture": "#sole",
+          "uv": [
+            2,
+            15,
+            14,
+            16
+          ]
+        },
+        "south": {
+          "texture": "#sole",
+          "uv": [
+            2,
+            15,
+            14,
+            16
+          ]
+        },
+        "west": {
+          "texture": "#sole",
+          "uv": [
+            2,
+            15,
+            14,
+            16
+          ]
+        },
+        "east": {
+          "texture": "#sole",
+          "uv": [
+            2,
+            15,
+            14,
+            16
+          ]
+        }
+      }
+    },
+    {
+      "name": "Cast chassis north lip",
+      "from": [
+        3,
+        1,
+        1
+      ],
+      "to": [
+        13,
+        5,
+        3
+      ],
+      "faces": {
+        "down": {
+          "texture": "#sole",
+          "uv": [
+            3,
+            13,
+            13,
+            15
+          ]
+        },
+        "north": {
+          "texture": "#front",
+          "uv": [
+            3,
+            11,
+            13,
+            15
+          ]
+        },
+        "east": {
+          "texture": "#side",
+          "uv": [
+            13,
+            11,
+            15,
+            15
+          ]
+        },
+        "west": {
+          "texture": "#side",
+          "uv": [
+            1,
+            11,
+            3,
+            15
+          ]
+        }
+      }
+    },
+    {
+      "name": "Cast chassis center",
+      "from": [
+        3,
+        1,
+        3
+      ],
+      "to": [
+        13,
+        5,
+        13
+      ],
+      "faces": {
+        "down": {
+          "texture": "#sole",
+          "uv": [
+            3,
+            3,
+            13,
+            13
+          ]
+        }
+      }
+    },
+    {
+      "name": "Cast chassis south lip",
+      "from": [
+        3,
+        1,
+        13
+      ],
+      "to": [
+        13,
+        5,
+        15
+      ],
+      "faces": {
+        "down": {
+          "texture": "#sole",
+          "uv": [
+            3,
+            1,
+            13,
+            3
+          ]
+        },
+        "south": {
+          "texture": "#rear",
+          "uv": [
+            3,
+            11,
+            13,
+            15
+          ]
+        },
+        "east": {
+          "texture": "#side",
+          "uv": [
+            1,
+            11,
+            3,
+            15
+          ]
+        },
+        "west": {
+          "texture": "#side",
+          "uv": [
+            13,
+            11,
+            15,
+            15
+          ]
+        }
+      }
+    },
+    {
+      "name": "Cast chassis west",
+      "from": [
+        1,
+        1,
+        3
+      ],
+      "to": [
+        3,
+        5,
+        13
+      ],
+      "faces": {
+        "down": {
+          "texture": "#sole",
+          "uv": [
+            1,
+            3,
+            3,
+            13
+          ]
+        },
+        "north": {
+          "texture": "#side",
+          "uv": [
+            13,
+            11,
+            15,
+            15
+          ]
+        },
+        "south": {
+          "texture": "#side",
+          "uv": [
+            1,
+            11,
+            3,
+            15
+          ]
+        },
+        "west": {
+          "texture": "#side",
+          "uv": [
+            3,
+            11,
+            13,
+            15
+          ]
+        }
+      }
+    },
+    {
+      "name": "Cast chassis east",
+      "from": [
+        13,
+        1,
+        3
+      ],
+      "to": [
+        15,
+        5,
+        13
+      ],
+      "faces": {
+        "down": {
+          "texture": "#sole",
+          "uv": [
+            13,
+            3,
+            15,
+            13
+          ]
+        },
+        "north": {
+          "texture": "#side",
+          "uv": [
+            1,
+            11,
+            3,
+            15
+          ]
+        },
+        "south": {
+          "texture": "#side",
+          "uv": [
+            13,
+            11,
+            15,
+            15
+          ]
+        },
+        "east": {
+          "texture": "#side",
+          "uv": [
+            3,
+            11,
+            13,
+            15
+          ]
+        }
+      }
+    },
+    {
+      "name": "Crown north lip",
+      "from": [
+        3,
+        5,
+        1
+      ],
+      "to": [
+        13,
+        6,
+        3
+      ],
+      "faces": {
+        "up": {
+          "texture": "#deck",
+          "uv": [
+            3,
+            1,
+            13,
+            3
+          ]
+        },
+        "north": {
+          "texture": "#front",
+          "uv": [
+            3,
+            10,
+            13,
+            11
+          ]
+        },
+        "east": {
+          "texture": "#side",
+          "uv": [
+            13,
+            10,
+            15,
+            11
+          ]
+        },
+        "west": {
+          "texture": "#side",
+          "uv": [
+            1,
+            10,
+            3,
+            11
+          ]
+        }
+      }
+    },
+    {
+      "name": "Crown center",
+      "from": [
+        3,
+        5,
+        3
+      ],
+      "to": [
+        13,
+        6,
+        13
+      ],
+      "faces": {
+        "up": {
+          "texture": "#deck",
+          "uv": [
+            3,
+            3,
+            13,
+            13
+          ]
+        }
+      }
+    },
+    {
+      "name": "Crown south lip",
+      "from": [
+        3,
+        5,
+        13
+      ],
+      "to": [
+        13,
+        6,
+        15
+      ],
+      "faces": {
+        "up": {
+          "texture": "#deck",
+          "uv": [
+            3,
+            13,
+            13,
+            15
+          ]
+        },
+        "south": {
+          "texture": "#rear",
+          "uv": [
+            3,
+            10,
+            13,
+            11
+          ]
+        },
+        "east": {
+          "texture": "#side",
+          "uv": [
+            1,
+            10,
+            3,
+            11
+          ]
+        },
+        "west": {
+          "texture": "#side",
+          "uv": [
+            13,
+            10,
+            15,
+            11
+          ]
+        }
+      }
+    },
+    {
+      "name": "Crown west",
+      "from": [
+        1,
+        5,
+        3
+      ],
+      "to": [
+        3,
+        6,
+        13
+      ],
+      "faces": {
+        "up": {
+          "texture": "#deck",
+          "uv": [
+            1,
+            3,
+            3,
+            13
+          ]
+        },
+        "north": {
+          "texture": "#side",
+          "uv": [
+            13,
+            10,
+            15,
+            11
+          ]
+        },
+        "south": {
+          "texture": "#side",
+          "uv": [
+            1,
+            10,
+            3,
+            11
+          ]
+        },
+        "west": {
+          "texture": "#side",
+          "uv": [
+            3,
+            10,
+            13,
+            11
+          ]
+        }
+      }
+    },
+    {
+      "name": "Crown east",
+      "from": [
+        13,
+        5,
+        3
+      ],
+      "to": [
+        15,
+        6,
+        13
+      ],
+      "faces": {
+        "up": {
+          "texture": "#deck",
+          "uv": [
+            13,
+            3,
+            15,
+            13
+          ]
+        },
+        "north": {
+          "texture": "#side",
+          "uv": [
+            1,
+            10,
+            3,
+            11
+          ]
+        },
+        "south": {
+          "texture": "#side",
+          "uv": [
+            13,
+            10,
+            15,
+            11
+          ]
+        },
+        "east": {
+          "texture": "#side",
+          "uv": [
+            3,
+            10,
+            13,
+            11
+          ]
+        }
+      }
+    },
+    {
+      "name": "Copper clip",
+      "from": [
+        3,
+        6,
+        2
+      ],
+      "to": [
+        4.2,
+        7,
+        3.25
+      ],
+      "faces": {
+        "up": {
+          "texture": "#copper",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "north": {
+          "texture": "#copper",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "south": {
+          "texture": "#copper",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "west": {
+          "texture": "#copper",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "east": {
+          "texture": "#copper",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        }
+      }
+    },
+    {
+      "name": "Copper clip",
+      "from": [
+        3,
+        6,
+        12.75
+      ],
+      "to": [
+        4.2,
+        7,
+        14
+      ],
+      "faces": {
+        "up": {
+          "texture": "#copper",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "north": {
+          "texture": "#copper",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "south": {
+          "texture": "#copper",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "west": {
+          "texture": "#copper",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "east": {
+          "texture": "#copper",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        }
+      }
+    },
+    {
+      "name": "Copper clip",
+      "from": [
+        11.8,
+        6,
+        2
+      ],
+      "to": [
+        13,
+        7,
+        3.25
+      ],
+      "faces": {
+        "up": {
+          "texture": "#copper",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "north": {
+          "texture": "#copper",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "south": {
+          "texture": "#copper",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "west": {
+          "texture": "#copper",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "east": {
+          "texture": "#copper",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        }
+      }
+    },
+    {
+      "name": "Copper clip",
+      "from": [
+        11.8,
+        6,
+        12.75
+      ],
+      "to": [
+        13,
+        7,
+        14
+      ],
+      "faces": {
+        "up": {
+          "texture": "#copper",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "north": {
+          "texture": "#copper",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "south": {
+          "texture": "#copper",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "west": {
+          "texture": "#copper",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "east": {
+          "texture": "#copper",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        }
+      }
+    },
+    {
+      "name": "North bridge",
+      "from": [
+        5,
+        6,
+        3
+      ],
+      "to": [
+        11,
+        7,
+        5
+      ],
+      "faces": {
+        "up": {
+          "texture": "#channel",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "north": {
+          "texture": "#collar",
+          "uv": [
+            5,
+            9,
+            11,
+            10
+          ]
+        },
+        "south": {
+          "texture": "#collar",
+          "uv": [
+            5,
+            9,
+            11,
+            10
+          ]
+        },
+        "east": {
+          "texture": "#collar",
+          "uv": [
+            11,
+            9,
+            13,
+            10
+          ]
+        },
+        "west": {
+          "texture": "#collar",
+          "uv": [
+            3,
+            9,
+            5,
+            10
+          ]
+        }
+      }
+    },
+    {
+      "name": "South bridge",
+      "from": [
+        5,
+        6,
+        11
+      ],
+      "to": [
+        11,
+        7,
+        13
+      ],
+      "faces": {
+        "up": {
+          "texture": "#channel",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "north": {
+          "texture": "#collar",
+          "uv": [
+            5,
+            9,
+            11,
+            10
+          ]
+        },
+        "south": {
+          "texture": "#collar",
+          "uv": [
+            5,
+            9,
+            11,
+            10
+          ]
+        },
+        "east": {
+          "texture": "#collar",
+          "uv": [
+            3,
+            9,
+            5,
+            10
+          ]
+        },
+        "west": {
+          "texture": "#collar",
+          "uv": [
+            11,
+            9,
+            13,
+            10
+          ]
+        }
+      }
+    },
+    {
+      "name": "West bridge",
+      "from": [
+        3,
+        6,
+        5
+      ],
+      "to": [
+        5,
+        7,
+        11
+      ],
+      "faces": {
+        "up": {
+          "texture": "#channel",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "rotation": 90
+        },
+        "north": {
+          "texture": "#collar",
+          "uv": [
+            11,
+            9,
+            13,
+            10
+          ]
+        },
+        "south": {
+          "texture": "#collar",
+          "uv": [
+            3,
+            9,
+            5,
+            10
+          ]
+        },
+        "east": {
+          "texture": "#collar",
+          "uv": [
+            5,
+            9,
+            11,
+            10
+          ]
+        },
+        "west": {
+          "texture": "#collar",
+          "uv": [
+            5,
+            9,
+            11,
+            10
+          ]
+        }
+      }
+    },
+    {
+      "name": "East bridge",
+      "from": [
+        11,
+        6,
+        5
+      ],
+      "to": [
+        13,
+        7,
+        11
+      ],
+      "faces": {
+        "up": {
+          "texture": "#channel",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "rotation": 90
+        },
+        "north": {
+          "texture": "#collar",
+          "uv": [
+            3,
+            9,
+            5,
+            10
+          ]
+        },
+        "south": {
+          "texture": "#collar",
+          "uv": [
+            11,
+            9,
+            13,
+            10
+          ]
+        },
+        "east": {
+          "texture": "#collar",
+          "uv": [
+            5,
+            9,
+            11,
+            10
+          ]
+        },
+        "west": {
+          "texture": "#collar",
+          "uv": [
+            5,
+            9,
+            11,
+            10
+          ]
+        }
+      }
+    },
+    {
+      "name": "Northwest bend",
+      "from": [
+        4,
+        6,
+        4
+      ],
+      "to": [
+        5,
+        7,
+        5
+      ],
+      "faces": {
+        "up": {
+          "texture": "#channel",
+          "uv": [
+            5,
+            5,
+            11,
+            11
+          ]
+        },
+        "north": {
+          "texture": "#collar",
+          "uv": [
+            11,
+            9,
+            12,
+            10
+          ]
+        },
+        "south": {
+          "texture": "#collar",
+          "uv": [
+            4,
+            9,
+            5,
+            10
+          ]
+        },
+        "east": {
+          "texture": "#collar",
+          "uv": [
+            11,
+            9,
+            12,
+            10
+          ]
+        },
+        "west": {
+          "texture": "#collar",
+          "uv": [
+            4,
+            9,
+            5,
+            10
+          ]
+        }
+      }
+    },
+    {
+      "name": "Northeast bend",
+      "from": [
+        11,
+        6,
+        4
+      ],
+      "to": [
+        12,
+        7,
+        5
+      ],
+      "faces": {
+        "up": {
+          "texture": "#channel",
+          "uv": [
+            5,
+            5,
+            11,
+            11
+          ]
+        },
+        "north": {
+          "texture": "#collar",
+          "uv": [
+            4,
+            9,
+            5,
+            10
+          ]
+        },
+        "south": {
+          "texture": "#collar",
+          "uv": [
+            11,
+            9,
+            12,
+            10
+          ]
+        },
+        "east": {
+          "texture": "#collar",
+          "uv": [
+            11,
+            9,
+            12,
+            10
+          ]
+        },
+        "west": {
+          "texture": "#collar",
+          "uv": [
+            4,
+            9,
+            5,
+            10
+          ]
+        }
+      }
+    },
+    {
+      "name": "Southwest bend",
+      "from": [
+        4,
+        6,
+        11
+      ],
+      "to": [
+        5,
+        7,
+        12
+      ],
+      "faces": {
+        "up": {
+          "texture": "#channel",
+          "uv": [
+            5,
+            5,
+            11,
+            11
+          ]
+        },
+        "north": {
+          "texture": "#collar",
+          "uv": [
+            11,
+            9,
+            12,
+            10
+          ]
+        },
+        "south": {
+          "texture": "#collar",
+          "uv": [
+            4,
+            9,
+            5,
+            10
+          ]
+        },
+        "east": {
+          "texture": "#collar",
+          "uv": [
+            4,
+            9,
+            5,
+            10
+          ]
+        },
+        "west": {
+          "texture": "#collar",
+          "uv": [
+            11,
+            9,
+            12,
+            10
+          ]
+        }
+      }
+    },
+    {
+      "name": "Southeast bend",
+      "from": [
+        11,
+        6,
+        11
+      ],
+      "to": [
+        12,
+        7,
+        12
+      ],
+      "faces": {
+        "up": {
+          "texture": "#channel",
+          "uv": [
+            5,
+            5,
+            11,
+            11
+          ]
+        },
+        "north": {
+          "texture": "#collar",
+          "uv": [
+            4,
+            9,
+            5,
+            10
+          ]
+        },
+        "south": {
+          "texture": "#collar",
+          "uv": [
+            11,
+            9,
+            12,
+            10
+          ]
+        },
+        "east": {
+          "texture": "#collar",
+          "uv": [
+            4,
+            9,
+            5,
+            10
+          ]
+        },
+        "west": {
+          "texture": "#collar",
+          "uv": [
+            11,
+            9,
+            12,
+            10
+          ]
+        }
+      }
+    },
+    {
+      "name": "Lower prism tier",
+      "from": [
+        5.7,
+        6,
+        5.7
+      ],
+      "to": [
+        10.3,
+        7.45,
+        10.3
+      ],
+      "faces": {
+        "up": {
+          "texture": "#crystal",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "north": {
+          "texture": "#crystal",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "south": {
+          "texture": "#crystal",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "west": {
+          "texture": "#crystal",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "east": {
+          "texture": "#crystal",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        }
+      }
+    },
+    {
+      "name": "Upper prism tier",
+      "from": [
+        6.55,
+        7.45,
+        6.55
+      ],
+      "to": [
+        9.45,
+        9,
+        9.45
+      ],
+      "faces": {
+        "up": {
+          "texture": "#crystal",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "north": {
+          "texture": "#crystal",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "south": {
+          "texture": "#crystal",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "west": {
+          "texture": "#crystal",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "east": {
+          "texture": "#crystal",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        }
+      }
+    }
+  ]
+}

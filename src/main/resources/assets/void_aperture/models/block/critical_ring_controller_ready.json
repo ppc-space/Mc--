@@ -1,0 +1,6 @@
+{
+  "parent": "void_aperture:block/warehouse_controller_template",
+  "textures": {
+    "front": "void_aperture:block/ring_control_ready"
+  }
+}

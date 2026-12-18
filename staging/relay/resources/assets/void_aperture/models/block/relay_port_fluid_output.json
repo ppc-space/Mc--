@@ -1,0 +1,6 @@
+{
+  "parent": "void_aperture:block/relay_port_template",
+  "textures": {
+    "front": "void_aperture:block/relay_port_fluid_output"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "port_id": "reality_port",
+  "controller_id": "relay_controller",
+  "facing_property": "facing",
+  "port_property": "role",
+  "modes": {
+    "unbound": "unbound",
+    "item_input": "relay_input",
+    "item_output": "relay_output",
+    "fluid_input": "fluid_input",
+    "fluid_output": "fluid_output"
+  },
+  "formed_property": "formed"
+}

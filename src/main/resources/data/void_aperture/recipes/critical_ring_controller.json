@@ -1,0 +1,46 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "redstone",
+  "ingredients": [
+    {
+      "type": "forge:nbt",
+      "item": "minecraft:quartz"
+    },
+    {
+      "type": "forge:nbt",
+      "item": "minecraft:quartz"
+    },
+    {
+      "type": "forge:nbt",
+      "item": "minecraft:quartz"
+    },
+    {
+      "type": "forge:nbt",
+      "item": "minecraft:quartz"
+    },
+    {
+      "type": "forge:nbt",
+      "item": "minecraft:obsidian"
+    },
+    {
+      "type": "forge:nbt",
+      "item": "minecraft:obsidian"
+    },
+    {
+      "type": "forge:nbt",
+      "item": "void_aperture:stable_shard"
+    },
+    {
+      "type": "forge:nbt",
+      "item": "void_aperture:stable_shard"
+    },
+    {
+      "type": "forge:nbt",
+      "item": "minecraft:redstone"
+    }
+  ],
+  "result": {
+    "item": "void_aperture:critical_ring_controller",
+    "count": 1
+  }
+}

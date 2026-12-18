@@ -1,0 +1,76 @@
+{
+  "variants": {
+    "lit=false,style=0": {
+      "model": "void_aperture:block/terminal_image_0"
+    },
+    "lit=true,style=0": {
+      "model": "void_aperture:block/terminal_image_0"
+    },
+    "lit=false,style=1": {
+      "model": "void_aperture:block/terminal_image_1"
+    },
+    "lit=true,style=1": {
+      "model": "void_aperture:block/terminal_image_1"
+    },
+    "lit=false,style=2": {
+      "model": "void_aperture:block/terminal_image_2"
+    },
+    "lit=true,style=2": {
+      "model": "void_aperture:block/terminal_image_2"
+    },
+    "lit=false,style=3": {
+      "model": "void_aperture:block/terminal_image_3"
+    },
+    "lit=true,style=3": {
+      "model": "void_aperture:block/terminal_image_3"
+    },
+    "lit=false,style=4": {
+      "model": "void_aperture:block/terminal_image_4"
+    },
+    "lit=true,style=4": {
+      "model": "void_aperture:block/terminal_image_4"
+    },
+    "lit=false,style=5": {
+      "model": "void_aperture:block/terminal_image_5"
+    },
+    "lit=true,style=5": {
+      "model": "void_aperture:block/terminal_image_5"
+    },
+    "lit=false,style=6": {
+      "model": "void_aperture:block/terminal_image_6"
+    },
+    "lit=true,style=6": {
+      "model": "void_aperture:block/terminal_image_6"
+    },
+    "lit=false,style=7": {
+      "model": "void_aperture:block/terminal_image_7"
+    },
+    "lit=true,style=7": {
+      "model": "void_aperture:block/terminal_image_7"
+    },
+    "lit=false,style=8": {
+      "model": "void_aperture:block/terminal_image_8"
+    },
+    "lit=true,style=8": {
+      "model": "void_aperture:block/terminal_image_8"
+    },
+    "lit=false,style=9": {
+      "model": "void_aperture:block/terminal_image_9"
+    },
+    "lit=true,style=9": {
+      "model": "void_aperture:block/terminal_image_9"
+    },
+    "lit=false,style=10": {
+      "model": "void_aperture:block/terminal_image_10"
+    },
+    "lit=true,style=10": {
+      "model": "void_aperture:block/terminal_image_10"
+    },
+    "lit=false,style=11": {
+      "model": "void_aperture:block/terminal_image_11"
+    },
+    "lit=true,style=11": {
+      "model": "void_aperture:block/terminal_image_lamp_on"
+    }
+  }
+}

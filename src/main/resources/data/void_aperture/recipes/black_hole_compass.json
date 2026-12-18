@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "equipment",
+  "ingredients": [
+    {
+      "type": "forge:nbt",
+      "item": "minecraft:compass"
+    },
+    {
+      "type": "forge:nbt",
+      "item": "minecraft:copper_ingot"
+    },
+    {
+      "type": "forge:nbt",
+      "item": "minecraft:amethyst_shard"
+    }
+  ],
+  "result": {
+    "item": "void_aperture:black_hole_compass"
+  }
+}

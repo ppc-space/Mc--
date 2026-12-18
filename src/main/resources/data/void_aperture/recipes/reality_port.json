@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "redstone",
+  "ingredients": [
+    {
+      "type": "forge:nbt",
+      "item": "void_aperture:reality_frame"
+    },
+    {
+      "type": "forge:nbt",
+      "item": "minecraft:hopper"
+    },
+    {
+      "type": "forge:nbt",
+      "item": "minecraft:copper_ingot"
+    }
+  ],
+  "result": {
+    "item": "void_aperture:reality_port",
+    "count": 1
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "type": "void_aperture:fold_shapeless",
+  "category": "redstone",
+  "ingredients": [
+    {
+      "type": "forge:nbt",
+      "item": "minecraft:copper_ingot"
+    },
+    {
+      "type": "forge:nbt",
+      "item": "minecraft:copper_ingot"
+    },
+    {
+      "type": "forge:nbt",
+      "item": "minecraft:copper_ingot"
+    },
+    {
+      "type": "forge:nbt",
+      "item": "minecraft:redstone"
+    },
+    {
+      "type": "forge:nbt",
+      "item": "minecraft:glass"
+    }
+  ],
+  "result": {
+    "item": "void_aperture:fold_energy_cell"
+  },
+  "fold_feature": "energy"
+}

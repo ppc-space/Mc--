@@ -1,0 +1,564 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "side": "void_aperture:block/singularity/lens_body",
+    "top": "void_aperture:block/singularity/lens_top",
+    "front": "void_aperture:block/singularity/lens_front",
+    "back": "void_aperture:block/singularity/lens_back",
+    "particle": "void_aperture:block/singularity/lens_body"
+  },
+  "elements": [
+    {
+      "name": "Back yoke and square copper boss",
+      "from": [
+        1,
+        1,
+        5
+      ],
+      "to": [
+        15,
+        15,
+        16
+      ],
+      "faces": {
+        "down": {
+          "texture": "#side",
+          "uv": [
+            1,
+            0,
+            15,
+            11
+          ]
+        },
+        "up": {
+          "texture": "#top",
+          "uv": [
+            1,
+            5,
+            15,
+            16
+          ]
+        },
+        "north": {
+          "texture": "#front",
+          "uv": [
+            1,
+            1,
+            15,
+            15
+          ]
+        },
+        "south": {
+          "texture": "#back",
+          "uv": [
+            1,
+            1,
+            15,
+            15
+          ]
+        },
+        "west": {
+          "texture": "#side",
+          "uv": [
+            5,
+            1,
+            16,
+            15
+          ]
+        },
+        "east": {
+          "texture": "#side",
+          "uv": [
+            0,
+            1,
+            11,
+            15
+          ]
+        }
+      }
+    },
+    {
+      "name": "Inset copper lens seat",
+      "from": [
+        2,
+        2,
+        3
+      ],
+      "to": [
+        14,
+        14,
+        5
+      ],
+      "faces": {
+        "down": {
+          "texture": "#side",
+          "uv": [
+            2,
+            11,
+            14,
+            13
+          ]
+        },
+        "up": {
+          "texture": "#side",
+          "uv": [
+            2,
+            3,
+            14,
+            5
+          ]
+        },
+        "north": {
+          "texture": "#front",
+          "uv": [
+            2,
+            2,
+            14,
+            14
+          ]
+        },
+        "south": {
+          "texture": "#side",
+          "uv": [
+            2,
+            2,
+            14,
+            14
+          ]
+        },
+        "west": {
+          "texture": "#side",
+          "uv": [
+            3,
+            2,
+            5,
+            14
+          ]
+        },
+        "east": {
+          "texture": "#side",
+          "uv": [
+            11,
+            2,
+            13,
+            14
+          ]
+        }
+      }
+    },
+    {
+      "name": "Low bezel bar",
+      "from": [
+        3,
+        2,
+        1
+      ],
+      "to": [
+        13,
+        4,
+        3
+      ],
+      "faces": {
+        "down": {
+          "texture": "#side",
+          "uv": [
+            3,
+            13,
+            13,
+            15
+          ]
+        },
+        "up": {
+          "texture": "#side",
+          "uv": [
+            3,
+            1,
+            13,
+            3
+          ]
+        },
+        "north": {
+          "texture": "#front",
+          "uv": [
+            3,
+            12,
+            13,
+            14
+          ]
+        },
+        "south": {
+          "texture": "#side",
+          "uv": [
+            3,
+            12,
+            13,
+            14
+          ]
+        },
+        "west": {
+          "texture": "#side",
+          "uv": [
+            1,
+            12,
+            3,
+            14
+          ]
+        },
+        "east": {
+          "texture": "#side",
+          "uv": [
+            13,
+            12,
+            15,
+            14
+          ]
+        }
+      }
+    },
+    {
+      "name": "Upper bezel bar",
+      "from": [
+        3,
+        12,
+        1
+      ],
+      "to": [
+        13,
+        14,
+        3
+      ],
+      "faces": {
+        "down": {
+          "texture": "#side",
+          "uv": [
+            3,
+            13,
+            13,
+            15
+          ]
+        },
+        "up": {
+          "texture": "#side",
+          "uv": [
+            3,
+            1,
+            13,
+            3
+          ]
+        },
+        "north": {
+          "texture": "#front",
+          "uv": [
+            3,
+            2,
+            13,
+            4
+          ]
+        },
+        "south": {
+          "texture": "#side",
+          "uv": [
+            3,
+            2,
+            13,
+            4
+          ]
+        },
+        "west": {
+          "texture": "#side",
+          "uv": [
+            1,
+            2,
+            3,
+            4
+          ]
+        },
+        "east": {
+          "texture": "#side",
+          "uv": [
+            13,
+            2,
+            15,
+            4
+          ]
+        }
+      }
+    },
+    {
+      "name": "Left bezel jaw",
+      "from": [
+        12,
+        4,
+        1
+      ],
+      "to": [
+        14,
+        12,
+        3
+      ],
+      "faces": {
+        "down": {
+          "texture": "#side",
+          "uv": [
+            12,
+            13,
+            14,
+            15
+          ]
+        },
+        "up": {
+          "texture": "#side",
+          "uv": [
+            12,
+            1,
+            14,
+            3
+          ]
+        },
+        "north": {
+          "texture": "#front",
+          "uv": [
+            2,
+            4,
+            4,
+            12
+          ]
+        },
+        "south": {
+          "texture": "#side",
+          "uv": [
+            12,
+            4,
+            14,
+            12
+          ]
+        },
+        "west": {
+          "texture": "#side",
+          "uv": [
+            1,
+            4,
+            3,
+            12
+          ]
+        },
+        "east": {
+          "texture": "#side",
+          "uv": [
+            13,
+            4,
+            15,
+            12
+          ]
+        }
+      }
+    },
+    {
+      "name": "Right bezel jaw",
+      "from": [
+        2,
+        4,
+        1
+      ],
+      "to": [
+        4,
+        12,
+        3
+      ],
+      "faces": {
+        "down": {
+          "texture": "#side",
+          "uv": [
+            2,
+            13,
+            4,
+            15
+          ]
+        },
+        "up": {
+          "texture": "#side",
+          "uv": [
+            2,
+            1,
+            4,
+            3
+          ]
+        },
+        "north": {
+          "texture": "#front",
+          "uv": [
+            12,
+            4,
+            14,
+            12
+          ]
+        },
+        "south": {
+          "texture": "#side",
+          "uv": [
+            2,
+            4,
+            4,
+            12
+          ]
+        },
+        "west": {
+          "texture": "#side",
+          "uv": [
+            1,
+            4,
+            3,
+            12
+          ]
+        },
+        "east": {
+          "texture": "#side",
+          "uv": [
+            13,
+            4,
+            15,
+            12
+          ]
+        }
+      }
+    },
+    {
+      "name": "Faceted inward lens",
+      "from": [
+        4,
+        4,
+        1
+      ],
+      "to": [
+        12,
+        12,
+        3
+      ],
+      "faces": {
+        "down": {
+          "texture": "#side",
+          "uv": [
+            4,
+            13,
+            12,
+            15
+          ]
+        },
+        "up": {
+          "texture": "#side",
+          "uv": [
+            4,
+            1,
+            12,
+            3
+          ]
+        },
+        "north": {
+          "texture": "#front",
+          "uv": [
+            4,
+            4,
+            12,
+            12
+          ]
+        },
+        "south": {
+          "texture": "#side",
+          "uv": [
+            4,
+            4,
+            12,
+            12
+          ]
+        },
+        "west": {
+          "texture": "#side",
+          "uv": [
+            1,
+            4,
+            3,
+            12
+          ]
+        },
+        "east": {
+          "texture": "#side",
+          "uv": [
+            13,
+            4,
+            15,
+            12
+          ]
+        }
+      }
+    },
+    {
+      "name": "Central optic high point",
+      "from": [
+        6,
+        6,
+        0
+      ],
+      "to": [
+        10,
+        10,
+        1
+      ],
+      "faces": {
+        "down": {
+          "texture": "#side",
+          "uv": [
+            6,
+            15,
+            10,
+            16
+          ]
+        },
+        "up": {
+          "texture": "#side",
+          "uv": [
+            6,
+            0,
+            10,
+            1
+          ]
+        },
+        "north": {
+          "texture": "#front",
+          "uv": [
+            6,
+            6,
+            10,
+            10
+          ]
+        },
+        "south": {
+          "texture": "#side",
+          "uv": [
+            6,
+            6,
+            10,
+            10
+          ]
+        },
+        "west": {
+          "texture": "#side",
+          "uv": [
+            0,
+            6,
+            1,
+            10
+          ]
+        },
+        "east": {
+          "texture": "#side",
+          "uv": [
+            15,
+            6,
+            16,
+            10
+          ]
+        }
+      }
+    }
+  ]
+}

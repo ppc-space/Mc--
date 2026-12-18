@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "type": "forge:nbt",
+      "item": "void_aperture:assimilated_shard"
+    },
+    {
+      "type": "forge:nbt",
+      "item": "minecraft:ender_eye"
+    },
+    {
+      "type": "forge:nbt",
+      "item": "minecraft:obsidian"
+    },
+    {
+      "type": "forge:nbt",
+      "item": "minecraft:obsidian"
+    }
+  ],
+  "result": {
+    "item": "void_aperture:wormhole_upgrade",
+    "count": 1
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "void_aperture:block/orbit_lens",
+      "y": 0
+    },
+    "facing=east": {
+      "model": "void_aperture:block/orbit_lens",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "void_aperture:block/orbit_lens",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "void_aperture:block/orbit_lens",
+      "y": 270
+    }
+  }
+}

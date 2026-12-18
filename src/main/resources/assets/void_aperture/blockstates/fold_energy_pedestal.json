@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "void_aperture:block/fold_energy_pedestal"
+    }
+  }
+}

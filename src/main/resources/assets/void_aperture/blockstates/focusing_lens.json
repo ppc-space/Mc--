@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "void_aperture:block/focusing_lens"
+    },
+    "facing=east": {
+      "model": "void_aperture:block/focusing_lens",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "void_aperture:block/focusing_lens",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "void_aperture:block/focusing_lens",
+      "y": 270
+    }
+  }
+}

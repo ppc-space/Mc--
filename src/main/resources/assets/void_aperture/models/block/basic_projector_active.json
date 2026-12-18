@@ -1,0 +1,8 @@
+{
+  "parent": "void_aperture:block/basic_projector_geometry",
+  "textures": {
+    "front": "void_aperture:block/projector/base_front_active",
+    "crystal": "void_aperture:block/projector/base_crystal_active",
+    "channel": "void_aperture:block/projector/base_channel_active"
+  }
+}

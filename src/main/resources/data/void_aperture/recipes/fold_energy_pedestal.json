@@ -1,0 +1,25 @@
+{
+  "type": "void_aperture:fold_shapeless",
+  "category": "redstone",
+  "ingredients": [
+    {
+      "item": "void_aperture:reality_frame"
+    },
+    {
+      "item": "minecraft:lever"
+    },
+    {
+      "item": "minecraft:copper_ingot"
+    },
+    {
+      "item": "minecraft:copper_ingot"
+    },
+    {
+      "item": "minecraft:copper_ingot"
+    }
+  ],
+  "result": {
+    "item": "void_aperture:fold_energy_pedestal"
+  },
+  "fold_feature": "energy"
+}

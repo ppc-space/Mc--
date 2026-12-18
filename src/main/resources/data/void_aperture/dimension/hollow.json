@@ -1,0 +1,4 @@
+{
+  "type": "void_aperture:hollow",
+  "generator": { "type": "void_aperture:shards", "biome": "minecraft:the_void" }
+}

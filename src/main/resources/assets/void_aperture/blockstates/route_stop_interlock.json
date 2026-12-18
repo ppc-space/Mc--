@@ -1,0 +1,27 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "void_aperture:block/route_stop_interlock"
+    },
+    "facing=east": {
+      "model": "void_aperture:block/route_stop_interlock",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "void_aperture:block/route_stop_interlock",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "void_aperture:block/route_stop_interlock",
+      "y": 270
+    },
+    "facing=up": {
+      "model": "void_aperture:block/route_stop_interlock",
+      "x": 270
+    },
+    "facing=down": {
+      "model": "void_aperture:block/route_stop_interlock",
+      "x": 90
+    }
+  }
+}

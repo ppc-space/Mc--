@@ -1,0 +1,49 @@
+{
+  "variants": {
+    "facing=north,phase=idle": {
+      "model": "void_aperture:block/basic_projector"
+    },
+    "facing=north,phase=editing": {
+      "model": "void_aperture:block/basic_projector_editing"
+    },
+    "facing=north,phase=active": {
+      "model": "void_aperture:block/basic_projector_active"
+    },
+    "facing=east,phase=idle": {
+      "model": "void_aperture:block/basic_projector",
+      "y": 90
+    },
+    "facing=east,phase=editing": {
+      "model": "void_aperture:block/basic_projector_editing",
+      "y": 90
+    },
+    "facing=east,phase=active": {
+      "model": "void_aperture:block/basic_projector_active",
+      "y": 90
+    },
+    "facing=south,phase=idle": {
+      "model": "void_aperture:block/basic_projector",
+      "y": 180
+    },
+    "facing=south,phase=editing": {
+      "model": "void_aperture:block/basic_projector_editing",
+      "y": 180
+    },
+    "facing=south,phase=active": {
+      "model": "void_aperture:block/basic_projector_active",
+      "y": 180
+    },
+    "facing=west,phase=idle": {
+      "model": "void_aperture:block/basic_projector",
+      "y": 270
+    },
+    "facing=west,phase=editing": {
+      "model": "void_aperture:block/basic_projector_editing",
+      "y": 270
+    },
+    "facing=west,phase=active": {
+      "model": "void_aperture:block/basic_projector_active",
+      "y": 270
+    }
+  }
+}

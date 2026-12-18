@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "side": "void_aperture:block/orbit_panel",
+    "top": "void_aperture:block/orbit_core_shell",
+    "bottom": "minecraft:block/cut_copper"
+  }
+}

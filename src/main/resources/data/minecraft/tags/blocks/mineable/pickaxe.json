@@ -1,0 +1,13 @@
+{
+  "replace": false,
+  "values": [
+    "void_aperture:reality_frame",
+    "void_aperture:reality_port",
+    "void_aperture:warehouse_controller",
+    "void_aperture:relay_controller",
+    "void_aperture:critical_ring_controller",
+    "void_aperture:orbit_controller",
+    "void_aperture:orbit_lens",
+    "void_aperture:orbit_beacon"
+  ]
+}
