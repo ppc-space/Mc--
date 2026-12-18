@@ -302,7 +302,7 @@ tasks.named('check') { dependsOn 'verifySingularity' }
 
 tasks.register('verifyOrbitProgram', JavaExec) {
     dependsOn checksClasses
-    classpath = sourceSets.checks.runtimeClasspath
+    classpath = sourceSets.checks.output + sourceSets.checks.compileClasspath
     mainClass = 'dev.voidaperture.OrbitProgramCheck'
     javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(17) }
 }
