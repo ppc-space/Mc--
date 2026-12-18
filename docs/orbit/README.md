@@ -4,7 +4,7 @@
 
 **[方案二玩法设计 · 四塔调度、订单与资源平衡](gameplay.md)** 说明新版整机成型后如何使用，并附生产算例和验收条件。当前为设计稿。
 
-[打印核心与成型演示](printing/README.md) · [多阵并行生产与验收](production-acceptance.md) · [旧阵样本范围](resource-coverage.md)
+[工单测试版操作](workorders-test.md) · [打印核心与成型演示](printing/README.md) · [多阵并行生产与验收](production-acceptance.md) · [旧阵样本范围](resource-coverage.md)
 
 ## 旧版 V2 游戏内机器（历史候选）
 

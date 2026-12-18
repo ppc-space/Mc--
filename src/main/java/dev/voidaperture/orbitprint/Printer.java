@@ -28,6 +28,8 @@ public final class Printer extends BlockEntity {
     boolean controls(Player p){return p.mayBuild()&&level.mayInteract(p,worldPosition)&&(owner==null||p.getUUID().equals(owner));}
     UUID station=UUID.randomUUID();
     private UUID owner;
+    UUID productionOwner(){return owner;}
+    public BlockPos corePosition(){return getBlockPos();}
     long formedAt;
     private long nextCheck;
     private boolean checked;

@@ -19,23 +19,29 @@ public final class OrbitSeatRotation<O,S> {
         boolean advance(S station, int arm);
     }
 
+    @FunctionalInterface public interface GroupAttempt<S> {
+        int advance(S station,int arm,int available);
+    }
+
     private static final class Station<S> {
         final S key;
         int nextArm, tried;
         Station(S key) { this.key = key; }
 
-        boolean tryOne(Attempt<S> step) {
+        int tryOne(GroupAttempt<S> step,int available) {
             for (int i = 0; i < ARMS; i++) {
                 int arm = (nextArm + i) % ARMS;
                 int bit = 1 << arm;
                 if ((tried & bit) != 0) continue;
                 tried |= bit;
-                if (step.advance(key, arm)) {
+                int used=step.advance(key,arm,available);
+                if(used<0||used>available)throw new IllegalStateException("Invalid Orbit seat claim");
+                if(used>0){
                     nextArm = (arm + 1) % ARMS;
-                    return true;
+                    return used;
                 }
             }
-            return false;
+            return 0;
         }
     }
 
@@ -43,18 +49,20 @@ public final class OrbitSeatRotation<O,S> {
         final O key;
         final List<Station<S>> stations = new ArrayList<>();
         int nextStation;
+        boolean firstTurn;
         Owner(O key) { this.key = key; }
 
-        boolean tryOne(Attempt<S> step) {
+        int tryOne(GroupAttempt<S> step,int available) {
             int n = stations.size(), index = nextStation;
             for (int i = 0; i < n; i++) {
-                if (stations.get(index).tryOne(step)) {
-                    nextStation = (index + 1) % n;
-                    return true;
+                int used=stations.get(index).tryOne(step,available);
+                if(used>0){
+                    if(!firstTurn){nextStation = (index + 1) % n;firstTurn=true;}
+                    return used;
                 }
                 index = (index + 1) % n;
             }
-            return false;
+            return 0;
         }
     }
 
@@ -87,18 +95,24 @@ public final class OrbitSeatRotation<O,S> {
 
     /** Once per game tick. A blocked candidate consumes no seat and is not retried this tick.
      * Each success rotates all three levels; a complete unsuccessful pass stops the scan. */
-    public void run(Attempt<S> step) {
+    public void run(Attempt<S> step) {runGroups((station,arm,available)->step.advance(station,arm)?1:0);}
+
+    /** Group progress either spends its entire seat mask or does not advance. */
+    public void runGroups(GroupAttempt<S> step) {
         int n = owners.size();
         if (n == 0) return;
-        for (var owner : owners) for (var station : owner.stations) station.tried = 0;
+        for(var owner:owners){owner.firstTurn=false;for(var station:owner.stations)station.tried=0;}
         int seats = 0, misses = 0, index = nextOwner;
         while (seats < SEATS && misses < n) {
             var owner = owners.get(index);
             index = (index + 1) % n;
-            if (owner.tryOne(step)) {
-                nextOwner = index;
+            int used=owner.tryOne(step,SEATS-seats);
+            if(used>0){
+                // Give each owner the first shot at the full next-tick budget. Rotating
+                // from the final residual single-seat success can starve four-seat work.
+                if(seats==0)nextOwner = index;
                 misses = 0;
-                seats++;
+                seats+=used;
             } else misses++;
         }
     }

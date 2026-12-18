@@ -51,6 +51,13 @@ public final class OrbitResourcePolicy {
         };
     }
 
+    public static boolean advancedItemAllowed(ItemStack stack){
+        if(!plainIdentity(stack)||stack.is(STOP))return false;
+        var id=ForgeRegistries.ITEMS.getKey(stack.getItem());
+        return "minecraft".equals(id.getNamespace()) &&
+            (itemAllowed(stack)||Set.of("obsidian","netherite_scrap").contains(id.getPath()));
+    }
+
     /** Reconstruct only an already-booked plain entry of the exact registry identity and cap.
      * A datapack removal halts new production but must not confiscate existing ordinary stock. */
     public static ItemStack restoreItem(OrbitProduction.Sample sample,int amount) {

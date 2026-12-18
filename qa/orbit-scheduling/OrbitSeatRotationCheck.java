@@ -110,9 +110,39 @@ public final class OrbitSeatRotationCheck {
                 "each of eight arms gets 40 advances, four batches: "+l.port());
         }
     }
+    static void weightedGroups(){
+        var rot=new OrbitSeatRotation<String,String>();
+        rot.setRoster(List.of("ordinary","pair","merge"),key->key);
+        var wins=new HashMap<String,Integer>();
+        int lastMerge=-1;
+        for(int tick=0;tick<120;tick++){
+            int[] spent={0};
+            var seen=new HashSet<Slot>();
+            boolean mergeReady=tick<40||tick>=80;
+            int before=wins.getOrDefault("merge",0);
+            rot.runGroups((station,arm,available)->{
+                check(seen.add(new Slot(station,arm)),"group retried in same tick");
+                check(available==4-spent[0],"partial/group seat budget mismatch");
+                int seats=switch(station){
+                    case "merge"->mergeReady&&arm==0?4:0;
+                    case "pair"->arm==2?2:0;
+                    default->1;
+                };
+                if(seats==0||available<seats)return 0;
+                spent[0]+=seats;wins.merge(station,1,Integer::sum);
+                return seats;
+            });
+            check(spent[0]==4,"ordinary ready, no idle budget");
+            if(!mergeReady){check(wins.getOrDefault("merge",0)==before,"unready merge consumed seats");lastMerge=-1;}
+            else if(wins.getOrDefault("merge",0)>before){check(lastMerge==-1||tick-lastMerge<=6,"merge starved");lastMerge=tick;}
+        }
+        check(wins.getOrDefault("merge",0)>9&&wins.getOrDefault("pair",0)>9&&wins.getOrDefault("ordinary",0)>9,"group starvation: "+wins);
+        try{rot.runGroups((station,arm,available)->available+1);throw new AssertionError("over-budget claim accepted");}
+        catch(IllegalStateException expected){check(true,"oversized claim rejected");}
+    }
     public static void main(String[] args){
         for(int n:new int[]{0,1,4,5,8,12})boundedLiveness(n);
-        unequalOwners();gatesAndRosterChanges();schedulerPlusLedger();
+        unequalOwners();gatesAndRosterChanges();schedulerPlusLedger();weightedGroups();
         System.out.println("PASS orbit seat rotation: "+checks+" assertions; four-slot budget, owner/station/arm fairness, blocked work and roster changes");
     }
 }
