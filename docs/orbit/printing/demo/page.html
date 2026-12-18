@@ -1,0 +1,28 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>穹轨折向阵 · 打印核心</title>
+<style>
+:root{color-scheme:dark;--ice:#82e7f9;--dim:#93a9c5;--line:#273b55}*{box-sizing:border-box}body{margin:0;background:#07101f;color:#eaf6ff;font:15px "Microsoft YaHei",sans-serif;display:grid;grid-template-columns:1fr clamp(350px,28vw,440px);height:100dvh;overflow:hidden}#scene{position:relative;min-width:0}canvas{width:100%;height:100%;display:block;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
+header,nav,.guide,#coordinates{position:absolute}header{top:5%;left:5%;pointer-events:none}small{font:bold 12px Bahnschrift,sans-serif;letter-spacing:.17em;color:var(--ice)}h1{font-size:clamp(24px,3vw,48px);letter-spacing:.09em;margin:10px 0}p{margin:0;color:var(--dim);font-size:14px;line-height:1.8}
+aside{border-left:1px solid var(--line);padding:clamp(23px,2.5vw,42px);overflow:auto;display:flex;flex-direction:column;justify-content:safe center;gap:22px;background:#0c1728}
+.descr,.row,.title,.buttons{display:flex;align-items:center;justify-content:space-between;gap:10px}img{width:48px;image-rendering:pixelated;border:1px solid #62819f}
+h2{font-size:23px;letter-spacing:.06em;margin:6px 0}h3{margin:0;font-size:15px}hr{height:1px;margin:0;background:var(--line);border:0}
+button,input{color:inherit;font:inherit;border:1px solid #38506c;border-radius:5px;background:#112139;padding:10px 14px}button{cursor:pointer;font-size:14px}button:hover{border-color:var(--ice)}button:disabled{opacity:.43;cursor:default}input{width:75px;padding:7px;text-align:center;font:16px Consolas,monospace}
+.row{margin-top:14px}.row span{width:50px;color:var(--dim);font:15px Consolas,monospace}.row b{font-weight:400;flex:1}.row b:before{content:'';display:inline-block;background:var(--color);width:8px;height:8px;transform:rotate(45deg);margin-right:12px}.warn input{border-color:#f2ac70;color:#f2ac70}
+#main{background:var(--ice);color:#0a2436;font-weight:700;font-size:16px;padding:13px;flex:1}#main:disabled{background:#476275;color:white}.buttons button{flex:1;padding:9px}.buttons{margin-top:15px}.textbtn{padding:2px 0;background:none;border:0;color:var(--ice);font-size:13px}
+#bar{margin-top:15px;height:5px;background:#23334a}#fill{display:block;height:100%;background:var(--ice)}#status{color:var(--ice);font-size:16px}#msg{margin-top:12px;min-height:52px}
+nav{bottom:4%;left:5%;display:flex;gap:8px}nav button{background:#0c192bc9}button.sel{color:var(--ice);border-color:#4786a5}.guide{bottom:5%;right:4%;color:var(--dim);font-size:13px}#coordinates{right:4%;top:5%;text-align:right}
+@media(max-width:1060px){.guide,#coordinates{display:none}aside{gap:14px}}@media(max-width:760px){body{display:block;overflow:auto}#scene{height:59dvh}aside{padding:22px}header p,header small{display:none}nav{bottom:2%;width:92%;justify-content:center}nav button{font-size:12px;padding:7px}h1{font-size:20px}header{top:2%}}
+</style><body>
+<main id="scene"><header><small>VOID APERTURE　/　02</small><h1>穹轨折向阵</h1><p>方案二　·　核心打印演示</p></header><div id="coordinates"><small>29 × 33 × 29</small><p>向北展开 28 格</p></div>
+<nav><button class="sel">全阵</button><button>俯视</button><button>定位核心</button><button id="turn">自转</button></nav><div class="guide">拖动旋转　滚轮缩放　右键交互</div></main>
+<aside>
+<div class="descr"><div><small>CONTROLLER　 /　01</small><h2>穹轨打印核心</h2><p>南侧底座 · 右键操作</p></div><img alt="核心" src="ICON"></div>
+<hr><section><div class="title"><h3>玩家背包</h3><p>持有 / 还需</p></div>
+<label class="row" style="--color:#72dcff"><b>实相框架</b><input value="686" min="0" max="2304" type="number"><span></span></label>
+<label class="row" style="--color:#caacff"><b>折向透镜</b><input value="32" min="0" max="2304" type="number"><span></span></label>
+<label class="row" style="--color:#ffc173"><b>分臂信标</b><input value="4" min="0" max="2304" type="number"><span></span></label>
+<div class="buttons"><button id="short">模拟缺料</button><button id="supply">补齐材料</button></div></section>
+<hr><section><div class="title"><strong id="status"></strong><small id="prog"></small></div><div id="bar"><i id="fill"></i></div><p id="msg" aria-live="polite"></p>
+<div class="buttons"><button id="main"></button></div>
+<div class="buttons"><button id="hide">收起投影</button><button id="reset">重新演示</button></div></section>
+<p>蓝色为结构投影，实心为已打印部件。核心独立放置，背包只扣除另外 722 件材料。</p>
+</aside><script>/*THREE*/</script><script>/*CODE*/</script></body></html>

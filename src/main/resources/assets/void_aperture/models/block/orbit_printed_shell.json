@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "void_aperture:block/reality_frame"
+  },
+  "elements": []
+}
