@@ -1,6 +1,8 @@
 package dev.voidaperture.orbitprint;
 
 import com.mojang.blaze3d.vertex.*;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.ParticleStatus;
 import net.minecraft.client.renderer.*;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.world.phys.Vec3;
@@ -75,13 +77,18 @@ public final class PrintRenderer implements BlockEntityRenderer<Printer> {
             if(p.phase!=Printer.Phase.FORMED||p.built.cardinality()!=SIZE){
                 construction(p,pose,buffers,time);return;
             }
+            // The solid blocks, controller label and construction guides are not particles.
+            var particles=Minecraft.getInstance().options.particles().get();
+            if(particles==ParticleStatus.MINIMAL)return;
+            boolean reduced=particles==ParticleStatus.DECREASED;
+            int stride=reduced?2:1;
             double age=max(0,(p.getLevel().getGameTime()-p.formedAt+(double)partial)/20d);
             // Luminous orbit trails are particles only. No rotating solids intersect the hub.
             var trail=buffers.getBuffer(RenderType.lightning());
-            for(int band=0;band<2;band++)for(int i=0;i<144;i++){
+            for(int band=0;band<2;band++)for(int i=0;i<144;i+=stride){
                 double a=i*PI/72+(band==0?time:-time)*.35;
                 double r=8.2+band*2.3,tilt=band==0?1.22:-.98;
-                double u=a+PI/72;
+                double u=a+(PI/72)*stride;
                 var m=pose.last().pose();
                 for(int j=0;j<4;j++){
                     double theta=j==0||j==3?a:u,rad=r+(j<2?-.026:.026);
@@ -91,13 +98,14 @@ public final class PrintRenderer implements BlockEntityRenderer<Printer> {
                 cube(trail,pose.last().pose(),r*cos(a),16+r*sin(a)*sin(tilt),r*sin(a)*cos(tilt),
                     i%12==0?.13:.052,band==0?0xbeffff:0x6fced4,182);
             }
-            effects(buffers.getBuffer(RenderType.lightning()),pose.last().pose(),time,age);
+            effects(buffers.getBuffer(RenderType.lightning()),pose.last().pose(),time,age,reduced);
         }finally{pose.popPose();}
     }
-    private static void effects(VertexConsumer b,Matrix4f m,double t,double age){
+    private static void effects(VertexConsumer b,Matrix4f m,double t,double age,boolean reduced){
         // Counter-rotating particle paths run outside all four towers.
         float distance=m.getTranslation(new org.joml.Vector3f()).length();
         int samples=distance>80?48:distance>45?96:176;
+        if(reduced)samples/=2;
         for(int band=0;band<2;band++){
             int dir=band==0?-1:1;
             for(int j=0;j<samples;j++){
