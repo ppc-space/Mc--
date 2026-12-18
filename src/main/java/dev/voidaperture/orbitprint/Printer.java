@@ -333,10 +333,14 @@ public final class Printer extends BlockEntity {
             if(w.getGameTime()<nextCheck)return;
             nextCheck=w.getGameTime()+40;
             if(!loaded())return;
+            var previousManual=(BitSet)manual.clone();
             inspect(null);
             if(built.cardinality()!=SIZE){
                 resetShell=true;pause(owner==null?null:w.getPlayerByUUID(owner),"检测到结构缺件");
-            }else for(int i=SIZE;i<TOTAL;i++)if(!ours(i)){volumeBroken();break;}
+            }else{
+                for(int i=SIZE;i<TOTAL;i++)if(!ours(i)){volumeBroken();return;}
+                if(!previousManual.equals(manual))sync();
+            }
             return;
         }
         if(phase!=Phase.PRINTING)return;

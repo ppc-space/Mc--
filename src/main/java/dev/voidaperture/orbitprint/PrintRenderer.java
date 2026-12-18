@@ -5,6 +5,10 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.ParticleStatus;
 import net.minecraft.client.renderer.*;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.inventory.InventoryMenu;
+import net.minecraftforge.client.model.data.ModelData;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.EntityRenderersEvent;
@@ -21,6 +25,8 @@ public final class PrintRenderer implements BlockEntityRenderer<Printer> {
     @SubscribeEvent public static void register(EntityRenderersEvent.RegisterRenderers e){
         e.registerBlockEntityRenderer(OrbitPrint.printerType,ctx->new PrintRenderer());
     }
+    private static final double SKIN_DEPTH=1d/1024;
+    private final RandomSource skinRandom=RandomSource.create(0L);
     private static final int[] GHOST={0x76cdde,0xaffff4,0xeeffff};
     private static final int[][] FACES={{0,4,6,2},{5,1,3,7},{1,0,2,3},{4,5,7,6},{2,6,7,3},{1,5,4,0}};
     @Override public boolean shouldRenderOffScreen(Printer p){return true;}
@@ -49,6 +55,31 @@ public final class PrintRenderer implements BlockEntityRenderer<Printer> {
             cube(b,m,c.x(),c.y(),c.z(),.454,GHOST[c.material().ordinal()],a);
         }
     }
+    /** Draw the same baked block as a printed cell without replacing the actual repair block. */
+    private void repairSkins(Printer p,PoseStack pose,MultiBufferSource buffers){
+        if(p.phase!=Printer.Phase.FORMED||p.built.cardinality()!=SIZE||p.manual.isEmpty())return;
+        var world=p.getLevel();
+        var renderer=Minecraft.getInstance().getBlockRenderer();
+        var layer=RenderType.solid();
+        var vertices=buffers.getBuffer(RenderType.entityCutoutNoCullZOffset(InventoryMenu.BLOCK_ATLAS));
+        var origin=p.getBlockPos();
+        for(int slot=p.manual.nextSetBit(0);slot>=0&&slot<SIZE;slot=p.manual.nextSetBit(slot+1)){
+            if(!needsRepairSkin(true,p.built,p.manual,slot))continue;
+            var at=p.target(slot);
+            if(!world.hasChunkAt(at)||world.getBlockState(at).getBlock().asItem()!=Printer.item(PLAN.get(slot).material()))continue;
+            var formed=OrbitPrint.surface(slot,p.turns,true);
+            pose.pushPose();
+            try{
+                // This pass uses world axes; the block-state skin already accounts for rotation.
+                pose.translate(at.getX()-origin.getX()-SKIN_DEPTH,at.getY()-origin.getY()-SKIN_DEPTH,
+                    at.getZ()-origin.getZ()-SKIN_DEPTH);
+                float size=(float)(1+2*SKIN_DEPTH);
+                pose.scale(size,size,size);
+                renderer.getModelRenderer().tesselateBlock(world,renderer.getBlockModel(formed),formed,at,pose,vertices,
+                    true,skinRandom,formed.getSeed(at),OverlayTexture.NO_OVERLAY,ModelData.EMPTY,layer);
+            }finally{pose.popPose();}
+        }
+    }
     private static void console(Printer p,PoseStack pose,MultiBufferSource buffers,double t){
         var mc=net.minecraft.client.Minecraft.getInstance();
         var cam=mc.gameRenderer.getMainCamera();
@@ -67,6 +98,8 @@ public final class PrintRenderer implements BlockEntityRenderer<Printer> {
     }
     @Override public void render(Printer p,float partial,PoseStack pose,MultiBufferSource buffers,int light,int overlay){
         if(p.getLevel()==null)return;
+        // Structural repair skins do not depend on the player's particle setting.
+        repairSkins(p,pose,buffers);
         double time=(p.getLevel().getGameTime()+(double)partial)/20d;
         pose.pushPose();
         try{

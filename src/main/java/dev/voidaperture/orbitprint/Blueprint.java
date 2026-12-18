@@ -117,6 +117,10 @@ public final class Blueprint {
         for(int j=0;j<side;j++){int old=x;x=z;z=-old;}
         out.add(new Cell(x,y,z,m));
     }
+    /** Only hand repairs need a formed visual skin; owned shell blocks already draw it. */
+    static boolean needsRepairSkin(boolean formed,BitSet built,BitSet manual,int slot){
+        return formed&&slot>=0&&slot<SIZE&&slot!=CONSOLE&&built.get(slot)&&manual.get(slot);
+    }
     public static int[] remaining(BitSet built){
         int[] amount=new int[3];
         for(int i=built.nextClearBit(0);i<SIZE;i=built.nextClearBit(i+1))
