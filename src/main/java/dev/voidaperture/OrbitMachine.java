@@ -47,7 +47,7 @@ public final class OrbitMachine extends SavedData {
         moved.printed=true;moved.arms.putAll(old.arms);moved.epoch=old.epoch+1;
         data.stations.remove(oldPos);data.claims.remove(oldPos);
         data.cachedChunks.remove(old);data.verified.clear();
-        data.stations.put(moved.origin,moved);data.installClaims(moved);data.dirty=true;data.setDirty();
+        data.stations.put(moved.origin,moved);data.installClaims(moved);data.rosterDirty=true;data.dirty=true;data.setDirty();
         return true;
     }
     /** An assembled printer opens the existing four-arm production menu at its own terminal. */
@@ -93,6 +93,10 @@ public final class OrbitMachine extends SavedData {
     }
     record PortKey(Station station,Arm arm) {}
     final Map<BlockPos,Station> stations=new LinkedHashMap<>();
+    // Fairness cursors are transient. World reload never grants debt, skips fees or advances a ledger.
+    private final OrbitSeatRotation<UUID,Station> seats=new OrbitSeatRotation<>();
+    private boolean rosterDirty=true;
+    private static final Arm[] ARM_ORDER=Arm.values();
     final Map<BlockPos,Station> claims=new HashMap<>();
     final Map<BlockPos,PortKey> ports=new HashMap<>();
     // Unformed construction is deliberately session-only; no production station or saved claim.
@@ -245,6 +249,7 @@ public final class OrbitMachine extends SavedData {
         if(initial && !OrbitForgeBoundary.spendHeartProof(l,origin,proof,s.id))return false;
         s.arms.put(arm,new ArmState(Ledger.fresh(new Identity(s.id,arm,0)),true));
         stations.putIfAbsent(origin,s);
+        if(initial)rosterDirty=true;
         constructionPermits.remove(origin); constructionOwners.remove(origin); expansionAppearance.remove(origin);
         installClaims(s); s.epoch++; dirty=true; setDirty();return true;
     }
@@ -330,59 +335,65 @@ public final class OrbitMachine extends SavedData {
     private static void levelTick(TickEvent.LevelTickEvent event){
         if(event.phase!=TickEvent.Phase.END || !(event.level instanceof ServerLevel l))return;
         var d=get(l);
-        long now=l.getGameTime();int seats=0;
+        long now=l.getGameTime();
         if(d.invalid!=null||d.stations.isEmpty()){
             if(now%10==0&&(!d.constructionPermits.isEmpty()||d.display.hadViewers()))d.display.sync(l,d,now);
             return;
         }
-        if(d.dirty){d.verified.clear();d.dirty=false;}
+        // Rotated arms may not be visited on exactly the 20th tick. Expire the whole cache here.
+        if(d.dirty||now%20==0){d.verified.clear();d.dirty=false;}
         boolean metered=FoldWorldProfile.active(l,FoldWorldProfile.STRUCTURES);
         boolean mustMeter=FoldWorldProfile.forbidUnmetered(l);
         int fluidPrice=FoldWorldProfile.orbitFluidPrice(l);
-        for(var s:d.stations.values()) {
-            s.waitPower=0;
-            Boolean printedAudit=null;
-            s.waitPrice=0;
-            if(s.printed&&command(l,s.origin,s.owner)==null)continue;
-            for(var entry:s.arms.entrySet()){
-                var a=entry.getValue();var arm=entry.getKey();var sample=a.ledger.sample();
-                if(!a.enabled||sample==null||sample.capacity()-a.ledger.buffer()<sample.batch()||seats>=4)continue;
-                if(sample.medium()==Medium.ITEM?!itemAllowed(item(sample,1)):!fluidAllowed(fluid(sample,1)))continue;
-                var owner=l.getServer().getPlayerList().getPlayer(s.owner);
-                if(owner==null||!owner.isAlive()||owner.isSpectator()||!owner.getAbilities().mayBuild||
-                    metered&&owner.serverLevel()!=l||!l.mayInteract(owner,s.origin)||!l.mayInteract(owner,portPos(s,arm)))continue;
-                var k=new PortKey(s,arm);
-                if(!chunksLoaded(l,d.cachedChunks.computeIfAbsent(s,v->chunks(s)).get(arm.ordinal()))){d.verified.remove(k);continue;}
-                if(a.ledger.progress()+1==OrbitProduction.PERIOD || now%20==0 || !d.verified.containsKey(k)){
-                    if(s.printed){
-                        if(printedAudit==null)printedAudit=d.audit(l,s,Set.of(arm)).permits(arm);
-                        d.verified.put(k,printedAudit);
-                    }else d.verified.put(k,d.audit(l,s,Set.of(arm)).permits(arm));
-                }
-                if(!Boolean.TRUE.equals(d.verified.get(k)))continue;
-                if(metered){
-                    int fee=FoldOrbitWork.fee(sample,fluidPrice);
-                    var worked=FoldOrbitWork.advance(a.ledger,now,fee,FoldEnergy.availableAt(l,s.origin,s.owner),
-                        (cost,step)->FoldEnergy.tryWork(l,s.origin,s.owner,cost,step),
-                        next->{entry.setValue(new ArmState(next,true));d.setDirty();});
-                    if(worked==FoldOrbitWork.Result.PRICE_LOCKED)s.waitPrice|=1<<arm.ordinal();
-                    if(worked==FoldOrbitWork.Result.WAIT_POWER)s.waitPower|=1<<arm.ordinal();
-                    if(worked!=FoldOrbitWork.Result.ADVANCED && worked!=FoldOrbitWork.Result.PRODUCED)continue;
-                }else{
-                    if(mustMeter){s.waitPower|=1<<arm.ordinal();continue;}
-                    var stepped=a.ledger.tick(a.ledger.port(),OrbitProduction.Gate.READY,now);
-                    if(stepped.state()!=OrbitProduction.State.ADVANCED && stepped.state()!=OrbitProduction.State.PRODUCED)continue;
-                    entry.setValue(new ArmState(stepped.next(),true));
-                    d.setDirty();
-                }
-                seats++;
-                recordVisualWork(s,arm);
-            }
+        if(d.rosterDirty){
+            d.seats.setRoster(d.stations.values(),s->s.owner);
+            d.rosterDirty=false;
         }
+        for(var s:d.stations.values()){s.waitPower=0;s.waitPrice=0;}
+        // A printed structure shares attachment and whole-machine audit across its four arms this tick.
+        Map<Station,Boolean> attached=new IdentityHashMap<>(), printedAudit=new IdentityHashMap<>();
+        d.seats.run((s,index)->d.tryAdvance(l,now,s,ARM_ORDER[index],metered,mustMeter,fluidPrice,attached,printedAudit));
         if(now%10==0){
             d.display.sync(l,d,now);
             for(var station:d.stations.values())station.workSinceDisplay=0;
         }
+    }
+    /** True only after the authoritative ledger has advanced or produced. */
+    private boolean tryAdvance(ServerLevel l,long now,Station s,Arm arm,boolean metered,boolean mustMeter,int fluidPrice,
+                               Map<Station,Boolean> attached,Map<Station,Boolean> printedAudit){
+        var a=s.arms.get(arm);
+        if(a==null||!a.enabled)return false;
+        var sample=a.ledger.sample();
+        if(sample==null||sample.capacity()-a.ledger.buffer()<sample.batch())return false;
+        if(s.printed&&!attached.computeIfAbsent(s,v->command(l,v.origin,v.owner)!=null))return false;
+        if(sample.medium()==Medium.ITEM?!itemAllowed(item(sample,1)):!fluidAllowed(fluid(sample,1)))return false;
+        var owner=l.getServer().getPlayerList().getPlayer(s.owner);
+        if(owner==null||!owner.isAlive()||owner.isSpectator()||!owner.getAbilities().mayBuild||
+            metered&&owner.serverLevel()!=l||!l.mayInteract(owner,s.origin)||!l.mayInteract(owner,portPos(s,arm)))return false;
+        var k=new PortKey(s,arm);
+        if(!chunksLoaded(l,cachedChunks.computeIfAbsent(s,v->chunks(s)).get(arm.ordinal()))){verified.remove(k);return false;}
+        if(a.ledger.progress()+1==OrbitProduction.PERIOD || !verified.containsKey(k)){
+            boolean ok=s.printed?printedAudit.computeIfAbsent(s,v->audit(l,v,Set.of(arm)).permits(arm))
+                                :audit(l,s,Set.of(arm)).permits(arm);
+            verified.put(k,ok);
+        }
+        if(!Boolean.TRUE.equals(verified.get(k)))return false;
+        if(metered){
+            int fee=FoldOrbitWork.fee(sample,fluidPrice);
+            var worked=FoldOrbitWork.advance(a.ledger,now,fee,FoldEnergy.availableAt(l,s.origin,s.owner),
+                (cost,step)->FoldEnergy.tryWork(l,s.origin,s.owner,cost,step),
+                next->{s.arms.put(arm,new ArmState(next,true));setDirty();});
+            if(worked==FoldOrbitWork.Result.PRICE_LOCKED)s.waitPrice|=1<<arm.ordinal();
+            if(worked==FoldOrbitWork.Result.WAIT_POWER)s.waitPower|=1<<arm.ordinal();
+            if(worked!=FoldOrbitWork.Result.ADVANCED && worked!=FoldOrbitWork.Result.PRODUCED)return false;
+        }else{
+            if(mustMeter){s.waitPower|=1<<arm.ordinal();return false;}
+            var stepped=a.ledger.tick(a.ledger.port(),OrbitProduction.Gate.READY,now);
+            if(stepped.state()!=OrbitProduction.State.ADVANCED && stepped.state()!=OrbitProduction.State.PRODUCED)return false;
+            s.arms.put(arm,new ArmState(stepped.next(),true));setDirty();
+        }
+        recordVisualWork(s,arm);
+        return true;
     }
     /** Work lights update only when the authoritative production code has advanced an arm. */
     static void recordVisualWork(Station station,Arm arm){station.workSinceDisplay|=1<<arm.ordinal();}
