@@ -9,3 +9,4 @@
 | Fold 恢复、分层蓝图 | [Fold 检查](fold-recovery/) · [蓝图检查](layer-blueprint/README.md) |
 | 打印机恢复、终端 | [打印机恢复记录](printer-recovery/RECONSTRUCTION.md) · [终端检查说明](terminal/README.md) |
 | 折向阵打印原型 | [原型说明](../docs/orbit/printing/README.md) · [同目录的检查](../docs/orbit/printing/qa/) |
+| 折向阵正式生产 | [四席调度离线回归与游戏验收](orbit-scheduling/README.md) |
