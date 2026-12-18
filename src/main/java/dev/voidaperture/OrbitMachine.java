@@ -436,8 +436,9 @@ public final class OrbitMachine extends SavedData {
     private static void placed(BlockEvent.EntityPlaceEvent e){if(e.getLevel() instanceof ServerLevel l){var d=get(l);var s=d.claims.get(e.getPos());if(s!=null){d.dirty=true;s.epoch++;}}}
     private static java.util.function.Supplier<PortKey> memberOutput(ServerLevel level,BlockPos console,Arm arm,UUID owner,
             java.util.function.BooleanSupplier live) {
+        if(!level.getServer().isSameThread()||!live.getAsBoolean())return null;
         final var data=get(level);
-        if(!level.getServer().isSameThread()||data.invalid!=null||!live.getAsBoolean())return null;
+        if(data.invalid!=null)return null;
         var s=data.stations.get(console);
         if(s==null||!s.printed||!s.owner.equals(owner)||(s.outputMask&(1<<arm.ordinal()))==0)return null;
         var a=s.arms.get(arm);
