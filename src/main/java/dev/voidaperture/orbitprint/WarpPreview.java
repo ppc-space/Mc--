@@ -36,13 +36,13 @@ public final class WarpPreview {
         for(int i=0;i<3;i++){
             final int id=i;
             var key=OrbitPrint.id(IDS[i]);
-            event.register(ForgeRegistries.Keys.BLOCKS,key,()->DEVICES[id]=new Device(id));
+            event.register(ForgeRegistries.Keys.BLOCKS,key,()->DEVICES[id]=id==2?new FieldCrystal():new Device(id));
             event.register(ForgeRegistries.Keys.ITEMS,key,()->new BlockItem(DEVICES[id],new Item.Properties()){
                 @Override public void appendHoverText(ItemStack stack,Level world,List<Component> lines,TooltipFlag flag){
                     lines.add(Component.literal(switch(id){
                         case 0->"一级核心 · 四角折跃基座，四边折能导轨";
                         case 1->"右击选择机型和交料 · 潜行空手右击绑定";
-                        default->"在距站 24 至 32 格处放置，空手右击绑定";}));
+                        default->"底座灯带表示链接 · 晶体升起表示激活";}));
                 }
             });
         }
@@ -60,9 +60,9 @@ public final class WarpPreview {
         return b.getBlockPos().relative(b.getDirection());
     }
     static void say(Player p,String msg){p.displayClientMessage(Component.literal("折跃 · "+msg),false);}
-    static final class Device extends Block implements EntityBlock {
+    static class Device extends Block implements EntityBlock {
         final int id;
-        Device(int id){super(Properties.of().strength(2,1200).noOcclusion().lightLevel(s->10)
+        Device(int id){super(Properties.of().strength(2,1200).noOcclusion().lightLevel(s->id==2?s.getValue(FieldCrystal.MODE).light:10)
                 .pushReaction(PushReaction.BLOCK));this.id=id;}
         @Override public BlockEntity newBlockEntity(BlockPos pos,BlockState state){return new Node(pos,state);}
         @Override public void setPlacedBy(Level w,BlockPos at,BlockState s,LivingEntity who,ItemStack item){
@@ -95,23 +95,28 @@ public final class WarpPreview {
                     if(!key.getString("Dim").equals(w.dimension().location().toString())||!pos.closerThan(at,257)
                             ||!w.hasChunkAt(pos)||!(w.getBlockEntity(pos) instanceof Node master)
                             ||!master.getBlockState().is(DEVICES[0])||!master.allowed(p)){
-                        say(p,"请先空手右击附近自己的折跃站。");return InteractionResult.CONSUME;
+                        if(id==2)FieldCrystal.panel(p,n,null);
+                        else say(p,"请先空手右击附近自己的折跃站。");
+                        return InteractionResult.CONSUME;
                     }
                     if(id==1)master.bind(p,at,id);
-                    else{
-                        boolean bound=master.crystals.contains(at);
-                        dev.voidaperture.DeviceOptions.open(p,at,"能量水晶",Component.literal("折跃站  "+pos.toShortString()+
-                            "\n已连接 "+master.crystals.size()+" / 4 颗 · 扩展半径 24 格"),button->{
-                            if(w.hasChunkAt(pos)&&w.getBlockEntity(pos)==master&&w.getBlockEntity(at)==n
-                                &&n.allowed(p)&&master.allowed(p)&&master.crystals.contains(at)==bound)master.bind(p,at,id);
-                        },bound?"解除水晶绑定":"连接折跃站");
-                    }
+                    else FieldCrystal.panel(p,n,master);
                 }
             }
             return InteractionResult.sidedSuccess(w.isClientSide);
         }
+        @Override public void onRemove(BlockState state,Level w,BlockPos at,BlockState next,boolean moving){
+            if(!w.isClientSide&&!next.is(this)&&w.getBlockEntity(at) instanceof Node node){
+                if(id==0)for(var pos:node.crystals)FieldCrystal.forget(node,pos);
+                if(id==2)FieldCrystal.removed(node);
+            }
+            super.onRemove(state,w,at,next,moving);
+        }
         @Override public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level l,BlockState s,BlockEntityType<T> t){
-            if(id!=0||l.isClientSide||t!=type)return null;
+            if(id==1||l.isClientSide||t!=type)return null;
+            if(id==2)return (w,pos,state,be)->{
+                if((w.getGameTime()+pos.asLong())%10==0)FieldCrystal.refresh((Node)be);
+            };
             return (w,pos,state,be)->((Node)be).step();
         }
     }
@@ -140,6 +145,8 @@ public final class WarpPreview {
             super.setRemoved();
         }
         final List<BlockPos> crystals=new ArrayList<>();
+        final Set<BlockPos> parents=new LinkedHashSet<>();
+        private List<BlockPos> aimRanges=List.of();
         final BitSet outside=new BitSet();
         Node(BlockPos p,BlockState s){super(type,p,s);}
         boolean allowed(Player p){return p.getUUID().equals(owner)&&p.mayBuild()&&level.mayInteract(p,worldPosition);}
@@ -160,14 +167,17 @@ public final class WarpPreview {
                     store.kind=kind;store.slot=slot;store.sync();
                 }else if(follow())clearTarget();
                 say(p,link==null?"已解除链接。":p.isCreative()?"链接站已配对，模拟整套原料就绪。":"已配对 · 普通右击链接站交料，折能由相邻同主蓄能设备提供。");
-            }else if(crystals.remove(at))say(p,"已解除水晶绑定。");
+            }else if(crystals.remove(at)){
+                FieldCrystal.forget(this,at);say(p,"已解除水晶链接。");
+            }
             else{
                 if(r<576||r>1024||Math.abs(at.getY()-worldPosition.getY())>8){
                     say(p,"水晶需在水平距离 24 至 32 格、高差 8 格以内。");return;
                 }
                 crystals.removeIf(pos->level.hasChunkAt(pos)&&!valid(pos,2));
                 if(crystals.size()>=4){say(p,"最多四颗，再次右击一颗已绑定水晶可解绑。");return;}
-                crystals.add(at);say(p,"水晶已绑定，共 "+crystals.size()+" 颗。");
+                crystals.add(at);FieldCrystal.remember(this,at);
+                say(p,FieldCrystal.online(this)?"水晶已链接并激活，扩展半径 24 格。":"水晶已链接，组装或补齐当前等级后自动激活。");
             }
             if(stage==Stage.PLAN){coverage();report(p);}
             sync();
@@ -177,7 +187,7 @@ public final class WarpPreview {
                 (outside.isEmpty()?"已锁定投影，回折跃站确认建造。":"越界 "+outside.cardinality()+" 格，请补水晶或重新选址。"));
         }
         void coverage(){
-            var live=level.isClientSide?crystals:crystals.stream().filter(at->valid(at,2)).toList();
+            var live=level.isClientSide?crystals:FieldCrystal.ranges(this);
             outside.clear();BlockPos center=center();
             var cells=WarpPattern.layout(kind);
             for(int i=0;i<cells.length;i++){
@@ -192,6 +202,13 @@ public final class WarpPreview {
         }
         void step(){
             long now=level.getGameTime();
+            if((now+worldPosition.asLong())%20==0){
+                for(var pos:crystals)FieldCrystal.remember(this,pos);
+                if(stage==Stage.AIM){
+                    var next=FieldCrystal.ranges(this);
+                    if(!next.equals(aimRanges))sync();
+                }else aimRanges=List.of();
+            }
             if(stage==Stage.AIM&&(now<started||now-started>2400)){clearTarget();sync();return;}
             if(busy()&&(now<started||now-started>=44)){
                 if(pending!=null){WarpSurvival.complete(this);return;}
@@ -204,13 +221,13 @@ public final class WarpPreview {
                 var old=(BitSet)outside.clone();coverage();if(!outside.equals(old))sync();
             }
         }
-        void sync(){setChanged();level.sendBlockUpdated(worldPosition,getBlockState(),getBlockState(),Block.UPDATE_CLIENTS);}
+        void sync(){if(stage==Stage.AIM)aimRanges=FieldCrystal.ranges(this);setChanged();level.sendBlockUpdated(worldPosition,getBlockState(),getBlockState(),Block.UPDATE_CLIENTS);}
         @Override public AABB getRenderBoundingBox(){return new AABB(worldPosition).inflate(80,128,80);}
         @Override public boolean onlyOpCanSetNbt(){return true;}
         @Override public CompoundTag getUpdateTag(){
             var t=new CompoundTag();t.putInt("Dir",turns);if(target!=null)t.putLong("Target",target.asLong());
             if(stage==Stage.AIM&&owner!=null)t.putUUID("AimOwner",owner);
-            if(stage==Stage.AIM)t.putLongArray("Ranges",crystals.stream().filter(pos->valid(pos,2)).mapToLong(BlockPos::asLong).toArray());
+            if(stage==Stage.AIM)t.putLongArray("Ranges",FieldCrystal.ranges(this).stream().mapToLong(BlockPos::asLong).toArray());
             t.putString("WarpKind",kind.name());t.putInt("Slot",slot);t.putInt("Rank",rank);
             t.putInt("Stage",stage.ordinal());t.putLong("Start",started);t.putLongArray("Outside",outside.toLongArray());return t;
         }
@@ -221,6 +238,7 @@ public final class WarpPreview {
             if(stage==Stage.AIM)t.putInt("Stage",Stage.OFF.ordinal());
             if(pending!=null)t.putInt("Stage",Stage.PLAN.ordinal());
             if(owner!=null)t.putUUID("Owner",owner);
+            if(!parents.isEmpty())t.putLongArray("CrystalStations",parents.stream().mapToLong(BlockPos::asLong).toArray());
             if(link!=null)t.putLong("Link",link.asLong());t.putLongArray("Crystals",crystals.stream().mapToLong(BlockPos::asLong).toArray());
         }
         @Override public void load(CompoundTag t){
@@ -233,6 +251,11 @@ public final class WarpPreview {
             started=t.getLong("Start");outside.clear();outside.or(BitSet.valueOf(t.getLongArray("Outside")));
             if(target==null&&stage!=Stage.AIM)stage=Stage.OFF;
             owner=t.hasUUID("Owner")?t.getUUID("Owner"):t.hasUUID("AimOwner")?t.getUUID("AimOwner"):null;link=t.contains("Link")?BlockPos.of(t.getLong("Link")):null;
+            parents.clear();
+            for(long packed:t.getLongArray("CrystalStations")){
+                var at=BlockPos.of(packed);
+                if(at.distSqr(worldPosition)<=1088)parents.add(at);
+            }
             crystals.clear();for(long v:t.getLongArray(t.contains("Crystals")?"Crystals":"Ranges"))if(crystals.size()<4)crystals.add(BlockPos.of(v));
         }
     }

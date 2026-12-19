@@ -137,6 +137,18 @@ public final class WarpOrderCheck {
             require(WarpUpgrade.complete(mask)==cell.tier()-1);mask|=1<<i;
         }
         require(WarpUpgrade.complete(mask)==5);
+        require(!WarpUpgrade.powersCrystals(0,mask));
+        require(FieldCrystal.Mode.of(false,false)==FieldCrystal.Mode.UNLINKED);
+        require(FieldCrystal.Mode.of(false,true)==FieldCrystal.Mode.UNLINKED);
+        for(int rank=1;rank<=5;rank++){
+            for(int i=0;i<24;i++){
+                int damaged=mask^(1<<i);
+                boolean lost=WarpUpgrade.PLAN.get(i).tier()<=rank;
+                var mode=FieldCrystal.Mode.of(true,WarpUpgrade.powersCrystals(rank,damaged));
+                require(mode==(lost?FieldCrystal.Mode.STANDBY:FieldCrystal.Mode.ACTIVE));
+                require(FieldCrystal.Mode.of(true,WarpUpgrade.powersCrystals(rank,damaged|(1<<i)))==FieldCrystal.Mode.ACTIVE);
+            }
+        }
         for(int i=0;i<24;i++)require(WarpUpgrade.complete(mask^(1<<i))==WarpUpgrade.PLAN.get(i).tier()-1);
         System.out.println("Warp material, seal, re-deploy and NBT checks: "+checks);
     }

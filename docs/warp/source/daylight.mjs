@@ -284,7 +284,7 @@ for(const face of ['front','top'])for(const [mode,c] of Object.entries({idle:L,c
  disc(15,15,5,mode==='white'?W:0x0c1c30);rect(12,10,6,1,c);rect(12,20,6,1,c);
  save('singularity/core_'+face+'_'+mode);
 }
-console.log(atlas.size+' block textures');
+
 
 // Orthographic model proof. Rasterize each visible quad with a per-pixel depth test.
 const width=960,height=540, sheet=new Uint8Array(width*height*4);
@@ -342,3 +342,60 @@ samples.forEach((name,n)=>{
  }
 });
 fs.writeFileSync('docs/warp/titanium.png',encodePNG(width,height,sheet));
+
+// The terminal band reports a persistent link. The telescope and optic report live coverage.
+depth.fill(-1e6);
+for(let y=0;y<280;y++)for(let x=0;x<width;x++)
+ pixel(sheet,width,x,y,Math.floor(x/320)%2?0xd8e0e3:0xe9ecec);
+const variants={};
+alloy([0x39d1b0,0xb1ffda,0x118778]);save('warp_signal');
+alloy([0x194e78,0x3586b0,0x12324e]);save('warp_sapphire');
+for(const [slot,mode] of ['unlinked','standby','active'].entries()){
+ const linked=slot>0,active=slot===2;
+ const id='field_crystal'+(slot?'_'+mode:'');
+ const elements=[],textures={particle:ns+'block/warp_steel'};
+ function part(x,y,z,w,h,d,mat){
+   const faces={};textures[mat]=ns+'block/warp_'+mat;
+   for(const key of ['north','south','east','west','up','down'])
+     faces[key]={texture:'#'+mat,uv:[0,0,16,16]};
+   const to=[x+w,y+h,z+d],from=[x,y,z];
+   if(!atlas.has("warp_"+mat)||!to.every((v,k)=>Number.isFinite(v)&&v<=16&&v>from[k]&&from[k]>=0))throw new Error("invalid "+mat);
+   for(const b of elements)if(from.every((v,k)=>v<b.to[k]&&to[k]>b.from[k]))throw new Error('overlapping crystal '+mat);
+   elements.push({from,to,faces});
+ }
+ const deck=(w,y,h,m)=>part(8-w/2,y,8-w/2,w,h,w,m);
+ deck(14,0,1,'dark');deck(14,1,1,'steel');deck(8,2,2,'dark');
+ for(const p of [1,12]){part(p,2,4,3,2,8,'dark');part(4,2,p,8,2,3,'dark')};
+ if(linked)deck(14,4,1,'signal');
+ else{
+   deck(14,4,1,'steel');
+   for(const u of [.5,15])for(const v of [5,10]){
+     part(u,4,v,.5,1,1,'amber');part(v,4,u,1,1,.5,'amber');
+   }
+ }
+ deck(14,5,1,'shell');deck(8,6,1,'dark');
+ for(const x of [1,12])for(const z of [1,12]){
+   part(x,2,z,3,2,3,'steel');
+   part(x,6,z,3,1,3,'steel');
+   part(x,7,z,3,active?1:3,3,'shell');
+   part(x,active?8:10,z,3,1,3,'dark');
+ }
+ if(active){
+   deck(7,7,.5,'blue');deck(4,7.5,.5,'white');
+   deck(2,9,1,'blue');deck(4,10,1,'sapphire');deck(6,11,2,'blue');
+   deck(4,13,1,'gem');deck(2,14,1,'blue');deck(1,15,1,'white');
+   for(const p of [4.5,11]){
+     part(p,11,7,.5,2,2,'white');part(7,11,p,2,2,.5,'white');
+   }
+ }else{
+   deck(8,7,1,'steel');deck(6,8,1,'dark');
+   deck(5,9,1,'sapphire');deck(3,10,1,'steel');
+ }
+ json(base+'models/block/'+id,{parent:'minecraft:block/block',ambientocclusion:false,textures,elements});
+ variants['mode='+mode]={model:ns+'block/'+id};
+ draw(elements,160+320*slot,195,13);
+}
+json(base+'blockstates/field_crystal',{variants});
+fs.writeFileSync('docs/warp/crystal.png',encodePNG(width,280,sheet.slice(0,width*280*4)));
+
+console.log(atlas.size+' block textures');

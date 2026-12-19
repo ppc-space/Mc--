@@ -1,7 +1,13 @@
 {
   "variants": {
-    "": {
+    "mode=unlinked": {
       "model": "void_aperture:block/field_crystal"
+    },
+    "mode=standby": {
+      "model": "void_aperture:block/field_crystal_standby"
+    },
+    "mode=active": {
+      "model": "void_aperture:block/field_crystal_active"
     }
   }
 }

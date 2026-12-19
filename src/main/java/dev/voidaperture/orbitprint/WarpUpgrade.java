@@ -49,6 +49,9 @@ final class WarpUpgrade {
         for(int i=0;i<PLAN.size();i++)if((mask&(1<<i))==0)return PLAN.get(i).tier-1;
         return 5;
     }
+    static boolean powersCrystals(int rank,int mask){
+        return rank>=1&&complete(mask)>=rank;
+    }
     static boolean permits(ServerLevel w,Node n,ServerPlayer p){
         int required=n.kind.tier();
         if(n.rank>=required&&complete(filled(w,n,p))>=required)return true;
