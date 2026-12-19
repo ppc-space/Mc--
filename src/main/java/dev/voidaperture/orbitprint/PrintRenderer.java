@@ -132,10 +132,10 @@ public final class PrintRenderer implements BlockEntityRenderer<Printer> {
                 cube(trail,pose.last().pose(),r*cos(a),16+r*sin(a)*sin(tilt),r*sin(a)*cos(tilt),
                     i%12==0?.13:.052,band==0?0xbeffff:0x6fced4,182);
             }
-            effects(buffers.getBuffer(RenderType.lightning()),pose.last().pose(),time,age,reduced);
+            effects(buffers.getBuffer(RenderType.lightning()),pose.last().pose(),time,age,reduced,p.isWarp());
         }finally{pose.popPose();}
     }
-    private static void effects(VertexConsumer b,Matrix4f m,double t,double age,boolean reduced){
+    private static void effects(VertexConsumer b,Matrix4f m,double t,double age,boolean reduced,boolean warp){
         // Counter-rotating particle paths run outside all four towers.
         float distance=m.getTranslation(new org.joml.Vector3f()).length();
         int samples=distance>80?48:distance>45?96:176;
@@ -155,7 +155,7 @@ public final class PrintRenderer implements BlockEntityRenderer<Printer> {
             double a=j*2.4+.35*t,y=(j*11.127+t*(1.6+j%5*.28))%33,r=16.18+.72*sin(5*j+t);
             cube(b,m,r*sin(a),y,r*cos(a),.046,j%2==0?0xbeebf2:0x78bfcf,136);
         }
-        double h=min(100,(age-.5)*42);
+        double h=warp?11.5:min(100,(age-.5)*42);
         if(h<=0)return;
         for(int layer=0;layer<4;layer++){
             int c=layer==0?0xf2ffff:layer==1?0x9cebed:0x4eafc8;

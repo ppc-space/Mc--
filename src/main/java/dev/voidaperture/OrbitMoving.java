@@ -38,7 +38,7 @@ final class OrbitMoving extends SavedData {
         if(!l.getServer().isSameThread()||s==null||!s.printed||hasJobs==null||p.isCreative()
             ||!s.owner.equals(p.getUUID())||!OrbitMachine.may(l,p,s.origin)||s.outputMask!=0||hasJobs.getAsBoolean())return false;
         var data=OrbitMachine.get(l);var printer=OrbitMachine.command(l,s.origin,s.owner);
-        if(data.stations.get(s.origin)!=s||printer==null)return false;
+        if(data.stations.get(s.origin)!=s||printer==null||printer.isWarp())return false;
         for(var a:s.arms.values())if(a.enabled()||a.ledger().sample()!=null||a.ledger().buffer()!=0)return false;
         BlockPos core=printer.corePosition();
         if(!OrbitMachine.may(l,p,core)||l.getBlockEntity(core)!=printer
@@ -101,6 +101,13 @@ final class OrbitMoving extends SavedData {
             ||proof!=p.getMainHandItem()||!OrbitMachine.may(l,p,console)
             ||printer==null||OrbitMachine.command(l,console,p.getUUID())!=printer
             ||!printer.verifyProduction(at->l.mayInteract(p,at)))return false;
+        if(printer.isWarp()||!applyToken(l,p,console,proof,install))return false;
+        p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,new ItemStack(OrbitPrint.printerItem()));
+        p.getInventory().setChanged();return true;
+    }
+    // The caller has already validated all 2,023 positions and the server-side escrow.
+    static boolean applyToken(ServerLevel l,ServerPlayer p,BlockPos console,ItemStack proof,Function<UUID,Boolean> install){
+        if(!isToken(proof)||proof.getCount()!=1||p.isCreative()||p.serverLevel()!=l||!l.getServer().isSameThread())return false;
         OrbitRelocation.Token token;
         try{token=decodeToken(proof.getTag().getCompound(TOKEN));}
         catch(RuntimeException malformed){return false;}
@@ -112,8 +119,7 @@ final class OrbitMoving extends SavedData {
         if(!Boolean.TRUE.equals(install.apply(token.station()))){
             auth.grants.put(token.station(),old);auth.checkpoint(l);return false;
         }
-        p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,new ItemStack(OrbitPrint.printerItem()));
-        p.getInventory().setChanged();return true;
+        return true;
     }
     private static CompoundTag encodeToken(OrbitRelocation.Token token){
         var n=new CompoundTag();

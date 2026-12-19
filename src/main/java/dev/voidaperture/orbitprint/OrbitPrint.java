@@ -57,6 +57,10 @@ public final class OrbitPrint {
     static class Core extends Block implements EntityBlock {
         @Override public MutableComponent getName(){return Component.translatableWithFallback(getDescriptionId(),"穹轨打印核心");}
         Core(){super(Properties.of().lightLevel(s->11).strength(4,12).pushReaction(PushReaction.BLOCK));}
+        @Override public java.util.List<ItemStack> getDrops(BlockState s,net.minecraft.world.level.storage.loot.LootParams.Builder builder){
+            var be=builder.getOptionalParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.BLOCK_ENTITY);
+            return be instanceof Printer p&&p.isWarp()?java.util.List.of():super.getDrops(s,builder);
+        }
         @Override public BlockEntity newBlockEntity(BlockPos p,BlockState s){return new Printer(p,s);}
         @Override public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level l,BlockState s,BlockEntityType<T> type){
             if(l.isClientSide||type!=printerType)return null;
@@ -72,7 +76,10 @@ public final class OrbitPrint {
         }
         @Override public InteractionResult use(BlockState s,Level w,BlockPos p,Player player,InteractionHand h,BlockHitResult hit){
             if(h!=InteractionHand.MAIN_HAND)return InteractionResult.PASS;
-            if(!w.isClientSide&&w.getBlockEntity(p) instanceof Printer pr)PrintMenu.open(player,pr);
+            if(!w.isClientSide&&w.getBlockEntity(p) instanceof Printer pr){
+                if(pr.isWarp()&&player instanceof net.minecraft.server.level.ServerPlayer sp)WarpSurvival.recover(pr,sp);
+                else PrintMenu.open(player,pr);
+            }
             return InteractionResult.sidedSuccess(w.isClientSide);
         }
         @Override public void onRemove(BlockState s,Level w,BlockPos p,BlockState next,boolean moving){

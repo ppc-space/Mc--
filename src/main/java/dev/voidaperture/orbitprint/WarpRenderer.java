@@ -25,6 +25,36 @@ public final class WarpRenderer implements BlockEntityRenderer<Node> {
     @SubscribeEvent public static void register(EntityRenderersEvent.RegisterRenderers e){
         e.registerBlockEntityRenderer(type,ctx->new WarpRenderer());
     }
+    @Mod.EventBusSubscriber(modid=OrbitPrint.ID,value=Dist.CLIENT)
+    public static final class Returns {
+        private static final java.util.Map<net.minecraft.core.BlockPos,Node> live=new java.util.LinkedHashMap<>();
+        private static final MultiBufferSource.BufferSource buffers=MultiBufferSource.immediate(new BufferBuilder(4096));
+        private static final WarpRenderer renderer=new WarpRenderer();
+        static void add(WarpReturn shape){
+            var w=Minecraft.getInstance().level;
+            if(w==null||!shape.dimension().equals(w.dimension().location()))return;
+            var n=new Node(shape.center(),DEVICES[0].defaultBlockState());
+            n.setLevel(w);n.distance=0;n.turns=shape.turns();n.stage=Stage.OUT;n.started=w.getGameTime();
+            if(live.size()>=8)live.remove(live.keySet().iterator().next());
+            live.put(shape.center(),n);
+        }
+        @SubscribeEvent public static void logout(net.minecraftforge.client.event.ClientPlayerNetworkEvent.LoggingOut event){live.clear();}
+        @SubscribeEvent public static void render(net.minecraftforge.client.event.RenderLevelStageEvent e){
+            if(live.isEmpty()||e.getStage()!=net.minecraftforge.client.event.RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES)return;
+            var w=Minecraft.getInstance().level;
+            live.values().removeIf(n->w==null||n.getLevel()!=w||w.getGameTime()-n.started>=44||w.getGameTime()<n.started);
+            var pose=e.getPoseStack();var camera=e.getCamera().getPosition();
+            for(var n:live.values()){
+                var pos=n.getBlockPos();
+                pose.pushPose();
+                try{
+                    pose.translate(pos.getX()-camera.x,pos.getY()-camera.y,pos.getZ()-camera.z);
+                    renderer.render(n,e.getPartialTick(),pose,buffers,LightTexture.FULL_BRIGHT,OverlayTexture.NO_OVERLAY);
+                }finally{pose.popPose();}
+            }
+            buffers.endBatch();
+        }
+    }
     @Override public boolean shouldRenderOffScreen(Node n){return n.stage!=Stage.OFF;}
     @Override public int getViewDistance(){return 128;}
     private static void vertex(VertexConsumer b,Matrix4f m,float x,float y,float z,float u,float v,int c){

@@ -277,6 +277,22 @@ public final class OrbitMachine extends SavedData {
         constructionPermits.remove(origin); constructionOwners.remove(origin); expansionAppearance.remove(origin);
         installClaims(s); s.epoch++; dirty=true; setDirty();return true;
     }
+    /** Reattach the original commission without minting a portable core or using a second proof. */
+    public static boolean restoreWarp(ServerLevel w,ServerPlayer p,BlockPos pos,
+            dev.voidaperture.orbitprint.Printer printer,ItemStack seal){
+        var data=get(w);
+        if(data.invalid!=null||data.stations.containsKey(pos)||data.claims.containsKey(pos)
+            ||!printer.isWarp()||!printer.verifyProduction(at->w.mayInteract(p,at))
+            ||!dev.voidaperture.orbitprint.OrbitPrint.isConsole(w.getBlockState(pos)))return false;
+        return OrbitMoving.applyToken(w,p,pos,seal,id->{
+            if(data.stations.values().stream().anyMatch(st->st.id.equals(id)))return false;
+            var moved=new Station(id,p.getUUID(),pos.immutable());
+            moved.printed=true;moved.arms.put(Arm.E,new ArmState(Ledger.fresh(new Identity(id,Arm.E,0)),true));
+            initPrintedProgram(w,moved);
+            data.stations.put(pos,moved);data.installClaims(moved);
+            data.rosterDirty=true;data.dirty=true;data.setDirty();return true;
+        });
+    }
     /** A commissioned but empty station returns the same core sealed with its existing authority. */
     public static boolean withPrinterDismantle(ServerLevel level,ServerPlayer player,BlockPos console,
             java.util.function.Function<ItemStack,Boolean> dismantle){

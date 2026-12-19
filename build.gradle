@@ -331,3 +331,11 @@ tasks.register('verifyIndustry', JavaExec) {
     javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(17) }
 }
 tasks.named('check') { dependsOn 'verifyIndustry' }
+
+tasks.register('verifyWarpSurvival', JavaExec) {
+    dependsOn checksClasses
+    classpath = sourceSets.checks.output + sourceSets.checks.compileClasspath
+    mainClass = 'dev.voidaperture.WarpPaymentCheck'
+    javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(17) }
+}
+tasks.named('check') { dependsOn 'verifyWarpSurvival' }

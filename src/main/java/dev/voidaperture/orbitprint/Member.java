@@ -24,7 +24,8 @@ public final class Member extends BlockEntity {
     private BlockPos origin;
     private UUID station;
     private int index=-1,turns;
-    private boolean paid,suppressRemoval;
+    private boolean paid,suppressRemoval,warped;
+    boolean warped(){return warped;}
     private long outputGeneration;
     private LazyOptional<IItemHandler> itemOutput;
     private LazyOptional<IFluidHandler> fluidOutput;
@@ -33,6 +34,7 @@ public final class Member extends BlockEntity {
     void bind(Printer core,int slot){bind(core,slot,slot<Blueprint.SIZE);}
     void bind(Printer core,int slot,boolean refundable){
         boolean changed=!core.station.equals(station)||!core.getBlockPos().equals(origin)||index!=slot||turns!=core.turns;
+        warped=core.isWarp();
         origin=core.getBlockPos();station=core.station;index=slot;turns=core.turns;paid=slot<Blueprint.SIZE&&refundable;suppressRemoval=false;setChanged();
         if(changed)retireOutputs();
         if(slot<Blueprint.SIZE)level.sendBlockUpdated(worldPosition,getBlockState(),getBlockState(),Block.UPDATE_CLIENTS);
@@ -43,11 +45,13 @@ public final class Member extends BlockEntity {
     @Override public boolean onlyOpCanSetNbt(){return true;}
     @Override protected void saveAdditional(CompoundTag t){
         super.saveAdditional(t);
+        if(warped)t.putBoolean("WarpMember",true);
         if(station!=null){t.putInt("Turns",turns);t.putUUID("Station",station);t.putLong("Origin",origin.asLong());t.putInt("Slot",index);t.putBoolean("Paid",paid);}
     }
     @Override public void load(CompoundTag t){
         super.load(t);
         if(t.contains("Pick")){handleUpdateTag(t);return;}
+        warped=t.getBoolean("WarpMember");
         if(t.hasUUID("Station")){
             int newTurns=t.getInt("Turns")&3,newIndex=t.getInt("Slot");
             UUID newStation=t.getUUID("Station");
@@ -162,6 +166,7 @@ public final class Member extends BlockEntity {
         if(!valid()){level.removeBlock(worldPosition,false);return;}
         if(!level.hasChunkAt(origin)){level.scheduleTick(worldPosition,getBlockState().getBlock(),400);return;}
         if(!(level.getBlockEntity(origin) instanceof Printer pr&&belongs(pr,index))){release();return;}
+        if(warped)return;
         boolean formed=pr.phase==Printer.Phase.FORMED;
         if(index>=Blueprint.SIZE&&!formed){release();return;}
         if(index==Blueprint.CONSOLE&&getBlockState().is(OrbitPrint.part)){
@@ -204,6 +209,7 @@ public final class Member extends BlockEntity {
         return level.getBlockEntity(origin) instanceof Printer p&&belongs(p,index)?p:null;
     }
     void open(net.minecraft.world.entity.player.Player p){
+        if(warped){WarpPreview.say(p,"折跃整机 · 请在塔脚打印核心潜行空手右击两次回收。");return;}
         if(valid()&&level.hasChunkAt(origin)&&level.getBlockEntity(origin) instanceof Printer pr&&belongs(pr,index))
             PrintMenu.open(p,pr);
     }

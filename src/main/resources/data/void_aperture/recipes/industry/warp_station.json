@@ -1,0 +1,32 @@
+{
+  "type": "void_aperture:workshop_shaped",
+  "pattern": [
+    "OGO",
+    "SBS",
+    "ALA"
+  ],
+  "key": {
+    "O": {
+      "item": "void_aperture:optic_module"
+    },
+    "G": {
+      "item": "void_aperture:gravity_coil"
+    },
+    "S": {
+      "item": "void_aperture:spatial_board"
+    },
+    "B": {
+      "item": "void_aperture:reinforced_chassis"
+    },
+    "A": {
+      "item": "void_aperture:phase_alloy_plate"
+    },
+    "L": {
+      "item": "minecraft:lodestone"
+    }
+  },
+  "result": {
+    "item": "void_aperture:warp_station",
+    "count": 1
+  }
+}

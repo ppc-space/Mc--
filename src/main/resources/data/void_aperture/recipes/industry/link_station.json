@@ -1,0 +1,32 @@
+{
+  "type": "void_aperture:workshop_shaped",
+  "pattern": [
+    "PSP",
+    "CBC",
+    "AHA"
+  ],
+  "key": {
+    "P": {
+      "item": "void_aperture:phase_alloy_plate"
+    },
+    "S": {
+      "item": "void_aperture:spatial_board"
+    },
+    "C": {
+      "item": "void_aperture:precision_coil"
+    },
+    "B": {
+      "item": "void_aperture:reinforced_chassis"
+    },
+    "A": {
+      "item": "void_aperture:control_board"
+    },
+    "H": {
+      "item": "minecraft:hopper"
+    }
+  },
+  "result": {
+    "item": "void_aperture:link_station",
+    "count": 1
+  }
+}

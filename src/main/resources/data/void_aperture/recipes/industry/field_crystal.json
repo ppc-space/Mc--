@@ -1,0 +1,26 @@
+{
+  "type": "void_aperture:workshop_shaped",
+  "pattern": [
+    " A ",
+    "FOF",
+    " P "
+  ],
+  "key": {
+    "A": {
+      "item": "minecraft:amethyst_block"
+    },
+    "F": {
+      "item": "void_aperture:refraction_wafer"
+    },
+    "O": {
+      "item": "void_aperture:optic_module"
+    },
+    "P": {
+      "item": "void_aperture:phase_alloy_plate"
+    }
+  },
+  "result": {
+    "item": "void_aperture:field_crystal",
+    "count": 1
+  }
+}

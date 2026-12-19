@@ -32,6 +32,23 @@ public final class Printer extends BlockEntity {
     boolean controls(Player p){return p.mayBuild()&&level.mayInteract(p,worldPosition)&&(owner==null||p.getUUID().equals(owner));}
     UUID station=UUID.randomUUID();
     private UUID owner;
+    BlockPos warpLink;
+    long recoveryUntil;
+    private boolean warpVisual;
+    public boolean isWarp(){return warpLink!=null||warpVisual;}
+    void beginWarp(Player owner,int facing,BlockPos link){
+        turns=facing;warpLink=link.immutable();claim(owner);
+    }
+    void finishWarp(){
+        built.set(0,SIZE);phase=Phase.FORMED;checked=true;formedAt=level.getGameTime();
+        nextCheck=formedAt+40;sync();
+    }
+    void warpRemoval(boolean active){dismantling=active;}
+    private boolean warpActive(ServerLevel world){
+        if(!isWarp())return true;
+        var e=WarpBook.get(world).find(warpLink);
+        return e!=null&&!e.interrupted&&e.owns(this);
+    }
     UUID productionOwner(){return owner;}
     public BlockPos corePosition(){return getBlockPos();}
     long formedAt;
@@ -69,12 +86,13 @@ public final class Printer extends BlockEntity {
     }
     void claim(Player p){if(owner==null){owner=p.getUUID();setChanged();}}
     private CompoundTag display(CompoundTag t){
+        if(isWarp())t.putBoolean("WarpVisual",true);
         t.putInt("Turns",turns);t.putLongArray("Manual",manual.toLongArray());t.putString("Phase",phase.name());t.putLongArray("Built",built.toLongArray());t.putLong("FormedAt",formedAt);return t;
     }
     @Override public CompoundTag getUpdateTag(){return display(new CompoundTag());}
     @Override public ClientboundBlockEntityDataPacket getUpdatePacket(){return ClientboundBlockEntityDataPacket.create(this);}
     @Override protected void saveAdditional(CompoundTag t){
-        super.saveAdditional(t);t.putBoolean("EmbeddedConsole",!migrateConsole);t.putBoolean("ConfirmVolume",needsConfirmation);display(t);t.putBoolean("FreePrinting",freePrinting);t.putUUID("Station",station);if(owner!=null)t.putUUID("Owner",owner);
+        super.saveAdditional(t);if(warpLink!=null)t.putLong("WarpLink",warpLink.asLong());t.putBoolean("EmbeddedConsole",!migrateConsole);t.putBoolean("ConfirmVolume",needsConfirmation);display(t);t.putBoolean("FreePrinting",freePrinting);t.putUUID("Station",station);if(owner!=null)t.putUUID("Owner",owner);
     }
     @Override public void load(CompoundTag t){
         super.load(t);
@@ -82,6 +100,8 @@ public final class Printer extends BlockEntity {
         built.clear();built.or(BitSet.valueOf(t.getLongArray("Built")));built.clear(SIZE,Math.max(SIZE,built.length()));
         turns=t.getInt("Turns")&3;manual.clear();manual.or(BitSet.valueOf(t.getLongArray("Manual")));manual.and(built);
         formedAt=t.getLong("FormedAt");
+        warpVisual=t.getBoolean("WarpVisual");
+        warpLink=t.contains("WarpLink",net.minecraft.nbt.Tag.TAG_LONG)?BlockPos.of(t.getLong("WarpLink")):null;
         freePrinting=t.getBoolean("FreePrinting");
         needsConfirmation=t.getBoolean("ConfirmVolume");resetShell=phase==Phase.PAUSED;
         if(t.hasUUID("Station"))station=t.getUUID("Station");
@@ -131,7 +151,7 @@ public final class Printer extends BlockEntity {
             ||!(world.getBlockEntity(pos) instanceof Member m))return null;
         Printer p=m.controller();
         return p!=null&&p.phase==Phase.FORMED&&p.owner!=null&&p.owner.equals(expectedOwner)
-            &&p.built.cardinality()==SIZE&&p.loaded()?p:null;
+            &&p.built.cardinality()==SIZE&&p.loaded()&&p.warpActive(world)?p:null;
     }
     public boolean verifyProduction(java.util.function.Predicate<BlockPos> permitted){
         if(phase!=Phase.FORMED||!loaded()||!permitted.test(worldPosition))return false;
@@ -177,6 +197,7 @@ public final class Printer extends BlockEntity {
             &&worldPosition.distToCenterSqr(p.position())<=1024;
     }
     void creativeForm(ServerPlayer p){
+        if(isWarp())return;
         if(!mayUse(p,GameType.CREATIVE)||migrateConsole||dismantling)return;
         claim(p);
         if(!p.getUUID().equals(owner))return;
@@ -187,6 +208,7 @@ public final class Printer extends BlockEntity {
         phase=Phase.PRINTING;sync();tell(p,"创造模式免材料施工已开始。请留在核心 32 格内。");
     }
     void use(Player p,boolean hide){
+        if(isWarp())return;
         if(migrateConsole){tell(p,"旧主控器账本尚未迁移，请检查站点冲突");return;}
         if(!p.mayBuild()||!level.mayInteract(p,worldPosition))return;
         claim(p);
@@ -303,6 +325,14 @@ public final class Printer extends BlockEntity {
         built.clear(i);manual.clear(i);phase=Phase.PAUSED;nextCheck=0;sync();
     }
     void step(ServerLevel w){
+        if(isWarp()){
+            // Warp members never become hand repairs or fall back to the ordinary printing/refund path.
+            if(phase==Phase.FORMED&&w.getGameTime()>=nextCheck){
+                nextCheck=w.getGameTime()+40;
+                if(loaded()&&!verifyProduction(at->true))volumeBroken();
+            }
+            return;
+        }
         if(migrateConsole&&owner!=null){
             var old=offset(worldPosition,turns,3,1,0);
             if(!dev.voidaperture.OrbitMachine.moveLegacyCommand(w,owner,old,target(CONSOLE))){
@@ -406,6 +436,7 @@ public final class Printer extends BlockEntity {
     }
     // All owner, loaded-chunk, protected-break and inventory checks precede the first removal.
     boolean dismantle(ServerPlayer p){
+        if(isWarp())return false;
         if(!mayUse(p,GameType.SURVIVAL)||dismantling||migrateConsole||owner==null||!owner.equals(p.getUUID()))return false;
         var w=(ServerLevel)level;
         if(!loaded()){tell(p,"拆除前需加载完整区域，未改动任何方块");return false;}
@@ -492,11 +523,11 @@ public final class Printer extends BlockEntity {
         public int cap(ItemStack value){return value.getMaxStackSize();}
         public ItemStack withCount(ItemStack value,int count){var copy=value.copy();copy.setCount(count);return copy;}
     };
-    private static boolean credit(List<ItemStack> slots,ItemStack sample,int remaining){
+    static boolean credit(List<ItemStack> slots,ItemStack sample,int remaining){
         return RefundPacking.add(slots,sample,remaining,REFUND_SLOTS);
     }
     void release(){
-        if(dismantling)return;
+        if(dismantling||isWarp())return;
         clearVolume();
         for(int i=0;i<SIZE;i++){
             BlockPos at=target(i);

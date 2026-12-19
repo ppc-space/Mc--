@@ -106,6 +106,14 @@ final class OrbitMenu extends AbstractContainerMenu {
         if(d.invalid!=null||s==null||!s.printed||!s.owner.equals(p.getUUID())||!OrbitMoving.active(level,s))return;
         var arm=Arm.values()[e.arm()];var a=s.arms.get(arm);
         if(a==null||!d.gate(level,new OrbitMachine.PortKey(s,arm)))return;
+        if(e.op()==7){
+            var printer=OrbitMachine.command(level,origin,p.getUUID());
+            if(printer!=null&&printer.isWarp()){
+                p.closeContainer();
+                dev.voidaperture.orbitprint.WarpSurvival.recoverFromConsole(printer,p);
+                return;
+            }
+        }
         boolean ok=switch(e.op()){
             case 0->{
                 var sample=a.ledger().sample();

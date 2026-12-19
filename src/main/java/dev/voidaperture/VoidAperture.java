@@ -63,6 +63,7 @@ public final class VoidAperture {
         MENUS.register(bus);
         context.registerConfig(net.minecraftforge.fml.config.ModConfig.Type.SERVER, NaturalPairs.SPEC);
         Visuals.register();
+        dev.voidaperture.orbitprint.WarpReturn.register();
         bus.addListener(VoidAperture::creative);
     }
 
