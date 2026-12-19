@@ -12,6 +12,14 @@ public final class RingAccess {
     public record Reading(UUID id, long epoch, long revision, int size, int load, int streak,
                           boolean isolated, boolean settling, int pending) {}
     private RingAccess() {}
+    public static boolean vacant(ServerLevel l,BlockPos pos){
+        var data=ProjectionData.get(l);
+        return data.at(pos)==null&&data.claim(pos)==null;
+    }
+    public static boolean removable(ServerLevel l,BlockPos pos,UUID owner){
+        var data=ProjectionData.get(l);var plan=data.at(pos);
+        return plan!=null&&owner.equals(plan.owner)&&data.online(l,plan)&&plan.removable()&&data.conditioning(plan)==null;
+    }
     public static Reading read(ServerLevel l, BlockPos pos, UUID owner) {
         var data = ProjectionData.get(l);
         var plan = data.at(pos);

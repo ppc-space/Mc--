@@ -110,6 +110,17 @@ final class Warehouse {
         if (!save().equals(tag)) throw new IllegalStateException("Lossy depot registry");
     }
 
+    boolean warpVacant(BlockPos core){return !data.locked()&&!controllers.containsKey(core);}
+    boolean warpForm(ServerLevel w,BlockPos core,UUID owner){
+        var s=controllers.get(core);
+        if(data.locked()||s==null||!s.owner.equals(owner)||footprint(w,s).status()!=0)return false;
+        for(var at:s.cells)claims.put(at,s);
+        s.formed=true;s.updated();display(w,s);data.setDirty();return true;
+    }
+    boolean warpIdle(BlockPos core,UUID owner){
+        var s=controllers.get(core);
+        return !data.locked()&&s!=null&&s.owner.equals(owner)&&!s.enabled&&s.anchor==null;
+    }
     void placed(ServerLevel level, BlockPos pos, Direction front, UUID owner) {
         if (data.locked()) return;
         if (controllers.containsKey(pos)) removed(level, pos);

@@ -159,6 +159,18 @@ public final class Singularity extends SavedData {
         if(locked)throw new IllegalStateException("locked");
         t.putInt("Version",1);ListTag list=new ListTag();for(var a:cores.values())list.add(a.save());t.put("Cores",list);return t;
     }
+    boolean warpForm(ServerLevel l,BlockPos core,ServerPlayer p){
+        var a=cores.get(core);
+        if(locked||a==null||!a.owner.equals(p.getUUID())||inspect(l,a,p)!=null)return false;
+        if(a.goal==0)a.goal=DURATION.get();
+        for(var cell:a.cells.keySet())claims.put(cell,a);
+        a.live=true;a.formed=true;change(l,a,a.stable()?Phase.IDLE:Phase.CALCULATING);
+        return true;
+    }
+    boolean warpIdle(BlockPos core,UUID owner){
+        var a=cores.get(core);
+        return !locked&&a!=null&&owner.equals(a.owner)&&a.empty()&&a.phase==Phase.IDLE;
+    }
     void placed(ServerLevel l,BlockPos p,Direction f,ServerPlayer who){
         if(locked||cores.containsKey(p)||claims.containsKey(p)||!HollowGate.permitsMachine(l,p))return;
         var a=new Station(p,f,who.getUUID(),UUID.randomUUID());

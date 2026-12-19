@@ -120,6 +120,7 @@ final class WarehouseBlocks {
         @Override public InteractionResult use(BlockState state, Level level, BlockPos pos, Player p, InteractionHand hand, BlockHitResult hit) {
             if (!p.getItemInHand(hand).isEmpty() || hand != InteractionHand.MAIN_HAND) return InteractionResult.PASS;
             if (p instanceof ServerPlayer player) {
+                if(dev.voidaperture.orbitprint.WarpConstruction.interact(player,pos))return InteractionResult.CONSUME;
                 if (relay) {
                     if (Relay.open(player,pos) == null) Gate.note(player,"请由控制器放置者在 5 格内操作");
                     else player.openMenu(new SimpleMenuProvider((id,inv,ignored) ->

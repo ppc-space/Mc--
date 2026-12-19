@@ -165,19 +165,24 @@ final class ProcessControls {
                 if (!ENABLED && !Industry.active(server)) note(player,"disabled");
                 else {
                     Link link = resolve(server,pos,s.getValue(BlockStateProperties.FACING),player);
-                    if (stop && player.isShiftKeyDown()) note(player,stop(server,link,player));
-                    else {
-                        State current = state(server,link,player);
-                        note(player,current.name().toLowerCase(java.util.Locale.ROOT));
-                        if (link != null && link.route() != null && !link.route().pending) {
-                            WormRoute r = link.route();
-                            boolean first = r.first == link.local();
-                            note(player,"direction",
-                                    Component.translatable(TEXT + (first == r.items.forward ? "out" : "in")),
-                                    r.items.last,r.items.job);
-                            if (stop) note(player,"manual");
-                        }
+                    var direction=s.getValue(BlockStateProperties.FACING);
+                    var info=Component.translatable(TEXT+state(server,link,player).name().toLowerCase(java.util.Locale.ROOT));
+                    if(link!=null&&link.route()!=null&&!link.route().pending){
+                        var r=link.route();
+                        info.append("\n").append(Component.translatable(TEXT+"direction",
+                            Component.translatable(TEXT+((r.first==link.local())==r.items.forward?"out":"in")),r.items.last,r.items.job));
                     }
+                    String[] buttons=stop?new String[]{"刷新线路状态","暂停物品线路"}:new String[]{"刷新线路状态"};
+                    DeviceOptions.open(player,pos,stop?"停机联锁器":"线路观察端",info,action->{
+                        if((!ENABLED&&!Industry.active(server))||server.getBlockState(pos)!=s)return;
+                        var current=resolve(server,pos,direction,player);
+                        if(action==1&&stop){
+                            if(link==null||current==null||current.local()!=link.local()||current.route()!=link.route()){
+                                note(player,"unavailable");return;
+                            }
+                            note(player,stop(server,current,player));
+                        }else note(player,state(server,current,player).name().toLowerCase(java.util.Locale.ROOT));
+                    },buttons);
                 }
             }
             return InteractionResult.sidedSuccess(level.isClientSide);

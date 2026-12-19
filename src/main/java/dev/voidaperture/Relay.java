@@ -125,6 +125,17 @@ final class Relay {
         }
         if (!save().equals(tag)) throw new IllegalStateException("Invalid relay data");
     }
+    boolean warpVacant(BlockPos core){return !data.locked()&&!controls.containsKey(core);}
+    boolean warpForm(ServerLevel w,BlockPos core,UUID owner){
+        var s=controls.get(core);
+        if(data.locked()||s==null||!s.owner.equals(owner)||!inspect(w,s).ok())return false;
+        for(var at:s.plan.claims())claims.put(pos(at),s);
+        s.formed=true;s.changed();display(w,s,null);data.setDirty();return true;
+    }
+    boolean warpIdle(BlockPos core,UUID owner){
+        var s=controls.get(core);
+        return !data.locked()&&s!=null&&s.owner.equals(owner)&&!s.enabled&&s.anchor==null;
+    }
     void placed(ServerLevel level,BlockPos p,Direction front,UUID owner) {
         if (data.locked()) return;
         if (controls.containsKey(p)) removed(level,p);

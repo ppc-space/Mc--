@@ -204,7 +204,7 @@ public final class OrbitScreen extends AbstractContainerScreen<OrbitMenu> {
                 for(int i=0;i<4;i++)g.drawString(font,INPUT_LABELS[i],8+61*i,149,0xd1e7ee);
                 return;
             }
-            String hint=menu.status()==0?"主手持终极空间物质，点投产消耗 1 件":"先选一臂，主手持样本或水桶、熔岩桶";
+            String hint=menu.status()==0?(menu.warped()?"五级折跃授权 · 空手点击投产":"主手持终极空间物质，点投产消耗 1 件"):"先选一臂，主手持样本或水桶、熔岩桶";
             g.drawString(font,hint,9,124,0xbef7ff);
             g.drawString(font,"空手取物，空桶取液。暂停并清仓可退样。",9,137,0xa6c6d8);
             return;

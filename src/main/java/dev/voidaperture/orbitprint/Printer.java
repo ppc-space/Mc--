@@ -46,8 +46,8 @@ public final class Printer extends BlockEntity {
     void warpRemoval(boolean active){dismantling=active;}
     private boolean warpActive(ServerLevel world){
         if(!isWarp())return true;
-        var e=WarpBook.get(world).find(warpLink);
-        return e!=null&&!e.interrupted&&e.owns(this);
+        var e=WarpBook.get(world).at(worldPosition);
+        return e!=null&&e.link.equals(warpLink)&&!e.interrupted&&e.owns(this);
     }
     UUID productionOwner(){return owner;}
     public BlockPos corePosition(){return getBlockPos();}

@@ -50,7 +50,8 @@ final class OrbitMenu extends AbstractContainerMenu {
 
         for(int i=0;i<data.getCount();i++)data.set(i,0);
         if(access==OWNER)data.set(57,s.ejectMask);
-        data.set(24,command?1:0);data.set(0,access);data.set(13,1);
+        var attached=command&&d!=null?OrbitMachine.command(level,origin,viewer.getUUID()):null;
+        data.set(24,attached!=null&&attached.isWarp()?2:command?1:0);data.set(0,access);data.set(13,1);
         for(var arm:Arm.values()){
             var a=s==null?null:s.arms.get(arm);if(a==null)continue;
             int i=1+arm.ordinal()*3,bit=1<<arm.ordinal();
@@ -161,6 +162,7 @@ final class OrbitMenu extends AbstractContainerMenu {
         refresh(p,true);super.broadcastChanges();
     }
     boolean command(){return data.get(24)!=0;}
+    boolean warped(){return data.get(24)==2;}
     int selection(){return data.get(18);}
     int printStatus(){return data.get(19);}
     int missing(){return data.get(20);}

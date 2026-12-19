@@ -10,23 +10,31 @@ import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.player.*;
 import net.minecraft.world.inventory.*;
 import net.minecraft.world.item.*;
-import net.minecraft.world.level.GameType;
 import net.minecraftforge.registries.ForgeRegistries;
 import static dev.voidaperture.orbitprint.WarpOrder.BILL;
 
 final class WarpMenu extends AbstractContainerMenu {
     static MenuType<WarpMenu> type;
-    static final int POWER=16,STATE=17,NOTICE=18,FOUND=19;
-    private final SimpleContainerData data=new SimpleContainerData(FOUND+BILL.size());
+    static final int POWER=16,STATE=17,NOTICE=18,FOUND=19,KIND=35,SLOT=36,UPGRADE=37,RANK=38,LOW=39,HIGH=40,PHASE=41,PREVIEW=42,CORE=43,HEADING=49,PAGE=50,LINK=51,OUTSIDE=52,TX=53;
+    private final SimpleContainerData data=new SimpleContainerData(TX+6);
     private final Player viewer;
     private final WarpPreview.Node node;
-    private int notice;
+    private int notice,page;
+    private boolean station(){return node.getBlockState().is(WarpPreview.DEVICES[0]);}
+    private WarpPreview.Node store(ServerPlayer p){
+        return !station()?node:WarpSurvival.linked(p.serverLevel(),p,node.link)
+            &&node.getBlockPos().distSqr(node.link)<=256*256?(WarpPreview.Node)p.serverLevel().getBlockEntity(node.link):null;
+    }
+    private final Map<Item,Integer> ingredients=new IdentityHashMap<>();
     WarpMenu(int id,Inventory inv){this(id,inv,null);}
     private WarpMenu(int id,Inventory inv,WarpPreview.Node n){
-        super(type,id);viewer=inv.player;node=n;addDataSlots(data);refresh();
+        super(type,id);viewer=inv.player;node=n;
+        if(n!=null&&station())page=viewer.isShiftKeyDown()?2:n.target!=null?1:0;
+        if(n!=null)for(int i=0;i<BILL.size();i++)ingredients.put(item(i),i);
+        addDataSlots(data);refresh();
     }
     static void open(ServerPlayer p,WarpPreview.Node n){
-        p.openMenu(new SimpleMenuProvider((id,inv,v)->new WarpMenu(id,inv,n),Component.literal("链接站")));
+        p.openMenu(new SimpleMenuProvider((id,inv,v)->new WarpMenu(id,inv,n),Component.literal(n.getBlockState().is(WarpPreview.DEVICES[0])?"折跃站":"链接站")));
     }
     int value(int i){return data.get(i);}
     static Item item(int i){return ForgeRegistries.ITEMS.getValue(ResourceLocation.parse(BILL.get(i).id()));}
@@ -36,35 +44,98 @@ final class WarpMenu extends AbstractContainerMenu {
     }
     private int[] inventory(){
         int[] result=new int[BILL.size()];
-        for(var stack:viewer.getInventory().items)if(plain(stack)){
-            for(int i=0;i<result.length;i++)if(stack.is(item(i))){result[i]+=stack.getCount();break;}
+        for(var stack:viewer.getInventory().items){
+            Integer i=ingredients.get(stack.getItem());
+            if(i!=null&&plain(stack))result[i]+=stack.getCount();
         }
         return result;
     }
     private void refresh(){
         if(node==null||!(viewer instanceof ServerPlayer p)||!stillValid(p))return;
         var w=p.serverLevel();var pos=node.getBlockPos();
-        var e=WarpBook.get(w).account(pos,p.getUUID());
+        data.set(KIND,node.kind.ordinal());data.set(SLOT,node.slot);data.set(NOTICE,notice);
+        data.set(PREVIEW,p.isCreative()?1:0);data.set(PAGE,page);
+        if(node.getBlockState().is(WarpPreview.DEVICES[0])){
+            data.set(UPGRADE,1);data.set(RANK,node.rank);data.set(PHASE,node.stage.ordinal());data.set(HEADING,node.turns);
+            int mask=WarpUpgrade.filled(w,node,p);
+            data.set(LOW,mask&4095);data.set(HIGH,mask>>>12);data.set(OUTSIDE,node.outside.cardinality());
+            var target=node.center();int[] xyz={target.getX(),target.getY(),target.getZ()};
+            for(int i=0;i<3;i++){data.set(TX+i*2,xyz[i]&32767);data.set(TX+i*2+1,xyz[i]>>15);}
+            var store=store(p);data.set(LINK,store==null?0:1);
+            if(store==null){data.set(STATE,0);data.set(POWER,0);return;}
+            pos=store.getBlockPos();
+        }
+        var e=WarpBook.get(w).account(pos,p.getUUID(),node.kind,node.slot);
+        if(e!=null&&e.core!=null){
+            int[] coords={e.core.getX(),e.core.getY(),e.core.getZ()};
+            for(int i=0;i<3;i++){data.set(CORE+2*i,coords[i]&32767);data.set(CORE+2*i+1,coords[i]>>15);}
+        }
         int status=e==null||e.interrupted?5:e.pending!=null?4:e.order.stage==WarpOrder.Stage.DEPLOYED?2:
             e.order.stage==WarpOrder.Stage.SEALED?3:e.order.ready()?1:0;
         data.set(STATE,status);data.set(NOTICE,notice);
         data.set(POWER,Math.min(4800,FoldEnergy.availableAt(w,pos,p.getUUID())));
+        if(station())return;
         int[] bag=inventory();
         for(int i=0;i<BILL.size();i++){data.set(i,e==null?0:e.order.count(i));data.set(FOUND+i,bag[i]);}
     }
     @Override public boolean stillValid(Player p){
         if(node==null)return p.level().isClientSide;
-        return p==viewer&&p instanceof ServerPlayer sp&&sp.gameMode.getGameModeForPlayer()==GameType.SURVIVAL
+        return p==viewer&&p instanceof ServerPlayer sp&&(sp.isCreative()||WarpSurvival.survival(sp))
             &&node.getLevel()==p.level()&&!node.isRemoved()&&node.allowed(p)&&p.isAlive()
             &&node.getBlockPos().distToCenterSqr(p.position())<=36&&p.level().hasChunkAt(node.getBlockPos())
-            &&p.level().getBlockEntity(node.getBlockPos())==node&&node.getBlockState().is(WarpPreview.DEVICES[1]);
+            &&p.level().getBlockEntity(node.getBlockPos())==node&&(node.getBlockState().is(WarpPreview.DEVICES[1])||node.getBlockState().is(WarpPreview.DEVICES[0]));
     }
     @Override public void broadcastChanges(){refresh();super.broadcastChanges();}
     @Override public ItemStack quickMoveStack(Player p,int slot){return ItemStack.EMPTY;}
     @Override public boolean clickMenuButton(Player player,int action){
-        if(!(player instanceof ServerPlayer p)||p.containerMenu!=this||!stillValid(p)||(action!=0&&action!=1))return false;
+        if(!(player instanceof ServerPlayer p)||p.containerMenu!=this||!stillValid(p)||action<0||action>18)return false;
         var world=p.serverLevel();var link=node.getBlockPos();var book=WarpBook.get(world);
-        var entry=book.account(link,p.getUUID());
+        if(action==10||action==11&&station()){
+            page=action==10?0:2;broadcastChanges();return true;
+        }
+        if(action>=12&&action<=16||action==4||action==5){
+            if(station()&&node.busy())return false;
+            var k=action>=12?WarpKind.fromIndex(action-12):node.kind;
+            int slot=k!=node.kind?0:Math.max(0,Math.min(WarpBook.MAX_SLOT,node.slot+(action==4?-1:action==5?1:0)));
+            if(node.kind!=k||node.slot!=slot){
+                if(station())node.clearTarget();
+                node.kind=k;node.slot=slot;node.sync();
+                var store=store(p);
+                if(store!=null&&store!=node){store.kind=k;store.slot=slot;store.sync();}
+            }
+            page=1;notice=0;broadcastChanges();return true;
+        }
+        if(station()){
+            if(node.busy())return false;
+            if(action==6){
+                if(page!=2||node.rank>=5||WarpUpgrade.complete(WarpUpgrade.filled(world,node,p))<=node.rank)return false;
+                node.rank++;WarpPreview.say(p,"已升至 "+node.rank+" 级，解锁"+WarpKind.fromIndex(node.rank-1).title+"。");
+            }else if(page!=1)return false;
+            else if(action==9){
+                if(node.stage==WarpPreview.Stage.STILL){node.stage=WarpPreview.Stage.OUT;node.started=world.getGameTime();}
+                else node.clearTarget();
+            }else if(action==8){
+                node.turns=(node.turns+1)&3;
+                if(node.stage==WarpPreview.Stage.PLAN){node.coverage();node.stage=WarpPreview.Stage.PROJECT;node.started=world.getGameTime();}
+            }else if(action==17){
+                if(node.follow()){node.clearTarget();node.sync();broadcastChanges();return false;}
+                node.clearTarget();node.stage=WarpPreview.Stage.AIM;node.started=world.getGameTime();
+                node.sync();p.closeContainer();
+                WarpPreview.say(p,"移动准星选择地基中心 · 右键锁定 · 潜行右键取消");return true;
+            }else if(action==18&&node.stage==WarpPreview.Stage.PLAN&&node.target!=null){
+                if(node.follow()){node.clearTarget();node.sync();broadcastChanges();return false;}
+                p.closeContainer();
+                if(p.isCreative()){
+                    node.coverage();
+                    if(!node.outside.isEmpty()){node.report(p);return false;}
+                    node.stage=WarpPreview.Stage.IN;node.started=world.getGameTime();node.sync();
+                }else WarpSurvival.start(node,p);
+                return true;
+            }else return false;
+            node.sync();broadcastChanges();return true;
+        }
+        if(page!=1||p.isCreative()||action>1)return false;
+        var entry=book.account(link,p.getUUID(),node.kind,node.slot);
         if(entry==null||entry.locked()||entry.order.stage!=WarpOrder.Stage.MATERIALS)return false;
         var prior=entry.order;
         List<ItemStack> slots=new ArrayList<>();
@@ -91,7 +162,7 @@ final class WarpMenu extends AbstractContainerMenu {
                     notice=3;return false;
                 }
             }
-            next=WarpOrder.fresh(p.getUUID());
+            next=WarpOrder.fresh(p.getUUID(),node.kind);
         }
         book.begin(world,link,entry);
         var real=p.getInventory().items;

@@ -24,25 +24,31 @@ final class WarpOrder {
         new Ingredient("minecraft:comparator","红石比较器",1));
     enum Stage { MATERIALS, DEPLOYED, SEALED }
     final Stage stage;
+    final WarpKind kind;
     final UUID owner,identity;
     private final int[] held;
     WarpOrder(UUID owner,UUID identity,Stage stage,int[] quantities){
+        this(owner,identity,stage,quantities,WarpKind.ORBIT);
+    }
+    WarpOrder(UUID owner,UUID identity,Stage stage,int[] quantities,WarpKind kind){
+        this.kind=Objects.requireNonNull(kind);
         this.owner=Objects.requireNonNull(owner);this.identity=Objects.requireNonNull(identity);
         this.stage=Objects.requireNonNull(stage);
         if(quantities.length!=BILL.size())throw new IllegalArgumentException("bill length");
         held=quantities.clone();
         for(int i=0;i<held.length;i++)
-            if(held[i]<0||held[i]>BILL.get(i).required()||stage!=Stage.MATERIALS&&held[i]!=0)
+            if(held[i]<0||held[i]>kind.required(i)||stage!=Stage.MATERIALS&&held[i]!=0)
                 throw new IllegalArgumentException("invalid escrow");
     }
-    static WarpOrder fresh(UUID owner){return new WarpOrder(owner,UUID.randomUUID(),Stage.MATERIALS,new int[BILL.size()]);}
+    static WarpOrder fresh(UUID owner){return fresh(owner,WarpKind.ORBIT);}
+    static WarpOrder fresh(UUID owner,WarpKind kind){return new WarpOrder(owner,UUID.randomUUID(),Stage.MATERIALS,new int[BILL.size()],kind);}
     int[] amounts(){return held.clone();}
     int count(int i){return held[i];}
     boolean empty(){return stage==Stage.MATERIALS&&Arrays.stream(held).allMatch(n->n==0);}
-    int cost(){return switch(stage){case MATERIALS->4800;case SEALED->800;case DEPLOYED->0;};}
+    int cost(){return switch(stage){case MATERIALS->kind.cost;case SEALED->kind.move;case DEPLOYED->0;};}
     boolean ready(){
         if(stage!=Stage.MATERIALS)return stage==Stage.SEALED;
-        for(int i=0;i<held.length;i++)if(held[i]!=BILL.get(i).required())return false;
+        for(int i=0;i<held.length;i++)if(held[i]!=kind.required(i))return false;
         return true;
     }
     WarpOrder submit(int[] available){
@@ -50,16 +56,16 @@ final class WarpOrder {
         int[] next=amounts();
         for(int i=0;i<held.length;i++){
             if(available[i]<0)throw new IllegalArgumentException();
-            next[i]+=Math.min(available[i],BILL.get(i).required()-held[i]);
+            next[i]+=Math.min(available[i],kind.required(i)-held[i]);
         }
-        return new WarpOrder(owner,identity,stage,next);
+        return new WarpOrder(owner,identity,stage,next,kind);
     }
     WarpOrder deploy(){
         if(!ready())throw new IllegalStateException();
-        return new WarpOrder(owner,identity,Stage.DEPLOYED,new int[held.length]);
+        return new WarpOrder(owner,identity,Stage.DEPLOYED,new int[held.length],kind);
     }
     WarpOrder recover(){
         if(stage!=Stage.DEPLOYED)throw new IllegalStateException();
-        return new WarpOrder(owner,identity,Stage.SEALED,new int[held.length]);
+        return new WarpOrder(owner,identity,Stage.SEALED,new int[held.length],kind);
     }
 }

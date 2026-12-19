@@ -19,6 +19,15 @@ public final class WarpLayoutCheck {
     }
     public static void main(String[] args){
         if(WarpLayout.CELLS.length!=2023)throw new AssertionError("incomplete plan");
+        var bounds=WarpLayout.bounds(WarpLayout.CELLS);
+        if(bounds.radiusX()!=14.5||bounds.radiusZ()!=14.5||bounds.offsetZ()!=0)
+            throw new AssertionError("orbit pivot "+bounds);
+        for(int depth:new int[]{2,5,29}){
+            int half=(depth-1)/2;
+            var shape=WarpLayout.bounds(new WarpLayout.Part[]{new WarpLayout.Part(-1,0,half,0,0),new WarpLayout.Part(1,0,half-depth+1,0,0)});
+            if(shape.radiusZ()!=depth*.5||shape.offsetZ()!=(depth==2?-.5:0))throw new AssertionError("centre");
+        }
+        System.out.println("Warp foundation pivots and beam dimensions passed: "+bounds);
         expect(17,0,0);expect(18,0,18);expect(32,0,1237);expect(32,1,348);
         expect(32,2,349);expect(32,3,0);expect(33,3,10);
         System.out.println("Warp coverage: 28 cases passed");

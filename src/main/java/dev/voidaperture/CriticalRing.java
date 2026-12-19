@@ -179,6 +179,15 @@ public final class CriticalRing extends SavedData {
         s.projector=null;s.epoch=0;s.generation++;
         setDirty();
     }
+    boolean warpVacant(BlockPos core){return !locked&&!stations.containsKey(core);}
+    boolean warpForm(ServerLevel l,BlockPos core,ServerPlayer p){
+        Station s=stations.get(core);
+        return !locked&&s!=null&&s.owner.equals(p.getUUID())&&bind(l,s,p).ok()&&s.bound();
+    }
+    boolean warpIdle(ServerLevel l,BlockPos core,UUID owner){
+        Station s=stations.get(core);
+        return !locked&&s!=null&&s.owner.equals(owner)&&RingAccess.removable(l,s.center,owner);
+    }
     private void removed(ServerLevel l,BlockPos p) {
         if(locked)return;
         Station s=stations.remove(p);
@@ -234,6 +243,7 @@ public final class CriticalRing extends SavedData {
     }
     @SubscribeEvent public static void onBreak(BlockEvent.BreakEvent e) {
         if(!(e.getLevel() instanceof ServerLevel l) || !e.getState().is(ProjectionModule.MACHINE.get()))return;
+        if(dev.voidaperture.orbitprint.WarpSurvival.checkingRemoval(l,e.getPos()))return;
         var r=get(l);var s=r.claims.get(e.getPos());
         if(s==null || r.locked || !r.check(l,s,null).ok() && !s.bound())return;
         e.setCanceled(true);
@@ -343,6 +353,7 @@ public final class CriticalRing extends SavedData {
         @Override public InteractionResult use(BlockState state,Level l,BlockPos pos,Player who,InteractionHand hand,BlockHitResult hit){
             if(hand!=InteractionHand.MAIN_HAND || !who.getMainHandItem().isEmpty())return InteractionResult.PASS;
             if(who instanceof ServerPlayer p){
+                if(dev.voidaperture.orbitprint.WarpConstruction.interact(p,pos))return InteractionResult.CONSUME;
                 var session=open(p,pos);
                 if(session==null)p.displayClientMessage(Component.literal("仅放置者可操作，请确认权限和距离"),true);
                 else p.openMenu(new SimpleMenuProvider((n,inv,actor)->new RingMenu(n,inv,session),Component.literal("临界试验环")));

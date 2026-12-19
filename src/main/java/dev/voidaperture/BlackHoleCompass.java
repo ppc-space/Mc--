@@ -143,7 +143,13 @@ final class BlackHoleCompass {
         }
         @Override public InteractionResult use(BlockState s,Level w,BlockPos pos,Player p,InteractionHand hand,BlockHitResult hit){
             if(hand!=InteractionHand.MAIN_HAND||!p.getMainHandItem().isEmpty())return InteractionResult.PASS;
-            if(p instanceof ServerPlayer sp)report(sp,Vec3.atCenterOf(pos));
+            if(p instanceof ServerPlayer sp){
+                int a=bearing(sp,Vec3.atCenterOf(pos));
+                String key="black_hole_compass.void_aperture.";
+                Component tip=a==CompassMath.NONE?Component.translatable(key+"none"):a==CompassMath.VERTICAL?
+                    Component.translatable(key+"vertical"):Component.translatable(key+"direction",Component.translatable(key+"bearing_"+a));
+                DeviceOptions.open(sp,pos,"黑洞指南针",tip,id->report(sp,Vec3.atCenterOf(pos)),"刷新方位");
+            }
             return InteractionResult.sidedSuccess(w.isClientSide);
         }
     }

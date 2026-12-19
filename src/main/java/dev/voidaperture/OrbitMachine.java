@@ -269,7 +269,9 @@ public final class OrbitMachine extends SavedData {
                 return true;
             });
         }
-        if(initial && !OrbitForgeBoundary.spendHeartProof(l,origin,proof,s.id))return false;
+        // The fifth upgrade and the paid deployment authorize only the attached warp array.
+        boolean upgraded=initial&&printed&&command(l,origin,p.getUUID()).isWarp();
+        if(initial&&!upgraded&&!OrbitForgeBoundary.spendHeartProof(l,origin,proof,s.id))return false;
         s.arms.put(arm,new ArmState(Ledger.fresh(new Identity(s.id,arm,0)),true));
         if(initial)initPrintedProgram(l,s);
         stations.putIfAbsent(origin,s);
@@ -636,10 +638,19 @@ public final class OrbitMachine extends SavedData {
         @Override public InteractionResult use(BlockState state,Level l,BlockPos p,Player pl,InteractionHand hand,BlockHitResult hit){
             if(hand!=InteractionHand.MAIN_HAND)return InteractionResult.PASS;
             if(l instanceof ServerLevel server&&pl instanceof ServerPlayer sp){
-                var held=pl.getItemInHand(hand);
-                boolean done=pl.isShiftKeyDown()?retire(server,sp,p,hit.getDirection(),held):
-                    sample(server,sp,p,hit.getDirection(),held)||withdrawManual(server,sp,p,hit.getDirection(),held);
-                sp.displayClientMessage(Component.translatable(done?"orbit.va.done":"orbit.va.reject"),true);
+                var side=hit.getDirection();var key=get(server).ports.get(p);
+                if(key==null||!may(server,sp,p)||!sp.getUUID().equals(key.station.owner))return InteractionResult.FAIL;
+                boolean top=side==Direction.UP;
+                if(!top&&side!=OrbitForgeWorld.direction(key.arm)){
+                    sp.displayClientMessage(Component.literal("顶部管理样本，外侧领取产物。"),true);return InteractionResult.CONSUME;
+                }
+                DeviceOptions.open(sp,p,"分臂信标",Component.literal(top?"主手提交样本。取回前请暂停并清空产物。":"空手领取物品，使用空桶领取流体。"),action->{
+                    if(get(server).ports.get(p)!=key)return;
+                    var held=sp.getMainHandItem();
+                    boolean done=!top?withdrawManual(server,sp,p,side,held):
+                        action==0?sample(server,sp,p,side,held):retire(server,sp,p,side,held);
+                    sp.displayClientMessage(Component.translatable(done?"orbit.va.done":"orbit.va.reject"),true);
+                },top?new String[]{"提交样本","取回样本"}:new String[]{"领取产物"});
             }
             return InteractionResult.sidedSuccess(l.isClientSide());
         }

@@ -116,22 +116,31 @@ public final class ProjectionBridge {
             return;
         }
         if(g.kind!=Kind.FURNACE && g.kind!=Kind.BARREL)return;
-        if(!hand.isEmpty()){
-            if(hand.hasTag() || !dev.voidaperture.MachineBoundary.mayHaul(hand)){note(p,"这里只接收白名单内的普通实物");return;}
-            for(Goods type:Goods.values())if(hand.is(item(type))){
-                int n=a.insert(p.getUUID(),cell,type,p.isShiftKeyDown()?hand.getCount():1);
-                if(n>0){hand.shrink(n);data.setDirty();note(p,"已存入 "+n+" 件真实物品");return;}
+        boolean furnace=g.kind==Kind.FURNACE,deposit=!hand.isEmpty();
+        String[] actions=deposit?new String[]{"存入 1 件","存入手中全部"}:
+            furnace?new String[]{"粗铁","煤","铁锭"}:new String[]{"粗铁","煤","铁锭","石头"};
+        String state="粗铁 "+g.store.count(Goods.ORE)+"   煤 "+g.store.count(Goods.COAL)+"   铁锭 "+g.store.count(Goods.IRON)
+            +(furnace?"\n进度 "+g.store.progress()+"/200 · 余热 "+g.store.heat():"   石头 "+g.store.count(Goods.STONE))
+            +"\n"+(deposit?"选择存入数量":"选择要取出的物品");
+        dev.voidaperture.DeviceOptions.open(p,target,g.kind.label,Component.literal(state),id->{
+            if(data.claim(target)!=a||a.at(cell)!=g||!a.owner.equals(p.getUUID())||!data.online(l,a)||!close(p,target)
+                ||!l.mayInteract(p,pos(a.origin))||a.mode()!=Mode.ACTIVE||!ProjectionRules.isImage(l.getBlockState(target)))return;
+            var current=p.getMainHandItem();
+            if(deposit){
+                if(current!=hand||current.hasTag()||!dev.voidaperture.MachineBoundary.mayHaul(current))return;
+                for(Goods type:Goods.values())if(current.is(item(type))){
+                    int n=a.insert(p.getUUID(),cell,type,id==0?1:current.getCount());
+                    if(n>0){current.shrink(n);p.getInventory().setChanged();data.setDirty();note(p,"已存入 "+n+" 件真实物品");return;}
+                }
+                note(p,"不支持此原料或已满。");return;
             }
-            note(p,"不支持此原料或已满；熔炉只接收真实粗铁、煤");return;
-        }
-        Goods[] order=g.kind==Kind.FURNACE && !p.isShiftKeyDown()?new Goods[]{Goods.IRON}:new Goods[]{Goods.IRON,Goods.ORE,Goods.COAL,Goods.STONE};
-        for(Goods type:order)if(g.store.count(type)>0){
-            int n=a.take(p.getUUID(),cell,type,64);if(n<=0)return;
+            if(!current.isEmpty())return;
+            var type=Goods.values()[id];int n=a.take(p.getUUID(),cell,type,64);
+            if(n<=0){note(p,"没有此类库存");return;}
             p.setItemInHand(InteractionHand.MAIN_HAND,new ItemStack(item(type),n));
-            if(type==Goods.IRON && g.kind==Kind.FURNACE)experience(p,a,cell);
-            data.setDirty();note(p,"已取出 "+n+" 件");return;
-        }
-        note(p,g.kind==Kind.FURNACE?"进度 "+g.store.progress()+"/200 · 余热 "+g.store.heat()+" · 潜行空手取余料":"木桶中没有实物");
+            if(type==Goods.IRON&&furnace)experience(p,a,cell);
+            data.setDirty();note(p,"已取出 "+n+" 件");
+        },actions);
     }
     private static boolean target(ServerPlayer p,BlockPos pos,Direction face){
         HitResult hit=p.pick(Math.min(5,p.getBlockReach()),1,false);

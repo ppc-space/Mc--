@@ -47,6 +47,12 @@ public final class WarpOrderCheck {
         book.record(link,entry);
         book=round(book);
         require(book.blocked(link)&&book.account(link,other)==null&&Arrays.equals(book.find(link).order.amounts(),partial));
+        var legacy=book.save(new CompoundTag());
+        legacy.putInt("Version",1);
+        var old=legacy.getList("Orders",Tag.TAG_COMPOUND).getCompound(0);
+        old.remove("Kind");old.remove("Slot");
+        var migrated=WarpBook.load(legacy).find(link);
+        require(migrated.order.kind==WarpKind.ORBIT&&migrated.slot==0&&Arrays.equals(partial,migrated.order.amounts()));
         var saved=book.find(link);
         saved.order=built;saved.core=new BlockPos(17,63,-9);saved.printer=UUID.randomUUID();
         var active=round(book).find(link);
@@ -73,6 +79,52 @@ public final class WarpOrderCheck {
             cycle=cycle.deploy().recover();
             require(cycle.identity.equals(initial.identity)&&cycle.cost()==800&&Arrays.stream(cycle.amounts()).sum()==0);
         }
+        var many=new WarpBook();
+        var ids=new HashSet<UUID>();
+        int total=0;
+        for(var kind:WarpKind.values()){
+            var cost=new int[16];
+            for(int i=0;i<16;i++)cost[i]=kind.required(i);
+            var fresh=WarpOrder.fresh(owner,kind);
+            require(!fresh.ready()&&fresh.cost()==kind.cost);
+            var full=fresh.submit(spare);
+            require(full.ready()&&Arrays.equals(cost,full.amounts()));
+            require(full.deploy().recover().cost()==kind.move);
+            for(int slot=0;slot<3;slot++){
+                var e=many.account(link,owner,kind,slot);
+                require(e!=null&&ids.add(e.order.identity));e.order=e.order.submit(cost);
+                if(slot==1){
+                    e.order=e.order.deploy();
+                    e.core=link.offset(0,0,100*kind.tier());e.turns=kind.tier()&3;e.printer=UUID.randomUUID();
+                    if(kind!=WarpKind.ORBIT){
+                        e.positions=new long[kind.blocks];
+                        for(int j=0;j<e.positions.length;j++)e.positions[j]=e.core.offset(j,0,0).asLong();
+                    }
+                }
+                if(slot==2)e.order=e.order.deploy().recover();
+                many.record(link,e);total++;
+            }
+        }
+        many=round(many);
+        for(var kind:WarpKind.values()){
+            require(many.account(link,other,kind,77)==null);
+            var running=many.find(link,kind,1);require(running!=null&&running.order.kind==kind&&many.at(running.core)==running);
+            for(long at:running.positions)require(many.member(BlockPos.of(at))==running);
+            require(many.find(link,kind,0).order.ready()&&many.find(link,kind,2).order.cost()==kind.move);
+            running.core=null;running.printer=null;running.positions=new long[0];running.order=running.order.recover();
+            many.record(link,running);
+        }
+        require(round(many).save(new CompoundTag()).getList("Orders",Tag.TAG_COMPOUND).size()==total);
+        reject(()->new WarpBook.Key(link,WarpKind.RING,-1));
+        reject(()->new WarpBook.Key(link,WarpKind.RING,WarpBook.MAX_SLOT+1));
+        require(WarpUpgrade.PLAN.size()==24&&WarpUpgrade.complete(0)==0);
+        int mask=0;
+        for(int i=0;i<24;i++){
+            var cell=WarpUpgrade.PLAN.get(i);
+            require(WarpUpgrade.complete(mask)==cell.tier()-1);mask|=1<<i;
+        }
+        require(WarpUpgrade.complete(mask)==5);
+        for(int i=0;i<24;i++)require(WarpUpgrade.complete(mask^(1<<i))==WarpUpgrade.PLAN.get(i).tier()-1);
         System.out.println("Warp material, seal, re-deploy and NBT checks: "+checks);
     }
 }

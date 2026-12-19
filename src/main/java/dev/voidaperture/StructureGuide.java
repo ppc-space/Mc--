@@ -55,6 +55,10 @@ public final class StructureGuide {
             orbit(false,Layout.LEGACY_V2),orbit(true,Layout.LEGACY_V2));
     }
 
+    public static List<Plan> stationPlans(){
+        return List.of(warehouse(),relay(),ring(),singularity());
+    }
+
     private static Plan warehouse() {
         var station=new Warehouse.Station(BlockPos.ZERO,FRONT,NO_OWNER);
         var cells=new ArrayList<Cell>();

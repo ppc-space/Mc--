@@ -60,9 +60,11 @@ final class SingularityBlocks {
         @Override public InteractionResult use(BlockState s,Level l,BlockPos pos,Player actor,InteractionHand hand,BlockHitResult hit){
             if(hand!=InteractionHand.MAIN_HAND||!actor.getMainHandItem().isEmpty())return InteractionResult.PASS;
             if(actor instanceof ServerPlayer p && !p.isSpectator() && p.mayBuild() && p.serverLevel().mayInteract(p,pos)){
-                if(p.isShiftKeyDown()&&!Singularity.claimed(p.serverLevel(),pos))
-                    l.setBlock(pos,s.setValue(FACING,s.getValue(FACING).getClockWise()),Block.UPDATE_CLIENTS);
-                else Gate.note(p,"镜面指向 "+s.getValue(FACING).getName()+"，空手潜行右击未绑定镜片可旋转。");
+                var w=p.serverLevel();
+                if(Singularity.claimed(w,pos))Gate.note(p,"镜片已绑定 · "+s.getValue(FACING).getName());
+                else DeviceOptions.open(p,pos,"聚焦镜",net.minecraft.network.chat.Component.literal("选择未绑定镜片的朝向。当前朝向  "+s.getValue(FACING).getName()),
+                    id->{if(w.getBlockState(pos)==s&&!Singularity.claimed(w,pos)&&MachineBoundary.permits(w,pos))
+                        w.setBlock(pos,s.setValue(FACING,Singularity.DIR[id]),Block.UPDATE_CLIENTS);},"北","东","南","西");
             }
             return InteractionResult.sidedSuccess(l.isClientSide);
         }
@@ -88,6 +90,7 @@ final class SingularityBlocks {
         @Override public InteractionResult use(BlockState s,Level l,BlockPos pos,Player actor,InteractionHand hand,BlockHitResult hit){
             if(hand!=InteractionHand.MAIN_HAND)return InteractionResult.PASS;
             if(actor instanceof ServerPlayer p){
+                if(hit.getDirection()==s.getValue(FACING)&&dev.voidaperture.orbitprint.WarpConstruction.interact(p,pos))return InteractionResult.CONSUME;
                 var logic=Singularity.get(p.serverLevel());
                 if(!p.isShiftKeyDown() && p.getMainHandItem().isEmpty() && hit.getDirection()==s.getValue(FACING))
                     logic.openPanel(p,pos);

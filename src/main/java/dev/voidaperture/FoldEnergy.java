@@ -261,28 +261,33 @@ public final class FoldEnergy {
                 var bank = bankAt(l,p);
                 if (bank == null || bank.frozen || !player.getUUID().equals(bank.owner)) note(player,"denied");
                 else if (!(manual ? enabled(l) : processingEnabled(l))) note(player,"disabled");
-                else if (stack.is(CELL.get())) {
-                    if(!validCell(stack))note(player,"invalid");
-                    else {
-                        var transfer=FoldCellLedger.get(l).move(player.getUUID(),cellID(stack),bank.balance,player.isShiftKeyDown());
-                        if(transfer.denied())note(player,"denied");
-                        else {
-                            if(transfer.moved()>0) {
-                                setCellID(stack,transfer.handle());
-                                player.getInventory().setChanged();
-                                bank.setChanged();
+                else {
+                    boolean cell=stack.is(CELL.get());
+                    String[] labels=cell?new String[]{"给折能电池充能","向设备放能"}:
+                        manual?new String[]{"手动供能","查看储量"}:new String[]{"查看储量"};
+                    DeviceOptions.open(player,p,manual?"折向导能座":cap==6400?"折向蓄能箱":"高密折向蓄能塔",
+                        Component.literal("储量  "+bank.balance.amount()+" / "+cap+" 折能\n"+
+                            (cell?"选择折能传输方向":"手持折能电池可选择充能或放能。")),id->{
+                        if(!permitted(l,p,player)||bankAt(l,p)!=bank||bank.frozen||!player.getUUID().equals(bank.owner)
+                            ||!(manual?enabled(l):processingEnabled(l)))return;
+                        var held=player.getMainHandItem();
+                        if(cell){
+                            if(!held.is(CELL.get())||!validCell(held)){note(player,"invalid");return;}
+                            var transfer=FoldCellLedger.get(l).move(player.getUUID(),cellID(held),bank.balance,id==1);
+                            if(transfer.denied()){note(player,"denied");return;}
+                            if(transfer.moved()>0){
+                                setCellID(held,transfer.handle());player.getInventory().setChanged();bank.setChanged();
                             }
                             note(player,"cell_and_bank",transfer.units(),CELL_CAP,bank.balance.amount(),cap);
+                        }else{
+                            long now=l.getGameTime();
+                            if(manual&&id==0&&held.isEmpty()&&now>=bank.lastCrank&&now-bank.lastCrank>=CRANK_INTERVAL
+                                &&bank.balance.accept(CRANK)!=0){
+                                bank.lastCrank=now;bank.setChanged();
+                            }
+                            note(player,"bank",bank.balance.amount(),cap);
                         }
-                    }
-                } else {
-                    long now = l.getGameTime();
-                    if (manual && !player.isShiftKeyDown() && now >= bank.lastCrank && now - bank.lastCrank >= CRANK_INTERVAL
-                            && bank.balance.accept(CRANK) != 0) {
-                        bank.lastCrank = now;
-                        bank.setChanged();
-                    }
-                    note(player,"bank",bank.balance.amount(),cap);
+                    },labels);
                 }
             }
             return InteractionResult.sidedSuccess(level.isClientSide);

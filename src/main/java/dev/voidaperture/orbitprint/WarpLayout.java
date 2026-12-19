@@ -6,6 +6,16 @@ import static dev.voidaperture.orbitprint.Blueprint.*;
 final class WarpLayout {
     record Part(int x,int y,int z,int skin,int faces) {}
     static final Part[] CELLS=layout();
+    record Footprint(double radiusX,double radiusZ,double offsetZ,int height){}
+    static Footprint bounds(Part[] parts){
+        int loX=Integer.MAX_VALUE,hiX=Integer.MIN_VALUE,loZ=loX,hiZ=hiX,top=0;
+        for(var c:parts){
+            loX=Math.min(loX,c.x);hiX=Math.max(hiX,c.x);
+            loZ=Math.min(loZ,c.z);hiZ=Math.max(hiZ,c.z);top=Math.max(top,c.y+1);
+        }
+        if(loX+hiX!=0||Math.abs(loZ+hiZ)>1)throw new IllegalArgumentException("Off-centre foundation");
+        return new Footprint((hiX-loX+1)*.5,(hiZ-loZ+1)*.5,(hiZ+loZ)*.5,top);
+    }
     static boolean inRange(int x,int z,int r){return (long)x*x+(long)z*z<=(long)r*r;}
     private static int key(int x,int y,int z){return ((x+32)*64+y+1)*64+z+32;}
     private static Part[] layout(){
@@ -16,6 +26,9 @@ final class WarpLayout {
         }
         for(var v:VOLUME)all.add(new Part(v.x(),v.y(),v.z(),v.skin(),0));
         all.add(new Part(0,0,14,17,0));
+        return faces(all);
+    }
+    static Part[] faces(List<Part> all){
         Set<Integer> occupied=new HashSet<>();
         for(var c:all)if(!occupied.add(key(c.x,c.y,c.z)))throw new IllegalStateException("Warp overlap");
         int[] steps={-4096,4096,-64,64,-1,1};

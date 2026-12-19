@@ -25,6 +25,7 @@ public final class Client {
             MenuScreens.register(VoidAperture.SINGULARITY_MENU.get(), SingularityScreen::new);
             MenuScreens.register(VoidAperture.WAREHOUSE_MENU.get(), WarehouseScreen::new);
             MenuScreens.register(LayerBlueprintMenu.TYPE.get(), LayerBlueprintScreen::new);
+            MenuScreens.register(DeviceOptions.TYPE.get(),DeviceOptionsScreen::new);
         });
     }
 

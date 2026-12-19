@@ -13,6 +13,7 @@ public final class WarpPaymentCheck {
         if(!b.payFor(4800,()->!b.payFor(800,()->true))||b.amount()!=800)throw new AssertionError("nested");
         if(!b.payFor(800,()->true)||b.amount()!=0||b.payFor(800,()->true))throw new AssertionError("redeploy");
         System.out.println("Warp power: shortage, veto, exception, nested debit, redeployment passed");
+        WarpGeometryCheck.run();
         dev.voidaperture.orbitprint.WarpOrderCheck.main(args);
     }
 }

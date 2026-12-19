@@ -21,7 +21,7 @@ import net.minecraftforge.fml.common.Mod;
 import static dev.voidaperture.orbitprint.Blueprint.*;
 import static dev.voidaperture.orbitprint.WarpPreview.*;
 
-/** Server transactions for a single active or sealed machine per link. */
+/** Server transactions for the selected order. */
 @Mod.EventBusSubscriber(modid=OrbitPrint.ID)
 public final class WarpSurvival {
     private WarpSurvival(){}
@@ -29,30 +29,36 @@ public final class WarpSurvival {
         return p.isAlive()&&p.mayBuild()&&p.gameMode.getGameModeForPlayer()==GameType.SURVIVAL
             &&!(p instanceof net.minecraftforge.common.util.FakePlayer);
     }
-    private static boolean validPlayer(ServerLevel w,ServerPlayer p,BlockPos origin){
+    static boolean validPlayer(ServerLevel w,ServerPlayer p,BlockPos origin){
         return p!=null&&p.serverLevel()==w&&survival(p)&&w.getServer().isSameThread()
             &&w.getServer().getPlayerList().getPlayer(p.getUUID())==p
             &&origin.distToCenterSqr(p.position())<=64&&w.mayInteract(p,origin);
     }
-    private static boolean linked(ServerLevel w,ServerPlayer p,BlockPos link){
+    static boolean linked(ServerLevel w,ServerPlayer p,BlockPos link){
         return link!=null&&w.hasChunkAt(link)&&w.getBlockState(link).is(DEVICES[1])
             &&w.getBlockEntity(link) instanceof Node store&&store.allowed(p)
             &&w.getWorldBorder().isWithinBounds(link)&&MachineBoundary.permits(w,link);
     }
-    private static boolean station(ServerLevel w,Node n,ServerPlayer p){
+    static boolean station(ServerLevel w,Node n,ServerPlayer p){
         return validPlayer(w,p,n.getBlockPos())&&n.allowed(p)&&!n.isRemoved()&&w.hasChunkAt(n.getBlockPos())
             &&w.getBlockEntity(n.getBlockPos())==n&&n.getBlockState().is(DEVICES[0])
-            &&linked(w,p,n.link)&&n.getBlockPos().distSqr(n.link)<=256*256&&FoldWorldProfile.industry(w);
+            &&linked(w,p,n.link)&&w.getBlockEntity(n.link) instanceof Node store&&store.kind==n.kind&&store.slot==n.slot
+            &&n.getBlockPos().distSqr(n.link)<=256*256&&FoldWorldProfile.industry(w);
     }
-    private static BlockPos core(Node n){return n.center().relative(n.forward().getOpposite(),14);}
-    private static boolean clear(ServerLevel w,BlockPos at,ServerPlayer p){
+    static BlockPos core(Node n){
+        int shift=n.kind==WarpKind.ORBIT?14:WarpPattern.of(n.kind).shift;
+        return n.center().relative(n.forward().getOpposite(),shift);
+    }
+    static boolean clear(ServerLevel w,BlockPos at,ServerPlayer p){
         return w.hasChunkAt(at)&&!w.isOutsideBuildHeight(at)&&w.getWorldBorder().isWithinBounds(at)
             &&w.mayInteract(p,at)&&!ProjectionClaims.blocked(w,at)&&w.getBlockState(at).isAir()
-            &&w.getBlockEntity(at)==null;
+            &&w.getBlockEntity(at)==null&&WarpBook.get(w).member(at)==null;
     }
     private static boolean site(ServerLevel w,Node n,ServerPlayer p){
+        if(!WarpUpgrade.permits(w,n,p))return false;
         n.coverage();
         if(!n.outside.isEmpty()){n.report(p);n.sync();return false;}
+        if(n.kind!=WarpKind.ORBIT)return WarpConstruction.site(w,n,p);
         var origin=core(n);
         // Query entities once. A player in an unoccupied gap is fine.
         var entities=w.getEntities((net.minecraft.world.entity.Entity)null,
@@ -69,16 +75,18 @@ public final class WarpSurvival {
         return true;
     }
     static void start(Node n,ServerPlayer p){
+        if(n.stage!=Stage.PLAN||n.target==null)return;
         ServerLevel w=p.serverLevel();
         if(!FoldWorldProfile.industry(w)){say(p,"生存折跃需要工业模式。");return;}
         if(!station(w,n,p)){
             say(p,"请潜行空手右击同维度、已加载的自有链接站进行绑定，最远 256 格。");return;
         }
-        var entry=WarpBook.get(w).find(n.link);
+        if(!WarpUpgrade.permits(w,n,p))return;
+        var entry=WarpBook.get(w).find(n.link,n.kind,n.slot);
         if(entry==null||!p.getUUID().equals(entry.order.owner)){say(p,"请先在链接站交料。");return;}
         if(entry.locked()){say(p,entry.interrupted?"操作曾中断，账目已冻结，请核查。":"该订单正在折跃。");return;}
         if(!entry.order.ready()){
-            say(p,entry.core!=null?"本单已部署，请从塔脚回收："+entry.core.toShortString():"原料不足，请查看链接站清单。");return;
+            say(p,entry.core!=null?"本单已部署，请从核心回收："+entry.core.toShortString():"原料不足，请查看链接站清单。");return;
         }
         int cost=entry.order.cost();
         if(FoldEnergy.availableAt(w,n.link,p.getUUID())<cost){
@@ -99,17 +107,18 @@ public final class WarpSurvival {
         boolean ok=false;
         try{
             if(w.getGameTime()<n.started||w.getGameTime()-n.started>64||!station(w,n,p)||entry.pending!=n
-                ||entry.interrupted||WarpBook.get(w).find(n.link)!=entry||!entry.order.ready()||!site(w,n,p))return;
+                ||entry.interrupted||WarpBook.get(w).find(n.link,n.kind,n.slot)!=entry||!entry.order.ready()||!site(w,n,p))return;
             int cost=entry.order.cost();
-            ok=FoldEnergy.tryWork(w,n.link,p.getUUID(),cost,()->place(w,p,n,entry));
-            if(ok)say(p,"整机已落位 · 已扣 "+cost+" 折能。塔脚 "+core(n).toShortString()+"，生产主控器在正上方两格。");
+            ok=FoldEnergy.tryWork(w,n.link,p.getUUID(),cost,()->n.kind==WarpKind.ORBIT?place(w,p,n,entry):WarpConstruction.place(w,p,n,entry));
+            if(ok)say(p,n.kind.title+" #"+(n.slot+1)+" 已落位 · 已扣 "+cost+" 折能。核心 "+core(n).toShortString()
+                +(n.kind==WarpKind.ORBIT?"，生产主控器在正上方两格。":"。停机清空后潜行空手右击核心两次回收。"));
         }finally{
-            cancel(n);n.stage=ok?Stage.OFF:Stage.PLAN;
+            cancel(n);if(ok)n.clearTarget();else n.stage=Stage.PLAN;
             if(!n.isRemoved())n.sync();
             if(!ok&&p!=null)say(p,entry.interrupted?"施工异常，订单冻结，请核查。":"折跃取消，未扣折能。请检查站点、供能、保护规则和周围空间。");
         }
     }
-    private static final int FLAGS=Block.UPDATE_CLIENTS|Block.UPDATE_KNOWN_SHAPE|Block.UPDATE_SUPPRESS_DROPS;
+    static final int FLAGS=Block.UPDATE_CLIENTS|Block.UPDATE_KNOWN_SHAPE|Block.UPDATE_SUPPRESS_DROPS;
     private static boolean place(ServerLevel w,ServerPlayer p,Node n,WarpBook.Entry e){
         var origin=core(n);var link=n.link;var book=WarpBook.get(w);
         var snapshots=new ArrayList<BlockSnapshot>(TOTAL+1);
@@ -136,7 +145,7 @@ public final class WarpSurvival {
             }
             if(ForgeEventFactory.onMultiBlockPlace(p,snapshots,Direction.UP)||!station(w,n,p)
                 ||n.pending!=e||e.pending!=n||!link.equals(n.link)||!w.getBlockState(origin).is(OrbitPrint.core))return false;
-            n.coverage();if(!n.outside.isEmpty())return false;
+            n.coverage();if(!n.outside.isEmpty()||!WarpUpgrade.permits(w,n,p))return false;
             for(int j=0;j<snapshots.size();j++){
                 var at=snapshots.get(j).getPos();
                 if(!w.hasChunkAt(at)||w.getBlockEntity(at)!=installed.get(j)||!w.mayInteract(p,at)
@@ -164,16 +173,20 @@ public final class WarpSurvival {
         }
     }
 
-    private record Target(BlockPos pos,BlockState state,BlockEntity be){
+    record Target(BlockPos pos,BlockState state,BlockEntity be){
         boolean same(ServerLevel w){
-            return w.hasChunkAt(pos)&&w.getBlockState(pos)==state&&w.getBlockEntity(pos)==be&&!be.isRemoved();
+            return w.hasChunkAt(pos)&&w.getBlockState(pos)==state&&w.getBlockEntity(pos)==be&&(be==null||!be.isRemoved());
         }
     }
-    private static final ThreadLocal<BlockEntity> CHECKING=new ThreadLocal<>();
-    private static boolean mayRemove(ServerLevel w,ServerPlayer p,Target cell){
+    private record Removal(ServerLevel level,BlockPos at){}
+    private static final ThreadLocal<Removal> CHECKING=new ThreadLocal<>();
+    public static boolean checkingRemoval(ServerLevel w,BlockPos pos){
+        var r=CHECKING.get();return r!=null&&r.level==w&&r.at.equals(pos);
+    }
+    static boolean mayRemove(ServerLevel w,ServerPlayer p,Target cell){
         if(!cell.same(w)||!w.mayInteract(p,cell.pos)||!w.getWorldBorder().isWithinBounds(cell.pos)
             ||!MachineBoundary.permits(w,cell.pos)||CHECKING.get()!=null)return false;
-        CHECKING.set(cell.be);
+        CHECKING.set(new Removal(w,cell.pos));
         try{return ForgeHooks.onBlockBreakEvent(w,p.gameMode.getGameModeForPlayer(),p,cell.pos)>=0;}
         finally{CHECKING.remove();}
     }
@@ -189,8 +202,8 @@ public final class WarpSurvival {
         if(!confirmed&&(!p.isShiftKeyDown()||!p.getMainHandItem().isEmpty())){
             say(p,"折跃整机 · 潜行空手右击两次回收。原链接站 "+link.toShortString());return;
         }
-        var book=WarpBook.get(w);var e=book.find(link);
-        if(!linked(w,p,link)||e==null||e.locked()||!e.owns(pr)){
+        var book=WarpBook.get(w);var e=book.at(origin);
+        if(!linked(w,p,link)||e==null||!link.equals(e.link)||e.locked()||!e.owns(pr)){
             say(p,"请加载原链接站并确认订单和机主："+link.toShortString());return;
         }
         long now=w.getGameTime();
@@ -247,11 +260,12 @@ public final class WarpSurvival {
         if(!rollbackFailed[0])book.finish(link,e);
         if(ok){
             say(p,"整机已封存到原链接站，重新部署消耗 800 折能。");
-            WarpReturn.send(w,center,pr.turns);
+            WarpReturn.send(w,center,pr.turns,WarpKind.ORBIT);
         }else say(p,rollbackFailed[0]?"回滚不完整，订单已冻结。":"回收失败。请停用四臂，清空库存、基片、样本和工单，并撤销出货授权。");
     }
     private static boolean protectedAt(ServerLevel w,BlockPos pos){
         if(!w.hasChunkAt(pos))return false;
+        if(WarpBook.get(w).member(pos)!=null)return true;
         var block=w.getBlockState(pos).getBlock();
         if(block==DEVICES[1])return WarpBook.get(w).blocked(pos);
         if(block!=OrbitPrint.core&&block!=OrbitPrint.part&&block!=OrbitPrint.console)return false;
@@ -260,8 +274,8 @@ public final class WarpSurvival {
     }
     @SubscribeEvent public static void protect(BlockEvent.BreakEvent event){
         if(event.getLevel() instanceof ServerLevel w&&protectedAt(w,event.getPos())
-            &&(CHECKING.get()==null||CHECKING.get()!=w.getBlockEntity(event.getPos()))){
-            event.setCanceled(true);say(event.getPlayer(),"链接站有订单或构件属于折跃整机。请先退料，或从塔脚核心回收。");
+            &&!checkingRemoval(w,event.getPos())){
+            event.setCanceled(true);say(event.getPlayer(),"链接站有订单或构件属于折跃整机。请先退料，或从机器核心回收。");
         }
     }
     @SubscribeEvent public static void protectBlast(ExplosionEvent.Detonate event){

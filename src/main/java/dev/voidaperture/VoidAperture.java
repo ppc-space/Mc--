@@ -60,6 +60,7 @@ public final class VoidAperture {
         CreativeBlocksTab.register(bus);
         ITEMS.register(bus);
         LayerBlueprintMenu.register();
+        DeviceOptions.register();
         MENUS.register(bus);
         context.registerConfig(net.minecraftforge.fml.config.ModConfig.Type.SERVER, NaturalPairs.SPEC);
         Visuals.register();
