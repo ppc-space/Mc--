@@ -60,6 +60,8 @@ class AssemblyProof {
         new AssemblyProof().upgrade(g);
         g.fill(6,3,49,23,0xff84959d);g.fill(7,4,48,22,0xfff4f6f5);
         g.drawString(font,"目录",19,9,INK,false);
+        g.fill(222,3,286,23,0xff84959d);g.fill(223,4,285,22,0xfff4f6f5);
+        g.drawString(font,"显示范围",238,9,INK,false);
         g.fill(10,198,286,218,0xffc2cbce);g.fill(11,199,285,217,0xffdde2e3);
         g.drawString(font,"组装一级折跃站",148-font.width("组装一级折跃站")/2,204,0xff51616a,false);
         ImageIO.write(frame,"png",new File("docs/warp/assembly.png"));

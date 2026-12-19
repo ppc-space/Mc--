@@ -15,8 +15,8 @@ import static dev.voidaperture.orbitprint.WarpOrder.BILL;
 
 final class WarpMenu extends AbstractContainerMenu {
     static MenuType<WarpMenu> type;
-    static final int POWER=16,STATE=17,NOTICE=18,FOUND=19,KIND=35,SLOT=36,UPGRADE=37,RANK=38,LOW=39,HIGH=40,PHASE=41,PREVIEW=42,CORE=43,HEADING=49,PAGE=50,LINK=51,OUTSIDE=52,TX=53;
-    private final SimpleContainerData data=new SimpleContainerData(TX+6);
+    static final int POWER=16,STATE=17,NOTICE=18,FOUND=19,KIND=35,SLOT=36,UPGRADE=37,RANK=38,LOW=39,HIGH=40,PHASE=41,PREVIEW=42,CORE=43,HEADING=49,PAGE=50,LINK=51,OUTSIDE=52,TX=53,SX=TX+6;
+    private final SimpleContainerData data=new SimpleContainerData(SX+6);
     private final Player viewer;
     private final WarpPreview.Node node;
     private int notice,page;
@@ -59,6 +59,8 @@ final class WarpMenu extends AbstractContainerMenu {
             data.set(UPGRADE,1);data.set(RANK,node.rank);data.set(PHASE,node.stage.ordinal());data.set(HEADING,node.turns);
             int mask=WarpUpgrade.filled(w,node,p);
             data.set(LOW,mask&4095);data.set(HIGH,mask>>>12);data.set(OUTSIDE,node.outside.cardinality());
+            int[] stationCoords={pos.getX(),pos.getY(),pos.getZ()};
+            for(int i=0;i<3;i++){data.set(SX+i*2,stationCoords[i]&32767);data.set(SX+i*2+1,stationCoords[i]>>15);}
             var target=node.center();int[] xyz={target.getX(),target.getY(),target.getZ()};
             for(int i=0;i<3;i++){data.set(TX+i*2,xyz[i]&32767);data.set(TX+i*2+1,xyz[i]>>15);}
             var store=store(p);data.set(LINK,store==null?0:1);

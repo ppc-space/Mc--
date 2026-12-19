@@ -33,11 +33,11 @@ functions["warp_kit"] = [
     ("void_aperture:warp_focus", 4),
     ("void_aperture:warp_crown", 4),
 ]
-out = root / "build/crystal-release/warp-test-kit-5.10.zip"
+out = root / "build/field-release/warp-test-kit-5.11.zip"
 out.parent.mkdir(parents=True, exist_ok=True)
 with ZipFile(out, "w", ZIP_DEFLATED) as pack:
     pack.writestr("pack.mcmeta", json.dumps({"pack": {
-        "pack_format": 15, "description": "Dev.5.10 | /function va_test:warp_kit"
+        "pack_format": 15, "description": "Dev.5.11 | /function va_test:warp_kit"
     }}))
     for name, items in functions.items():
         pack.writestr(f"data/va_test/functions/{name}.mcfunction",

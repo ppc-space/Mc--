@@ -146,7 +146,7 @@ public final class WarpPreview {
         }
         final List<BlockPos> crystals=new ArrayList<>();
         final Set<BlockPos> parents=new LinkedHashSet<>();
-        private List<BlockPos> aimRanges=List.of();
+        private List<BlockPos> lastRanges=List.of();
         final BitSet outside=new BitSet();
         Node(BlockPos p,BlockState s){super(type,p,s);}
         boolean allowed(Player p){return p.getUUID().equals(owner)&&p.mayBuild()&&level.mayInteract(p,worldPosition);}
@@ -159,7 +159,6 @@ public final class WarpPreview {
         }
         void bind(Player p,BlockPos at,int id){
             if(busy()){say(p,"演出进行中。");return;}
-            double r=at.distSqr(worldPosition)-Math.pow(at.getY()-worldPosition.getY(),2);
             if(id==1){
                 if(at.distSqr(worldPosition)>256*256){say(p,"链接站超过 256 格。");return;}
                 link=at.equals(link)?null:at;
@@ -171,7 +170,7 @@ public final class WarpPreview {
                 FieldCrystal.forget(this,at);say(p,"已解除水晶链接。");
             }
             else{
-                if(r<576||r>1024||Math.abs(at.getY()-worldPosition.getY())>8){
+                if(!WarpField.socket(at.getX()-worldPosition.getX(),at.getY()-worldPosition.getY(),at.getZ()-worldPosition.getZ())){
                     say(p,"水晶需在水平距离 24 至 32 格、高差 8 格以内。");return;
                 }
                 crystals.removeIf(pos->level.hasChunkAt(pos)&&!valid(pos,2));
@@ -194,20 +193,14 @@ public final class WarpPreview {
                 var cell=cells[i];
                 int x=center.getX()+Blueprint.rotatedX(turns,cell.x(),cell.z());
                 int z=center.getZ()+Blueprint.rotatedZ(turns,cell.x(),cell.z());
-                if(WarpLayout.inRange(x-worldPosition.getX(),z-worldPosition.getZ(),32))continue;
-                boolean covered=false;
-                for(var crystal:live)if(WarpLayout.inRange(x-crystal.getX(),z-crystal.getZ(),24)){covered=true;break;}
-                if(!covered)outside.set(i);
+                if(WarpField.zone(worldPosition,live,x,z)==0)outside.set(i);
             }
         }
         void step(){
             long now=level.getGameTime();
             if((now+worldPosition.asLong())%20==0){
                 for(var pos:crystals)FieldCrystal.remember(this,pos);
-                if(stage==Stage.AIM){
-                    var next=FieldCrystal.ranges(this);
-                    if(!next.equals(aimRanges))sync();
-                }else aimRanges=List.of();
+                if(!lastRanges.equals(FieldCrystal.ranges(this)))sync();
             }
             if(stage==Stage.AIM&&(now<started||now-started>2400)){clearTarget();sync();return;}
             if(busy()&&(now<started||now-started>=44)){
@@ -221,19 +214,23 @@ public final class WarpPreview {
                 var old=(BitSet)outside.clone();coverage();if(!outside.equals(old))sync();
             }
         }
-        void sync(){if(stage==Stage.AIM)aimRanges=FieldCrystal.ranges(this);setChanged();level.sendBlockUpdated(worldPosition,getBlockState(),getBlockState(),Block.UPDATE_CLIENTS);}
+        void sync(){
+            lastRanges=FieldCrystal.ranges(this);
+            setChanged();
+            level.sendBlockUpdated(worldPosition,getBlockState(),getBlockState(),Block.UPDATE_CLIENTS);
+        }
         @Override public AABB getRenderBoundingBox(){return new AABB(worldPosition).inflate(80,128,80);}
         @Override public boolean onlyOpCanSetNbt(){return true;}
         @Override public CompoundTag getUpdateTag(){
             var t=new CompoundTag();t.putInt("Dir",turns);if(target!=null)t.putLong("Target",target.asLong());
             if(stage==Stage.AIM&&owner!=null)t.putUUID("AimOwner",owner);
-            if(stage==Stage.AIM)t.putLongArray("Ranges",FieldCrystal.ranges(this).stream().mapToLong(BlockPos::asLong).toArray());
+            if(!lastRanges.isEmpty())t.putLongArray("Ranges",lastRanges.stream().mapToLong(BlockPos::asLong).toArray());
             t.putString("WarpKind",kind.name());t.putInt("Slot",slot);t.putInt("Rank",rank);
             t.putInt("Stage",stage.ordinal());t.putLong("Start",started);t.putLongArray("Outside",outside.toLongArray());return t;
         }
         @Override public ClientboundBlockEntityDataPacket getUpdatePacket(){return ClientboundBlockEntityDataPacket.create(this);}
         @Override protected void saveAdditional(CompoundTag t){
-            super.saveAdditional(t);t.merge(getUpdateTag());
+            super.saveAdditional(t);t.merge(getUpdateTag());t.remove("Ranges");
             // Never resume an unpaid animation or turn it into a creative display on reload.
             if(stage==Stage.AIM)t.putInt("Stage",Stage.OFF.ordinal());
             if(pending!=null)t.putInt("Stage",Stage.PLAN.ordinal());

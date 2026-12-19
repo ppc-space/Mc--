@@ -9,7 +9,7 @@ import net.minecraftforge.network.*;
 
 /** Cosmetic only. Sent after removal so the original field station may already be gone. */
 public record WarpReturn(ResourceLocation dimension,BlockPos center,int turns,WarpKind kind) {
-    private static final String VERSION="2";
+    private static final String VERSION="3";
     private static final net.minecraftforge.network.simple.SimpleChannel NET=NetworkRegistry.ChannelBuilder
         .named(OrbitPrint.id("warp_return")).networkProtocolVersion(()->VERSION)
         .clientAcceptedVersions(VERSION::equals).serverAcceptedVersions(VERSION::equals).simpleChannel();
@@ -24,8 +24,8 @@ public record WarpReturn(ResourceLocation dimension,BlockPos center,int turns,Wa
         if(msg.cancel||n.follow()){n.clearTarget();n.sync();WarpPreview.say(p,"已取消选址。");return;}
         var c=msg.center;
         if(!w.hasChunkAt(c)||w.isOutsideBuildHeight(c)||w.isOutsideBuildHeight(c.above(n.kind.height-1))
-            ||!w.getWorldBorder().isWithinBounds(c)||!w.mayInteract(p,c)||Math.abs(c.getY()-msg.station.getY())>64
-            ||!WarpLayout.inRange(c.getX()-msg.station.getX(),c.getZ()-msg.station.getZ(),56)){
+            ||!w.getWorldBorder().isWithinBounds(c)||!w.mayInteract(p,c)||Math.abs(c.getY()-msg.station.getY())>WarpField.HEIGHT
+            ||!WarpLayout.inRange(c.getX()-msg.station.getX(),c.getZ()-msg.station.getZ(),WarpField.LIMIT)){
             WarpPreview.say(p,"地基中心超出范围。请在距折跃站水平 56 格、高差 64 格内选址。");return;
         }
         if(!c.equals(WarpPreview.aim(p,1))){

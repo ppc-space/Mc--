@@ -31,6 +31,9 @@ public final class WarpScreen extends AbstractContainerScreen<WarpMenu> {
         actions[id]=addRenderableWidget(dev.voidaperture.DaylightButton.make(Component.literal(label),b->send(id))
             .bounds(leftPos+x,topPos+y,width,20).build());
     }
+    private net.minecraft.core.BlockPos stationPos(){
+        return new net.minecraft.core.BlockPos(number(SX),number(SX+2),number(SX+4));
+    }
     private int mask(){return menu.value(LOW)|(menu.value(HIGH)<<12);}
     @Override protected void init(){
         super.init();
@@ -38,6 +41,10 @@ public final class WarpScreen extends AbstractContainerScreen<WarpMenu> {
         button(1,"撤回全部原料",152,198,134);
         button(4,"-",154,3,20);button(5,"+",215,3,20);
         button(6,"升级",10,198,276);
+        actions[7]=addRenderableWidget(dev.voidaperture.DaylightButton.make(Component.literal("显示范围"),
+            b->WarpRangeOverlay.toggle(stationPos())).bounds(leftPos+171,topPos+3,64,20).build());
+        actions[7].setTooltip(net.minecraft.client.gui.components.Tooltip.create(
+            Component.literal("仅自己可见。青色为主站，金色为水晶扩展。手持水晶查看安装距离。")));
         button(8,"朝向",10,164,134);button(9,"收起投影",152,164,134);
         button(10,"目录",6,3,43);button(11,"升级",242,3,48);
         for(int i=0;i<5;i++)button(12+i,"选择",237,58+i*28,49);
@@ -57,6 +64,15 @@ public final class WarpScreen extends AbstractContainerScreen<WarpMenu> {
         for(var b:actions)if(b!=null)b.visible=false;
         for(int i=0;i<tabs.length;i++){tabs[i].visible=page==0;tabs[i].active=true;
             ((dev.voidaperture.DaylightButton)tabs[i]).selected(i==filter);}
+        if(station){
+            boolean shown=WarpRangeOverlay.showing(stationPos());
+            var range=(dev.voidaperture.DaylightButton)actions[7];
+            range.visible=true;
+            range.setX(leftPos+(page==0?171:222));
+            range.setY(topPos+(page==1?134:3));
+            range.selected(shown);
+            range.setMessage(Component.literal(shown?"隐藏范围":"显示范围"));
+        }
         actions[10].visible=page!=0;
         actions[11].visible=station&&page!=2;
         if(page==0){
@@ -120,7 +136,7 @@ public final class WarpScreen extends AbstractContainerScreen<WarpMenu> {
     }
     private void catalog(GuiGraphics g,boolean station){
         g.drawString(font,station?"折跃站  /  机型目录":"链接站  /  机型目录",10,10,0xff192833,false);
-        if(station)g.drawString(font,"生效 "+activeRank()+" 级",168,10,MINT,false);
+        if(station)g.drawString(font,"生效 "+activeRank()+" 级",107,10,MINT,false);
         int row=0;
         for(var k:WarpKind.values()){
             int i=k.ordinal();if(!matches(i))continue;
@@ -169,7 +185,7 @@ public final class WarpScreen extends AbstractContainerScreen<WarpMenu> {
         g.fill(1,1,295,26,INK);
         g.drawString(font,"折跃站   /   结构组装",59,9,0xfff2f5f4,false);
         String level="生效 "+active+"  /  已升 "+rank;
-        g.drawString(font,level,284-font.width(level),9,0xffb5cbd5,false);
+        g.drawString(font,level,214-font.width(level),9,0xffb5cbd5,false);
 
         // Fixed north-up schematic. A dashed outline and plus identify an empty socket.
         g.fill(10,34,119,165,0xff22333e);
