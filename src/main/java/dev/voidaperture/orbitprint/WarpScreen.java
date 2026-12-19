@@ -42,6 +42,7 @@ public final class WarpScreen extends AbstractContainerScreen<WarpMenu> {
         button(10,"目录",6,3,43);button(11,"升级",242,3,48);
         for(int i=0;i<5;i++)button(12+i,"选择",237,58+i*28,49);
         button(17,"自由选址",10,197,134);button(18,"确认建造",152,197,134);
+        for(int id:new int[]{0,6,17,18})((dev.voidaperture.DaylightButton)actions[id]).primary();
         for(int i=0;i<4;i++){
             int tab=i;
             tabs[i]=addRenderableWidget(dev.voidaperture.DaylightButton.make(Component.literal(TYPES[i]),b->filter=tab)
@@ -54,7 +55,8 @@ public final class WarpScreen extends AbstractContainerScreen<WarpMenu> {
         int state=menu.value(STATE),rank=menu.value(RANK),page=menu.value(PAGE);
         boolean station=menu.value(UPGRADE)!=0,creative=menu.value(PREVIEW)!=0;
         for(var b:actions)if(b!=null)b.visible=false;
-        for(int i=0;i<tabs.length;i++){tabs[i].visible=page==0;tabs[i].active=i!=filter;}
+        for(int i=0;i<tabs.length;i++){tabs[i].visible=page==0;tabs[i].active=true;
+            ((dev.voidaperture.DaylightButton)tabs[i]).selected(i==filter);}
         actions[10].visible=page!=0;
         actions[11].visible=station&&page!=2;
         if(page==0){
@@ -90,10 +92,10 @@ public final class WarpScreen extends AbstractContainerScreen<WarpMenu> {
         renderBackground(g);super.render(g,x,y,t);
         if(page==2){
             int layer=Math.min(5,activeRank()+1);
-            if(layer==1&&x-leftPos>=44&&x-leftPos<74&&y-topPos>=81&&y-topPos<111)
+            if(layer==1&&x-leftPos>=49&&x-leftPos<79&&y-topPos>=86&&y-topPos<116)
                 g.renderTooltip(font,new ItemStack(WarpPreview.DEVICES[0]),x,y);
             for(var c:WarpUpgrade.PLAN){
-                int dx=x-leftPos-12-32*(c.x()+1),dy=y-topPos-49-32*(c.z()+1);
+                int dx=x-leftPos-GRID_X-CELL*(c.x()+1),dy=y-topPos-GRID_Y-CELL*(c.z()+1);
                 if(layer==c.tier()&&dx>=0&&dx<30&&dy>=0&&dy<30){
                     g.renderTooltip(font,new ItemStack(c.block()),x,y);
                     break;
@@ -106,25 +108,25 @@ public final class WarpScreen extends AbstractContainerScreen<WarpMenu> {
     }
     @Override protected void renderBg(GuiGraphics g,float t,int x,int y){
         int l=leftPos,h=topPos;
-        g.fill(l,h,l+imageWidth,h+imageHeight,0xff284c60);
-        g.fill(l+1,h+1,l+imageWidth-1,h+imageHeight-1,0xffedf6f9);
-        g.fill(l+1,h+1,l+imageWidth-1,h+26,0xffcde1ea);
+        g.fill(l,h,l+imageWidth,h+imageHeight,0xff273b48);
+        g.fill(l+1,h+1,l+imageWidth-1,h+imageHeight-1,PAPER);
+        g.fill(l+1,h+1,l+imageWidth-1,h+26,0xffd6dfe1);
         if(menu.value(PAGE)==1&&menu.value(UPGRADE)==0)
-            for(int i=0;i<8;i+=2)g.fill(l+6,h+29+i*16,l+290,h+45+i*16,0xffddecf2);
+            for(int i=0;i<8;i+=2)g.fill(l+6,h+29+i*16,l+290,h+45+i*16,0xffe3e8e9);
     }
     private void icon(GuiGraphics g,int i,int x,int y){
         var item=net.minecraftforge.registries.ForgeRegistries.ITEMS.getValue(OrbitPrint.id(ICONS[i]));
         if(item!=null)g.renderItem(new ItemStack(item),x,y);
     }
     private void catalog(GuiGraphics g,boolean station){
-        g.drawString(font,station?"折跃站  /  机型目录":"链接站  /  机型目录",10,10,0xff19394b,false);
+        g.drawString(font,station?"折跃站  /  机型目录":"链接站  /  机型目录",10,10,0xff192833,false);
         if(station)g.drawString(font,"生效 "+activeRank()+" 级",168,10,MINT,false);
         int row=0;
         for(var k:WarpKind.values()){
             int i=k.ordinal();if(!matches(i))continue;
             int y=56+28*row++;
             boolean locked=station&&activeRank()<k.tier()&&menu.value(PREVIEW)==0;
-            g.fill(7,y,289,y+24,i==menu.value(KIND)?0xffa2ebe0:0xffddecf2);
+            g.fill(7,y,289,y+24,i==menu.value(KIND)?0xffcbdfe5:0xffe3e8e9);
             g.fill(7,y,9,y+24,locked?AMBER:MINT);icon(g,i,13,y+4);
             g.drawString(font,k.title,35,y+8,SOFT,false);
             g.drawString(font,k.tier()+"级"+(locked?"锁定":""),105,y+8,locked?AMBER:MINT,false);
@@ -138,7 +140,7 @@ public final class WarpScreen extends AbstractContainerScreen<WarpMenu> {
         boolean locked=phase==WarpPreview.Stage.PLAN;
         boolean creative=menu.value(PREVIEW)!=0;
         int state=menu.value(STATE);
-        g.fill(8,33,288,63,0xffcde1ea);icon(g,k.ordinal(),14,40);
+        g.fill(8,33,288,63,0xffd6dfe1);icon(g,k.ordinal(),14,40);
         g.drawString(font,k.blocks+" 格  /  高 "+k.height+" 格",38,44,SOFT,false);
         g.drawString(font,creative?"创造预览":"生效 "+activeRank()+" 级",214,44,MINT,false);
         g.drawString(font,"地基中心   "+(phase==WarpPreview.Stage.OFF?"尚未选址":number(TX)+"   "+number(TX+2)+"   "+number(TX+4)),12,72,SOFT,false);
@@ -151,33 +153,87 @@ public final class WarpScreen extends AbstractContainerScreen<WarpMenu> {
         g.drawString(font,tip,12,114,AMBER,false);
         g.drawString(font,"金框为中心，红色表示占用或越界",12,139,MINT,false);
     }
-    private static final int MINT=0xff00695e,SOFT=0xff3c596b,AMBER=0xff994005;
+    private static final int MINT=0xff00695e,SOFT=0xff415561,AMBER=0xff994005;
+    private static final int GRID_X=17,GRID_Y=54,CELL=32;
+    private static final int INK=0xff192833, DIM=0xff475e6a, PAPER=0xffedf0ef, RULE=0xffc0cacf;
     private void upgrade(GuiGraphics g){
         int rank=menu.value(RANK),mask=mask(),active=Math.min(rank,WarpUpgrade.complete(mask));
         int layer=Math.min(5,active+1);
-        g.drawString(font,"结构升级",59,9,0xff19394b,false);
-        g.drawString(font,"生效 "+active+" / 已升 "+rank,170,9,MINT,false);
-        g.drawString(font,"第 "+layer+" 层 · 俯视图",12,34,SOFT,false);
-        g.drawString(font,"控制器同高为第 1 层",12,151,SOFT,false);
+        int[] amounts=new int[6];
+        int present=0,total=layer==1?8:4;
+        for(int i=0;i<WarpUpgrade.PLAN.size();i++){
+            var c=WarpUpgrade.PLAN.get(i);
+            if(c.tier()==layer&&(mask&(1<<i))!=0){amounts[c.part()]++;present++;}
+        }
+        int remaining=total-present;
+        g.fill(1,1,295,26,INK);
+        g.drawString(font,"折跃站   /   结构组装",59,9,0xfff2f5f4,false);
+        String level="生效 "+active+"  /  已升 "+rank;
+        g.drawString(font,level,284-font.width(level),9,0xffb5cbd5,false);
+
+        // Fixed north-up schematic. A dashed outline and plus identify an empty socket.
+        g.fill(10,34,119,165,0xff22333e);
+        g.drawString(font,"俯视   第 "+layer+" 层",16,40,0xffe1eef2,false);
+        g.drawString(font,"N",105,40,0xff99cad9,false);
+        for(int n=0;n<=12;n++){
+            int step=8*n;
+            g.fill(16+step,53,17+step,150,0xff30444f);
+            g.fill(16,53+step,113,54+step,0xff30444f);
+        }
         for(int i=0;i<WarpUpgrade.PLAN.size();i++){
             var c=WarpUpgrade.PLAN.get(i);if(c.tier()!=layer)continue;
-            int x=12+32*(c.x()+1),y=49+32*(c.z()+1);
-            g.fill(x,y,x+30,y+30,(mask&(1<<i))!=0?0xffa2ebe0:0xffffdfbd);
-            g.renderItem(new ItemStack(c.block()),x+7,y+6);
+            int x=GRID_X+CELL*(c.x()+1),y=GRID_Y+CELL*(c.z()+1);
+            boolean ok=(mask&(1<<i))!=0;
+            int line=ok?0xff99c7d5:0xfff3b969;
+            if(ok){
+                g.fill(x+2,y+2,x+28,y+28,line);
+                g.fill(x+3,y+3,x+27,y+27,0xff466271);
+                g.fill(x+5,y+5,x+9,y+7,line);
+            }else{
+                for(int j=2;j<=24;j+=6){
+                    g.fill(x+j,y+2,x+j+4,y+3,line);g.fill(x+j,y+27,x+j+4,y+28,line);
+                    g.fill(x+2,y+j,x+3,y+j+4,line);g.fill(x+27,y+j,x+28,y+j+4,line);
+                }
+                g.fill(x+20,y+7,x+25,y+8,line);g.fill(x+22,y+5,x+23,y+10,line);
+            }
+            String label=c.part()==0?"基":c.part()==1?"轨":Integer.toString(layer);
+            g.drawString(font,label,x+15-font.width(label)/2,y+11,ok?0xfff7fbfc:line,false);
         }
         if(layer==1){
-            g.fill(44,81,74,111,0xffcde1ea);
-            g.renderItem(new ItemStack(WarpPreview.DEVICES[0]),51,87);
+            g.fill(51,88,77,114,0xffd8e1e4);
+            g.drawString(font,"核心",64-font.width("核心")/2,97,INK,false);
         }
+        g.drawString(font,"实线 已装   + 待补",16,153,0xffd3e0e6,false);
+        g.drawString(font,"本层构件",131,37,DIM,false);
+        String count=present+" / "+total;
+        g.drawString(font,count,284-font.width(count),37,INK,false);
+        for(int j=0;j<total;j++){
+            int x=131+154*j/total;
+            g.fill(x,51,131+154*(j+1)/total-2,54,j<present?0xff196781:RULE);
+        }
+        for(int p=layer==1?0:layer;p<=(layer==1?1:layer);p++){
+            int y=60+(layer==1?p*16:0);
+            g.renderItem(new ItemStack(WarpPart.BLOCKS[p]),130,y);
+            g.drawString(font,WarpUpgrade.NAMES[p],151,y+4,INK,false);
+            String need=amounts[p]==4?"齐备":"缺 "+(4-amounts[p]);
+            g.drawString(font,need,284-font.width(need),y+4,amounts[p]==4?MINT:AMBER,false);
+        }
+        if(layer>1)g.drawString(font,"放在四角的"+WarpUpgrade.NAMES[layer==2?0:layer-1]+"上方",131,80,DIM,false);
+        g.fill(131,95,285,96,RULE);
         for(var k:WarpKind.values()){
-            int y=35+(k.tier()-1)*23;
-            int color=k.tier()<=active?MINT:k.tier()==layer?AMBER:SOFT;
-            g.drawString(font,k.tier()+"  "+k.title,127,y,color,false);
-            g.drawString(font,k.tier()<=active?"已解锁":k.tier()<=rank?"缺件":"未解锁",240,y,color,false);
+            int n=k.tier(),y=101+(n-1)*13;
+            boolean current=n==layer;
+            if(current){g.fill(129,y-2,286,y+10,0xffd3e3e7);g.fill(129,y-2,131,y+10,0xff156483);}
+            g.drawString(font,"0"+n,136,y,DIM,false);
+            g.drawString(font,k.title,157,y,current?INK:DIM,false);
+            String state=n<=active?"已解锁":n<=rank?"缺件":current?"本层":"未解锁";
+            g.drawString(font,state,282-font.width(state),y,n<=active?MINT:n<=rank?AMBER:DIM,false);
         }
-        String line=layer==1?"四角折跃基座 ×4，四边折能导轨 ×4":"四角"+WarpUpgrade.PLAN.get(layer*4).name()+" ×4";
-        g.drawString(font,line+"  ·  橙色格待补齐",11,166,AMBER,false);
-        g.drawString(font,active<rank?"补回缺件即可恢复权限，无需重复升级":"逐层向上搭建，保留下层方块",11,181,SOFT,false);
+        g.fill(10,174,286,175,RULE);
+        String hint=remaining>0?"还缺 "+remaining+" 件，按左图补齐虚线格":rank==5?"全部机型已解锁":"结构完整，可解锁"+WarpKind.fromIndex(layer-1).title;
+        g.drawString(font,hint,11,182,remaining>0?AMBER:INK,false);
+        String height=layer==1?"与核心同高":"高于核心 "+(layer-1)+" 格";
+        g.drawString(font,height,286-font.width(height),182,DIM,false);
     }
     private int coord(int i){return menu.value(CORE+2*i)|(menu.value(CORE+2*i+1)<<15);}
     @Override protected void renderLabels(GuiGraphics g,int x,int y){
@@ -186,7 +242,7 @@ public final class WarpScreen extends AbstractContainerScreen<WarpMenu> {
         if(menu.value(PAGE)==2){upgrade(g);return;}
         int state=menu.value(STATE),notice=menu.value(NOTICE);
         var kind=WarpKind.fromIndex(menu.value(KIND));
-        g.drawCenteredString(font,kind.tier()+"级 "+kind.title,102,9,0xff19394b);
+        g.drawCenteredString(font,kind.tier()+"级 "+kind.title,102,9,0xff192833);
         g.drawCenteredString(font,"#"+(menu.value(SLOT)+1),194,9,SOFT);
         if(station){location(g,kind);return;}
         g.drawString(font,STATES[state],246,9,state==5?AMBER:MINT,false);

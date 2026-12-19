@@ -13,7 +13,7 @@ import static dev.voidaperture.SingularityMenu.*;
 
 final class SingularityScreen extends AbstractContainerScreen<SingularityMenu> {
     private static final String KEY="screen.void_aperture.singularity.";
-    private static final int WIDTH=286,HEIGHT=199, TEXT=0xff19394b, SOFT=0xff3c596b, ACTIVE=0xff00695e, WARN=0xff994005;
+    private static final int WIDTH=286,HEIGHT=199, TEXT=0xff192833, SOFT=0xff415561, ACTIVE=0xff00695e, WARN=0xff994005;
     private static final String[] ACTIONS={"form","gate","white","pause","sample","collect","preview","print","print.cancel"};
     private final Button[] buttons=new Button[ACTIONS.length];
     SingularityScreen(SingularityMenu m,Inventory inv,Component title){
@@ -43,9 +43,9 @@ final class SingularityScreen extends AbstractContainerScreen<SingularityMenu> {
         g.drawString(font,font.plainSubstrByWidth(c.getString(),WIDTH-18),leftPos+9,topPos+y,color,false);
     }
     @Override protected void renderBg(GuiGraphics g,float delta,int mx,int my){
-        g.fill(leftPos,topPos,leftPos+WIDTH,topPos+HEIGHT,0xff284c60);
-        g.fill(leftPos+1,topPos+1,leftPos+WIDTH-1,topPos+HEIGHT-1,0xffedf6f9);
-        g.fill(leftPos+6,topPos+20,leftPos+WIDTH-6,topPos+108,0xffcde1ea);
+        g.fill(leftPos,topPos,leftPos+WIDTH,topPos+HEIGHT,0xff273b48);
+        g.fill(leftPos+1,topPos+1,leftPos+WIDTH-1,topPos+HEIGHT-1,0xffedf0ef);
+        g.fill(leftPos+6,topPos+20,leftPos+WIDTH-6,topPos+108,0xffd6dfe1);
         g.drawString(font,font.plainSubstrByWidth(title.getString(),183),leftPos+9,topPos+7,TEXT,false);
         if(!menu.has(SYNC)){line(g,27,c("waiting"),SOFT);return;}
         line(g,27,c("core",menu.core()),SOFT);
@@ -56,7 +56,7 @@ final class SingularityScreen extends AbstractContainerScreen<SingularityMenu> {
         }else if(menu.phase()==CALCULATING){
             line(g,55,c("progress",menu.elapsed(),menu.goal()),TEXT);
             int bar=menu.goal()<=0?0:(int)(258L*menu.elapsed()/menu.goal());
-            g.fill(leftPos+9,topPos+68,leftPos+267,topPos+73,0xff83a4b6);
+            g.fill(leftPos+9,topPos+68,leftPos+267,topPos+73,0xff95a5ac);
             g.fill(leftPos+9,topPos+68,leftPos+9+Math.min(258,bar),topPos+73,ACTIVE);
         }else if(menu.phase()==OPEN){
             line(g,55,c("entry.1"),TEXT);line(g,69,c("entry.2"),TEXT);

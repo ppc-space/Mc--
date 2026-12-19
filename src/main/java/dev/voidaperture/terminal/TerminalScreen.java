@@ -13,8 +13,8 @@ import static dev.voidaperture.terminal.TerminalMenu.*;
 import static dev.voidaperture.terminal.TerminalPlan.Material;
 
 final class TerminalScreen extends AbstractContainerScreen<TerminalMenu>{
-    private static final int W=316,H=234,EDGE=0xff284c60,INSET=0xfff7fcff,LIP=0xff83a4b6,SOFT=0xff3c596b,
-            COPPER=0xffeb973b,MINT=0xff00695e,TEXT=0xff19394b,BLUE=0xff005d89,ALERT=0xff994005;
+    private static final int W=316,H=234,EDGE=0xff273b48,INSET=0xfff6f7f6,LIP=0xff95a5ac,SOFT=0xff415561,
+            COPPER=0xffa87842,MINT=0xff00695e,TEXT=0xff192833,BLUE=0xff005d89,ALERT=0xff994005;
     private final Map<Integer,Button> buttons=new LinkedHashMap<>();
     TerminalScreen(TerminalMenu m,Inventory inv,Component t){super(m,inv,t);imageWidth=W;imageHeight=H;}
     private static Component k(String s,Object...args){return Component.translatable("terminal.void_aperture.ui."+s,args);}
@@ -65,7 +65,7 @@ final class TerminalScreen extends AbstractContainerScreen<TerminalMenu>{
     @Override protected void renderBg(GuiGraphics g,float partial,int mouseX,int mouseY){
         int x=leftPos,y=topPos;
         g.fill(x+3,y+3,x+W+3,y+H+3,0x77000000);g.fill(x,y,x+W,y+H,EDGE);
-        g.fill(x+2,y+2,x+W-2,y+H-2,LIP);g.fill(x+4,y+4,x+W-4,y+H-4,0xffcde1ea);
+        g.fill(x+2,y+2,x+W-2,y+H-2,LIP);g.fill(x+4,y+4,x+W-4,y+H-4,0xffd6dfe1);
         g.fill(x+6,y+25,x+W-6,y+43,INSET);g.fill(x+7,y+47,x+151,y+168,INSET);g.fill(x+157,y+47,x+W-7,y+168,INSET);
         g.fill(x+7,y+193,x+W-7,y+205,INSET);
         g.fill(x+9,y+31,x+15,y+37,menu.active()?MINT:BLUE);

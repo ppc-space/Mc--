@@ -1,7 +1,20 @@
 {
   "variants": {
-    "": {
-      "model": "void_aperture:block/warp_prism"
+    "turn=0": {
+      "model": "void_aperture:block/warp_prism",
+      "y": 0
+    },
+    "turn=1": {
+      "model": "void_aperture:block/warp_prism",
+      "y": 90
+    },
+    "turn=2": {
+      "model": "void_aperture:block/warp_prism",
+      "y": 180
+    },
+    "turn=3": {
+      "model": "void_aperture:block/warp_prism",
+      "y": 270
     }
   }
 }

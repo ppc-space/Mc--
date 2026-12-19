@@ -7,7 +7,7 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.network.chat.Component;
 
-/** Compact bevel shared by machine consoles, retaining standard Button input and narration. */
+/** Flat controls shared by machine consoles, retaining standard Button input and narration. */
 public final class DaylightButton extends Button {
     private DaylightButton(int x,int y,int w,int h,Component label,OnPress press){
         super(x,y,w,h,label,press,DEFAULT_NARRATION);
@@ -30,23 +30,34 @@ public final class DaylightButton extends Button {
             return button;
         }
     }
+    private boolean primary,selected;
+    private long pressedUntil;
+    public void primary(){primary=true;}
+    public void selected(boolean value){selected=value;}
+    @Override public void onPress(){
+        pressedUntil=net.minecraft.Util.getMillis()+120;
+        super.onPress();
+    }
     @Override public void renderWidget(GuiGraphics g,int mouseX,int mouseY,float tick){
         int x=getX(),y=getY(),w=getWidth(),h=getHeight();
-        boolean focus=active&&isHoveredOrFocused();
-        g.fill(x,y,x+w,y+h,focus?0xff006875:active?0xff527789:0xff9bb3c0);
-        g.fill(x+1,y+1,x+w-1,y+h-1,active?0xffffffff:0xffd0dfe5);
-        g.fillGradient(x+1,y+2,x+w-1,y+h-2,focus?0xffc1fffa:active?0xfff6fcfe:0xffdae7eb,
-            focus?0xff78e0e0:active?0xffc6e2eb:0xffcadce3);
-        g.fill(x+1,y+h-2,x+w-1,y+h-1,focus?0xff16a9b5:active?0xff8fb5c5:0xffbdcfd6);
-        if(focus)g.fill(x+1,y+1,x+4,y+3,0xffffac36);
+        boolean focus=active&&isFocused(),hover=active&&isHovered();
+        boolean down=active&&net.minecraft.Util.getMillis()<pressedUntil;
+        boolean accent=active&&(primary||selected||down);
+        int edge=!active?0xffc2cbce:focus||hover?0xff125978:accent?0xff17465e:0xff84959d;
+        int fill=!active?0xffdde2e3:down?0xff112e40:accent?(hover?0xff165974:0xff20475c):
+            hover?0xffd5e6eb:0xfff4f6f5;
+        g.fill(x,y,x+w,y+h,edge);
+        g.fill(x+1,y+1,x+w-1,y+h-1,fill);
+        if(focus)g.renderOutline(x+1,y+1,w-2,h-2,accent?0xffadd6e5:0xff33758e);
+        if(selected)g.fill(x+2,y+h-3,x+w-2,y+h-1,0xff78c9e5);
         var font=Minecraft.getInstance().font;
         String raw=getMessage().getString();
         String text=ChatFormatting.stripFormatting(raw);
-        int ink=!active?0xff526c7a:raw.startsWith("§a")?0xff006354:raw.startsWith("§e")?0xff90400c:
+        int ink=!active?0xff51616a:accent?0xfff6f9fb:raw.startsWith("§a")?0xff006354:raw.startsWith("§e")?0xff90400c:
             raw.startsWith("§b")?0xff005d89:0xff143949;
         float scale=Math.min(1f,(float)(w-4)/Math.max(1,font.width(text)));
         g.pose().pushPose();
-        g.pose().translate(x+w/2,y+h/2,0);
+        g.pose().translate(x+w/2,y+h/2+(down?1:0),0);
         g.pose().scale(scale,scale,1);
         g.drawString(font,text,-font.width(text)/2,-4,ink,false);
         g.pose().popPose();

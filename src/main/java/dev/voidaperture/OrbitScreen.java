@@ -177,12 +177,12 @@ public final class OrbitScreen extends AbstractContainerScreen<OrbitMenu> {
     }
     @Override protected void containerTick(){super.containerTick();updateButtons();}
     @Override protected void renderBg(GuiGraphics g,float delta,int mx,int my){
-        g.fill(leftPos-2,topPos-2,leftPos+imageWidth+2,topPos+imageHeight+2,menu.command()?0xff107e93:0xff107e93);
-        g.fill(leftPos,topPos,leftPos+imageWidth,topPos+imageHeight,menu.command()?0xffedf6f9:0xffedf6f9);
-        for(int i=0;i<4;i++)g.fill(leftPos+8,topPos+28+i*20,leftPos+133,topPos+46+i*20,menu.command()?(chosen==i?0xffa2ebe0:0xffcde1ea):0xffcde1ea);
+        g.fill(leftPos-2,topPos-2,leftPos+imageWidth+2,topPos+imageHeight+2,menu.command()?0xff226584:0xff226584);
+        g.fill(leftPos,topPos,leftPos+imageWidth,topPos+imageHeight,menu.command()?0xffedf0ef:0xffedf0ef);
+        for(int i=0;i<4;i++)g.fill(leftPos+8,topPos+28+i*20,leftPos+133,topPos+46+i*20,menu.command()?(chosen==i?0xffcbdfe5:0xffd6dfe1):0xffd6dfe1);
     }
     @Override protected void renderLabels(GuiGraphics g,int mx,int my){
-        g.drawString(font,title,8,5,0xff19394b,false);
+        g.drawString(font,title,8,5,0xff192833,false);
         g.drawString(font,Component.translatable("orbit.va.status."+menu.status()),8,16,0xff005d89,false);
         if(menu.command()&&menu.status()==1){
             String supply="折能 "+(menu.orderValue(48)&65535)+"  基片 "+menu.orderValue(26)+"/64";
@@ -194,19 +194,19 @@ public final class OrbitScreen extends AbstractContainerScreen<OrbitMenu> {
             var label=Component.literal(ARMS[i]+"  ").append(Component.translatable("orbit.va.arm."+state));
             if(menu.status()==1&&state!=0&&menu.health(i)!=0)label.append(" !");
             if(kind!=0)label.append(" "+sampleName(i)+" "+menu.value(i,1)+(kind==2?"mB":""));
-            g.drawString(font,label,12,33+i*20,0xff19394b,false);
+            g.drawString(font,label,12,33+i*20,0xff192833,false);
         }
         if(menu.command()){
             if(orders&&menu.status()==1){
                 int index=28+4*chosen;
                 g.drawString(font,"未交付 "+menu.orderValue(index)+"  批次 "+menu.orderValue(index+1)+"/"+menu.orderValue(index+2),9,108,0xff005d89,false);
-                g.drawString(font,"物品按件，流体按整桶填 mB",9,119,0xff3c596b,false);
-                for(int i=0;i<4;i++)g.drawString(font,INPUT_LABELS[i],8+61*i,149,0xff3c596b,false);
+                g.drawString(font,"物品按件，流体按整桶填 mB",9,119,0xff415561,false);
+                for(int i=0;i<4;i++)g.drawString(font,INPUT_LABELS[i],8+61*i,149,0xff415561,false);
                 return;
             }
             String hint=menu.status()==0?(menu.warped()?"五级折跃授权 · 空手点击投产":"主手持终极空间物质，点投产消耗 1 件"):"先选一臂，主手持样本或水桶、熔岩桶";
             g.drawString(font,hint,9,124,0xff005d89,false);
-            g.drawString(font,"空手取物，空桶取液。暂停并清仓可退样。",9,137,0xff3c596b,false);
+            g.drawString(font,"空手取物，空桶取液。暂停并清仓可退样。",9,137,0xff415561,false);
             return;
         }
         g.drawString(font,Component.translatable("orbit.va.hint1"),8,126,0xff00695e,false);

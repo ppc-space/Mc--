@@ -12,9 +12,9 @@ import static dev.voidaperture.WarehouseMenu.*;
 
 /** Client-only control panel. All numbers and enabled states are derived from the server view. */
 final class WarehouseScreen extends AbstractContainerScreen<WarehouseMenu> {
-    private static final int EDGE = 0xff284c60, PANEL = 0xfff7fcff, METAL = 0xffcde1ea,
-            STEEL = 0xff3c596b, BEVEL = 0xff83a4b6, TEXT = 0xff19394b, COPPER = 0xffeb973b,
-            MILD = 0xff3c596b, MINT = 0xff00695e, BLUE = 0xff005d89, ALERT = 0xff994005;
+    private static final int EDGE = 0xff273b48, PANEL = 0xfff6f7f6, METAL = 0xffd6dfe1,
+            STEEL = 0xff415561, BEVEL = 0xff95a5ac, TEXT = 0xff192833, COPPER = 0xffa87842,
+            MILD = 0xff415561, MINT = 0xff00695e, BLUE = 0xff005d89, ALERT = 0xff994005;
     private static final int[] STEPS = {FORMED, ANCHOR, PAIRED, BOUND};
     private static final String[] NAMES = {"成型", "挂锚", "配对", "绑定"};
     private static final String[] TIPS = {

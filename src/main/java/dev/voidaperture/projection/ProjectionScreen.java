@@ -14,9 +14,9 @@ import static dev.voidaperture.projection.ProjectionMenu.*;
 
 final class ProjectionScreen extends AbstractContainerScreen<ProjectionMenu> {
     private static final int W = 308, H = 228;
-    private static final int PANEL = 0xfff7fcff, INK = 0xff284c60, LIGHT = 0xff19394b,
-            METAL = 0xffcde1ea, STEEL = 0xff3c596b, MID = 0xff83a4b6,
-            SOFT = 0xff3c596b, BLUE = 0xff005d89, MINT = 0xff00695e, GOLD = 0xff994005;
+    private static final int PANEL = 0xfff6f7f6, INK = 0xff273b48, LIGHT = 0xff192833,
+            METAL = 0xffd6dfe1, STEEL = 0xff415561, MID = 0xff95a5ac,
+            SOFT = 0xff415561, BLUE = 0xff005d89, MINT = 0xff00695e, GOLD = 0xff994005;
     private static final int[] ACTIONS = {CLEAR, PRECHECK, ACTIVATE, EDIT_AGAIN, CLAIM, UNISOLATE};
     private static final String[] BUTTON_NAMES = {"取消选择", "检查布局", "确认投放", "退回编辑", "领取物品", "解除隔离"};
     private static final int[] AX = {8, 221, 221, 221, 221, 221};

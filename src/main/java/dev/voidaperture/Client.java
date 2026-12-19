@@ -50,13 +50,13 @@ public final class Client {
                     .bounds(leftPos+28,topPos+20,70,16).build());
         }
         @Override protected void renderBg(GuiGraphics g, float partial, int x, int y) {
-            g.fill(leftPos,topPos,leftPos+176,topPos+156,0xff284c60);
-            g.fill(leftPos+1,topPos+1,leftPos+175,topPos+155,0xffedf6f9);
-            g.fill(leftPos+2,topPos+19,leftPos+174,topPos+37,0xffcde1ea);
+            g.fill(leftPos,topPos,leftPos+176,topPos+156,0xff273b48);
+            g.fill(leftPos+1,topPos+1,leftPos+175,topPos+155,0xffedf0ef);
+            g.fill(leftPos+2,topPos+19,leftPos+174,topPos+37,0xffd6dfe1);
             for(var slot:menu.slots){
                 int sx=leftPos+slot.x,sy=topPos+slot.y;
-                g.fill(sx-1,sy-1,sx+17,sy+17,0xff83a4b6);
-                g.fill(sx,sy,sx+16,sy+16,0xffcde1ea);
+                g.fill(sx-1,sy-1,sx+17,sy+17,0xff95a5ac);
+                g.fill(sx,sy,sx+16,sy+16,0xffd6dfe1);
             }
             int state = menu.state();
             String key = Controls.TEXTURES[state];
@@ -70,17 +70,17 @@ public final class Client {
             }
             int textX = leftPos + 164 - w;
             sprite(g, key, textX - 10, topPos + 24, 8, 8);
-            g.drawString(font, status, textX, topPos + 24, 0xff19394b, false);
+            g.drawString(font, status, textX, topPos + 24, 0xff192833, false);
             if(menu.mode()!=SupplyMode.BUFFER){
                 String line=menu.paused()?"已暂停":state==5?"等待加载":menu.recent()>0?
                         "上次 "+menu.recent()+(menu.mode()==SupplyMode.POWER?" 点":" 件"):"等待需求";
-                g.drawString(font,line,leftPos+62,topPos+62,0xff19394b,false);
+                g.drawString(font,line,leftPos+62,topPos+62,0xff192833,false);
                 if(!menu.acceptsItems())for(int i=0;i<9;i++)if(!menu.getSlot(i).hasItem())
                     g.fill(leftPos+8+i*18,topPos+41,leftPos+24+i*18,topPos+57,0x660c1824);
             }
             int used = 0;
             for (int i = 0; i < 9; i++) if (menu.getSlot(i).hasItem()) used++;
-            g.drawString(font, used + " / 9", leftPos + 140, topPos + 62, 0xff19394b, false);
+            g.drawString(font, used + " / 9", leftPos + 140, topPos + 62, 0xff192833, false);
         }
         private void sprite(GuiGraphics g, String name, int x, int y, int width, int height) {
             var texture = ResourceLocation.fromNamespaceAndPath(VoidAperture.ID, "textures/gui/sprites/anchor_" + name + ".png");

@@ -1,10 +1,12 @@
-## Dev.5.8 折跃站专属构件与明亮主题
+## Dev.5.9 折跃站 · 钛灰工业版
 
 Minecraft Java 1.20.1，Forge 47.4.28，Java 17。客户端与服务端同时替换旧版 JAR。建议备份存档后在工业模式生存世界测试，用 `/va energy status` 核对。创造模式仍然只展示投影。
 
 **一套折跃站、链接站和供能设备即可建五类机器。** 玩家手搭折跃站的升级结构，在链接站选机型、交原料。目标机器的控制器、框架、端口、镜片和投影仪由折跃生成。原有手搭和打印入口保留。
 
-机器面板和方块换用瓷白、银灰与青蓝色，暖橙色突出缺件和输出方向。升级界面可悬停查看构件名称和层位。
+折跃站换成嵌入式发射井、连续承重柱和向内收拢的天线。机壳采用浅钛灰面板和深灰框架，导轨与观察窗保留蓝光。组件按所处方位自动转向。
+
+组装页左侧是上北下南的俯视图，实线为已装，虚线加号为待补。右侧按种类列出缺件数量和解锁机型。悬停查看构件名称和层位。
 
 ### 先搭折跃站
 
@@ -54,7 +56,7 @@ Minecraft Java 1.20.1，Forge 47.4.28，Java 17。客户端与服务端同时替
 
 ### 可选测试包
 
-将 `warp-test-kit-5.8.zip` 原样放入测试存档的 `datapacks`，执行 `/reload`。有权限的玩家执行 `/function va_test:warp_kit` 领取设备、升级方块和 29 片燃料。接着按需执行下列命令，每次只领一台的原料，避免背包溢出。
+将 `warp-test-kit-5.9.zip` 原样放入测试存档的 `datapacks`，执行 `/reload`。有权限的玩家执行 `/function va_test:warp_kit` 领取设备、升级方块和 29 片燃料。接着按需执行下列命令，每次只领一台的原料，避免背包溢出。
 
 | 机型 | 领料命令 |
 | --- | --- |
@@ -66,19 +68,25 @@ Minecraft Java 1.20.1，Forge 47.4.28，Java 17。客户端与服务端同时替
 
 ### 升级存档与验证范围
 
+从 Dev.5.8 更新时，原有构件、等级和订单继续使用。机主空手右击核心即可校正旧构件朝向。
+
 **从 Dev.5.7 更新时请保留原核心。** 原版升级块需手动换成表中的专属构件，原升级记录保留，换齐后自动恢复对应权限。
 
 Dev.5.6 的旧订单读入穹轨第 1 台。旧折跃站要补齐结构并升级才可继续部署。新账本写入后请勿用旧版直接打开，回退时恢复备份。新旧客户端网络协议不同。
 
-离线构建和回归通过，涵盖 853 项朝向与坐标检查、396 项订单、升级及存档检查、28 组范围检查和折能扣费检查。尚未进行游戏内验证。大型机器集中施工可能造成短暂停顿，异常中断时订单可能冻结。
+离线构建和回归通过，涵盖 853 项朝向与坐标检查、420 项订单、升级及存档检查、28 组范围检查和折能扣费检查。尚未进行游戏内验证。大型机器集中施工可能造成短暂停顿，异常中断时订单可能冻结。
 
 ### 设计和复现
 
-![一级折跃站、六种构件、满级折跃站与机器贴图的离线预览](daylight.png)
+![一级折跃站、六种构件、满级折跃站与机器贴图的离线预览](titanium.png)
+
+![组装页离线排版示意，字体和物品图标使用替代绘制](assembly.png)
+
+- 界面设计参考 [Game UI and HUD](https://github.com/ProkStudio/skills/blob/main/skills/game/2d/game-ui-and-hud/SKILL.md)。从仓库根目录运行 `node docs/warp/source/assembly.mjs`，使用 Java 17 离线检查组装布局。示例显示一级缺 1 个基座和 1 条导轨。
 
 - 从仓库根目录运行 `node docs/warp/source/daylight.mjs` 重新生成专属构件模型、配方、掉落、机器贴图和离线预览。
 
 - 投影交互参考 [Litematica 的叠加标记](https://www.curseforge.com/minecraft/mc-mods/litematica) 和 [放置点操作](https://github.com/maruohon/litematica/wiki/)。无需安装额外投影模组。
 
-- 根目录运行 `gradlew.bat verifyWarpSurvival` 或 `gradlew.bat build`。用 `python docs/warp/test-kit.py` 从当前机型清单生成测试包，输出到 `build/daylight-release`。
+- 根目录运行 `gradlew.bat verifyWarpSurvival` 或 `gradlew.bat build`。用 `python docs/warp/test-kit.py` 从当前机型清单生成测试包，输出到 `build/titanium-release`。
 - [初版设计](design.md) · [Dev.5.5 预览、PixelFX 素材和许可](preview-5.5.md) · [Dev.5.6 单机型说明](survival-5.6.md)

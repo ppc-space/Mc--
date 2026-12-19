@@ -124,6 +124,9 @@ public final class WarpOrderCheck {
             require(occupied.add(c.x()+","+c.y()+","+c.z()));
             require(Math.max(Math.abs(c.x()),Math.abs(c.z()))==1&&c.tier()==c.y()+1);
             require(c.tier()==1?c.part()==(c.x()*c.z()==0?1:0):c.x()*c.z()!=0&&c.part()==c.tier());
+            int px=c.part()==1?0:-1,pz=-1;
+            for(int t=0;t<c.turn();t++){int next=-pz;pz=px;px=next;}
+            require(c.turn()>=0&&c.turn()<4&&px==c.x()&&pz==c.z());
             counts[c.part()]++;
         }
         require(java.util.Set.of(WarpUpgrade.PARTS).size()==6);

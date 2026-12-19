@@ -13,8 +13,8 @@ import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
 
 @Mod.EventBusSubscriber(modid=VoidAperture.ID,value=Dist.CLIENT,bus=Mod.EventBusSubscriber.Bus.MOD)
 public final class RingScreen extends AbstractContainerScreen<RingMenu> {
-    private static final int INK=0xff284c60, PANEL=0xfff7fcff, EDGE=0xff284c60, TEXT=0xff19394b,
-            SOFT=0xff3c596b, MINT=0xff00695e, BLUE=0xff005d89, WARN=0xff994005;
+    private static final int INK=0xff273b48, PANEL=0xfff6f7f6, EDGE=0xff273b48, TEXT=0xff192833,
+            SOFT=0xff415561, MINT=0xff00695e, BLUE=0xff005d89, WARN=0xff994005;
     private Button lock,inspect,power;
     private PrinterPanelWidgets printing;
     private RingScreen(RingMenu menu, Inventory inv,Component title){
@@ -48,8 +48,8 @@ public final class RingScreen extends AbstractContainerScreen<RingMenu> {
     @Override protected void renderBg(GuiGraphics g,float f,int mx,int my){
         int x=leftPos,y=topPos;
         g.fill(x,y,x+278,y+190,INK);
-        g.fill(x+2,y+2,x+276,y+188,0xff83a4b6);
-        g.fill(x+3,y+3,x+274,y+186,0xffcde1ea);
+        g.fill(x+2,y+2,x+276,y+188,0xff95a5ac);
+        g.fill(x+3,y+3,x+274,y+186,0xffd6dfe1);
         g.fill(x+11,y+24,x+267,y+152,EDGE);
         g.fill(x+12,y+25,x+266,y+151,PANEL);
     }

@@ -12,9 +12,9 @@ import static dev.voidaperture.RelayMenu.*;
 
 final class RelayScreen extends AbstractContainerScreen<RelayMenu> {
     private static final int W = 308, H = 226;
-    private static final int EDGE = 0xff284c60, PANEL = 0xfff7fcff, METAL = 0xffcde1ea,
-            BEVEL = 0xff83a4b6, TEXT = 0xff19394b, STEEL = 0xff3c596b, SOFT = 0xff3c596b,
-            COPPER = 0xffeb973b, MINT = 0xff00695e, BLUE = 0xff005d89, ALERT = 0xff994005;
+    private static final int EDGE = 0xff273b48, PANEL = 0xfff6f7f6, METAL = 0xffd6dfe1,
+            BEVEL = 0xff95a5ac, TEXT = 0xff192833, STEEL = 0xff415561, SOFT = 0xff415561,
+            COPPER = 0xffa87842, MINT = 0xff00695e, BLUE = 0xff005d89, ALERT = 0xff994005;
     private static final ResourceLocation ICON = ResourceLocation.fromNamespaceAndPath(
             VoidAperture.ID, "textures/aperture/anchor_idle.png");
     private static final int[] BX = {9, 68, 127, 13, 160, 186, 80, 227, 13, 160};

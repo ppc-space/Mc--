@@ -26,14 +26,14 @@ final class DeviceOptionsScreen extends AbstractContainerScreen<DeviceOptions>{
     }
     @Override protected void renderBg(GuiGraphics g,float t,int x,int y){
         int l=leftPos,h=topPos;
-        g.fill(l,h,l+imageWidth,h+imageHeight,0xff284c60);
-        g.fill(l+1,h+1,l+imageWidth-1,h+imageHeight-1,0xffedf6f9);
-        g.fill(l+1,h+1,l+imageWidth-1,h+25,0xffcde1ea);
+        g.fill(l,h,l+imageWidth,h+imageHeight,0xff273b48);
+        g.fill(l+1,h+1,l+imageWidth-1,h+imageHeight-1,0xffedf0ef);
+        g.fill(l+1,h+1,l+imageWidth-1,h+25,0xffd6dfe1);
         g.fill(l+8,h+8,l+11,h+17,0xff00695e);
     }
     @Override protected void renderLabels(GuiGraphics g,int x,int y){
-        g.drawString(font,title,18,9,0xff19394b,false);
-        g.drawWordWrap(font,menu.info,11,33,238,0xff3c596b);
-        g.drawString(font,"Esc  关闭",11,imageHeight-16,0xff3c596b,false);
+        g.drawString(font,title,18,9,0xff192833,false);
+        g.drawWordWrap(font,menu.info,11,33,238,0xff415561);
+        g.drawString(font,"Esc  关闭",11,imageHeight-16,0xff415561,false);
     }
 }

@@ -48,13 +48,13 @@ public final class PrintScreen extends AbstractContainerScreen<PrintMenu> {
     }
     @Override protected void renderBg(GuiGraphics g,float t,int x,int y){
         int l=leftPos,h=topPos;
-        g.fill(l,h,l+imageWidth,h+imageHeight,0xff284c60);
-        g.fill(l+1,h+1,l+imageWidth-1,h+imageHeight-1,0xffedf6f9);
-        g.fill(l+12,h+43,l+224,h+48,0xff83a4b6);
-        g.fill(l+12,h+43,l+12+212*menu.get(1)/Blueprint.SIZE,h+48,0xff107e93);
+        g.fill(l,h,l+imageWidth,h+imageHeight,0xff273b48);
+        g.fill(l+1,h+1,l+imageWidth-1,h+imageHeight-1,0xffedf0ef);
+        g.fill(l+12,h+43,l+224,h+48,0xff95a5ac);
+        g.fill(l+12,h+43,l+12+212*menu.get(1)/Blueprint.SIZE,h+48,0xff226584);
     }
     @Override protected void renderLabels(GuiGraphics g,int x,int y){
-        int mint=0xff00695e,white=0xff19394b,soft=0xff3c596b;
+        int mint=0xff00695e,white=0xff192833,soft=0xff415561;
         g.drawString(font,"穹轨折向阵  /  "+PHASE[menu.get(0)],12,12,white,false);
         g.drawString(font,"向"+FACE[menu.get(2)]+"展开 28 格",12,29,soft,false);
         g.drawString(font,menu.get(1)+" / "+Blueprint.SIZE,150,29,mint,false);

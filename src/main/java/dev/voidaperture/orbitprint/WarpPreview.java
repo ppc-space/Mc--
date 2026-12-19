@@ -70,6 +70,7 @@ public final class WarpPreview {
                 n.owner=p.getUUID();
                 n.turns=switch(p.getDirection()){case EAST->1;case SOUTH->2;case WEST->3;default->0;};
                 n.sync();
+                if(id==0&&p instanceof ServerPlayer sp)WarpPart.align(sp.serverLevel(),n,sp);
                 if(id==0)say(p,"朝"+n.forward().getName()+"放置。潜行空手右击查看一级组装图，四角摆放折跃基座，四边摆放折能导轨。");
             }
         }
@@ -85,6 +86,7 @@ public final class WarpPreview {
                 if(id==0){
                     var key=new CompoundTag();key.putString("Dim",w.dimension().location().toString());key.putLong("Pos",at.asLong());
                     p.getPersistentData().put(SELECT,key);
+                    WarpPart.align(p.serverLevel(),n,p);
                     if(n.stage==Stage.AIM)n.clearTarget();
                     if(!n.busy()&&n.stage!=Stage.STILL&&n.follow())n.clearTarget();
                     n.sync();WarpMenu.open(p,n);

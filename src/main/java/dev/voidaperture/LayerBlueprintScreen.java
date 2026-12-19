@@ -57,9 +57,9 @@ final class LayerBlueprintScreen extends AbstractContainerScreen<LayerBlueprintM
     }
     @Override protected void renderBg(GuiGraphics g,float f,int mx,int my){
         int l=leftPos,t=topPos;
-        g.fill(l,t,l+WIDTH,t+HEIGHT,0xff284c60);
-        g.fill(l+1,t+1,l+WIDTH-1,t+HEIGHT-1,0xffedf6f9);
-        g.fill(l+X-1,t+Y-1,l+X+SIZE*CELL+1,t+Y+SIZE*CELL+1,0xff83a4b6);
+        g.fill(l,t,l+WIDTH,t+HEIGHT,0xff273b48);
+        g.fill(l+1,t+1,l+WIDTH-1,t+HEIGHT-1,0xffedf0ef);
+        g.fill(l+X-1,t+Y-1,l+X+SIZE*CELL+1,t+Y+SIZE*CELL+1,0xff95a5ac);
         for(int i=0;i<SIZE*SIZE;i++){
             int x=l+X+i%SIZE*CELL,z=t+Y+i/SIZE*CELL;
             int word=menu.cell(i);
@@ -83,15 +83,15 @@ final class LayerBlueprintScreen extends AbstractContainerScreen<LayerBlueprintM
         }
     }
     @Override protected void renderLabels(GuiGraphics g,int mx,int my){
-        text(g,title,12,5,220,0xff19394b);
+        text(g,title,12,5,220,0xff192833);
         if(!menu.shown()){text(g,label("unavailable"),81,21,151,0xff994005);return;}
         text(g,label("layer",menu.level(),menu.total(),menu.y()),81,16,149,0xff005d89);
-        text(g,label("scope",label("kind."+menu.kind()),label("face."+menu.front())),81,27,151,0xff3c596b);
-        text(g,label("key"),KEY,39,96,0xff19394b);
+        text(g,label("scope",label("kind."+menu.kind()),label("face."+menu.front())),81,27,151,0xff415561);
+        text(g,label("key"),KEY,39,96,0xff192833);
         for(int i=0;i<LEGEND.length;i++){
             int y=51+i*12;
             g.fill(KEY,y,KEY+8,y+8,color(LEGEND[i]));
-            text(g,label("health."+key(LEGEND[i])),KEY+12,y,87,0xff19394b);
+            text(g,label("health."+key(LEGEND[i])),KEY+12,y,87,0xff192833);
         }
     }
     @Override public void render(GuiGraphics g,int mx,int my,float time){

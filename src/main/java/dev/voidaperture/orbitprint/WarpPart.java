@@ -2,6 +2,10 @@ package dev.voidaperture.orbitprint;
 
 import java.util.List;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.*;
@@ -18,18 +22,43 @@ import net.minecraftforge.registries.*;
 
 /** Structural parts contain no inventory, ticking entity or stored upgrade rights. */
 final class WarpPart extends Block {
+    private static final IntegerProperty TURN=IntegerProperty.create("turn",0,3);
     private final int type;
     private final VoxelShape shape;
     private WarpPart(int index){
-        super(Properties.of().strength(3.5f,40).noOcclusion().lightLevel(s->index==5?13:8)
+        super(Properties.of().strength(3.5f,40).noOcclusion().lightLevel(s->index==5?10:index==3?7:3)
             .pushReaction(PushReaction.BLOCK).sound(net.minecraft.world.level.block.SoundType.METAL));
+        registerDefaultState(defaultBlockState().setValue(TURN,0));
         type=index;
         shape=switch(index){
             case 0->box(0,0,0,16,16,16);
-            case 1->box(0,0,0,16,9,16);
-            case 5->Shapes.or(box(1,0,1,15,4,15),box(3,4,3,13,16,13));
-            default->Shapes.or(box(1,0,1,15,3,15),box(2,3,2,14,13,14),box(1,13,1,15,16,15));
+            case 1->box(0,0,0,16,10,16);
+            case 5->Shapes.or(box(1,0,1,15,8,15),box(2,8,2,14,16,14));
+            default->box(1,0,1,15,16,15);
         };
+    }
+    @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b){b.add(TURN);}
+    @Override public BlockState getStateForPlacement(BlockPlaceContext ctx){
+        var level=ctx.getLevel();var pos=ctx.getClickedPos();
+        for(var c:WarpUpgrade.PLAN){
+            if(c.part()!=type)continue;
+            var at=pos.offset(-c.x(),-c.y(),-c.z());
+            if(level.hasChunkAt(at)&&level.getBlockState(at).is(WarpPreview.DEVICES[0]))
+                return defaultBlockState().setValue(TURN,c.turn());
+        }
+        return defaultBlockState();
+    }
+    // Handles stations built core-last and saves from before directional housings.
+    static void align(ServerLevel level,WarpPreview.Node node,ServerPlayer owner){
+        int mask=WarpUpgrade.filled(level,node,owner);
+        for(int i=0;i<WarpUpgrade.PLAN.size();i++){
+            if((mask&(1<<i))==0)continue;
+            var c=WarpUpgrade.PLAN.get(i);
+            var pos=node.getBlockPos().offset(c.x(),c.y(),c.z());
+            var state=level.getBlockState(pos);
+            if(state.is(c.block())&&state.getValue(TURN)!=c.turn())
+                level.setBlock(pos,state.setValue(TURN,c.turn()),Block.UPDATE_CLIENTS);
+        }
     }
     static final WarpPart[] BLOCKS=new WarpPart[6];
     static void register(RegisterEvent event){

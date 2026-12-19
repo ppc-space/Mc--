@@ -19,7 +19,11 @@ final class WarpUpgrade {
         };
     }
     record Cell(int tier,int x,int y,int z,int part){
-        String name(){return NAMES[part];}
+        // The authored corner is NW, the authored rail faces north.
+        int turn(){
+            if(part==1)return z<0?0:x>0?1:z>0?2:3;
+            return z<0?(x<0?0:1):(x<0?3:2);
+        }
         Block block(){return WarpPart.BLOCKS[part];}
         boolean accepts(Block b){return b!=null&&b==block();}
     }

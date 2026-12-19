@@ -59,14 +59,14 @@ public final class WorkshopScreen extends AbstractContainerScreen<WorkshopMenu> 
         g.fill(leftPos+x,topPos+y,leftPos+x+w,topPos+y+h,c);
     }
     @Override protected void renderBg(GuiGraphics g,float t,int mx,int my){
-        rect(g,-1,-1,imageWidth+2,imageHeight+2,0xff107e93);
-        rect(g,0,0,imageWidth,imageHeight,0xffedf6f9);
-        rect(g,9,21,218,19,0xffcde1ea);
-        rect(g,9,134,218,1,0xff83a4b6);
+        rect(g,-1,-1,imageWidth+2,imageHeight+2,0xff226584);
+        rect(g,0,0,imageWidth,imageHeight,0xffedf0ef);
+        rect(g,9,21,218,19,0xffd6dfe1);
+        rect(g,9,134,218,1,0xff95a5ac);
         var parts=menu.inputs();
         for(var slot:menu.slots){
-            int color=slot.index==6?0xff107e93:slot.index<6&&slot.index>=parts.size()?0xffb7cdd9:0xff83a4b6;
-            rect(g,slot.x-1,slot.y-1,18,18,color);rect(g,slot.x,slot.y,16,16,0xffb7cdd9);
+            int color=slot.index==6?0xff226584:slot.index<6&&slot.index>=parts.size()?0xffbec9cd:0xff95a5ac;
+            rect(g,slot.x-1,slot.y-1,18,18,color);rect(g,slot.x,slot.y,16,16,0xffbec9cd);
         }
         for(int i=0;i<parts.size();i++){
             var s=parts.get(i).stack();int x=leftPos+13+i*25,y=topPos+45;
@@ -77,19 +77,19 @@ public final class WorkshopScreen extends AbstractContainerScreen<WorkshopMenu> 
         }
         int total=menu.generator()?400:Math.max(1,menu.value(4));
         int current=menu.generator()?menu.value(8):menu.value(3);
-        rect(g,10,88,216,4,0xff83a4b6);
-        rect(g,10,88,216*current/total,4,0xff107e93);
+        rect(g,10,88,216,4,0xff95a5ac);
+        rect(g,10,88,216*current/total,4,0xff226584);
     }
     @Override protected void renderLabels(GuiGraphics g,int mx,int my){
-        g.drawString(font,title,10,7,0xff19394b,false);
+        g.drawString(font,title,10,7,0xff192833,false);
         String right=menu.generator()?"输出上限 8 / 刻":"可用折能 "+(menu.value(7)&65535);
         g.drawString(font,right,226-font.width(right),7,0xff00695e,false);
         String name=menu.generator()?"折能燃料芯片  ·  每片 400 点":menu.job().output().stack().getHoverName().getString()+" ×"+menu.job().output().count()
             +"   "+(menu.value(1)+1)+"/"+menu.recipes().size();
         g.drawCenteredString(font,name,118,27,0xff994005);
         g.drawString(font,menu.generator()?"储能":"→",166,70,0xff00695e,false);
-        if(menu.generator())g.drawString(font,""+menu.value(8),199,70,0xff19394b,false);
-        g.drawCenteredString(font,(menu.value(11)&64)!=0?"开启":"关闭",217,145,(menu.value(11)&64)!=0?0xff00695e:0xff3c596b);
+        if(menu.generator())g.drawString(font,""+menu.value(8),199,70,0xff192833,false);
+        g.drawCenteredString(font,(menu.value(11)&64)!=0?"开启":"关闭",217,145,(menu.value(11)&64)!=0?0xff00695e:0xff415561);
         int count=menu.value(2);
         String state=STATE[Math.min(STATE.length-1,menu.value(6))]+(count<0?" · 连续":count>0?" ×"+count:"");
         String details=menu.generator()?"余燃 "+menu.value(3)+"  缓存 "+menu.value(8)+"/400":

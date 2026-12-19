@@ -25,19 +25,19 @@ final class ConditionerScreen extends AbstractContainerScreen<ConditionerMenu> {
         }
     }
     @Override protected void renderBg(GuiGraphics g,float tick,int x,int y) {
-        g.fill(leftPos,topPos,leftPos+imageWidth,topPos+imageHeight,0xff284c60);
-        g.fill(leftPos+2,topPos+2,leftPos+imageWidth-2,topPos+imageHeight-2,0xffedf6f9);
-        g.fill(leftPos+9,topPos+64,leftPos+imageWidth-9,topPos+72,0xff83a4b6);
+        g.fill(leftPos,topPos,leftPos+imageWidth,topPos+imageHeight,0xff273b48);
+        g.fill(leftPos+2,topPos+2,leftPos+imageWidth-2,topPos+imageHeight-2,0xffedf0ef);
+        g.fill(leftPos+9,topPos+64,leftPos+imageWidth-9,topPos+72,0xff95a5ac);
         int w=(imageWidth-18)*menu.progress()/ConditioningRecipe.TICKS;
         if(w>0) g.fill(leftPos+9,topPos+64,leftPos+9+w,topPos+72,0xff00695e);
     }
     @Override protected void renderLabels(GuiGraphics g,int x,int y) {
-        g.drawString(font,title,9,8,0xff19394b,false);
-        g.drawString(font,Component.translatable(KEY+"process_inputs"),9,29,0xff3c596b,false);
+        g.drawString(font,title,9,8,0xff192833,false);
+        g.drawString(font,Component.translatable(KEY+"process_inputs"),9,29,0xff415561,false);
         g.drawString(font,Component.translatable(KEY+menu.status()),9,48,0xff00695e,false);
         g.drawString(font,Component.translatable(KEY+menu.fuelStatus()),9,75,0xff994005,false);
         var progress=menu.ready()?"×"+menu.remaining():menu.progress()+"/"+ConditioningRecipe.TICKS;
-        g.drawString(font,progress,imageWidth-9-font.width(progress),48,0xff3c596b,false);
+        g.drawString(font,progress,imageWidth-9-font.width(progress),48,0xff415561,false);
     }
     @Override public void render(GuiGraphics g,int x,int y,float tick) {
         for(int i=0;i<controls.length;i++) controls[i].active=menu.suggests(i);

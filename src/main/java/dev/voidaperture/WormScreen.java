@@ -17,9 +17,9 @@ import static dev.voidaperture.WormMenu.*;
 
 final class WormScreen extends AbstractContainerScreen<WormMenu> {
     private static final int WIDTH = 308, HEIGHT = 224;
-    private static final int EDGE = 0xff284c60, PANEL = 0xfff7fcff, METAL = 0xffcde1ea,
-            STEEL = 0xff3c596b, BEVEL = 0xff83a4b6, TEXT = 0xff19394b, COPPER = 0xffeb973b,
-            MILD = 0xff3c596b, MINT = 0xff00695e, BLUE = 0xff005d89, ALERT = 0xff994005;
+    private static final int EDGE = 0xff273b48, PANEL = 0xfff6f7f6, METAL = 0xffd6dfe1,
+            STEEL = 0xff415561, BEVEL = 0xff95a5ac, TEXT = 0xff192833, COPPER = 0xffa87842,
+            MILD = 0xff415561, MINT = 0xff00695e, BLUE = 0xff005d89, ALERT = 0xff994005;
     private static final ResourceLocation ICON = ResourceLocation.fromNamespaceAndPath(
             VoidAperture.ID, "textures/aperture/anchor_idle.png");
     private static final int[] BX = {9,184,184,242,242,92,184,242,184,9,35,9,92,184};
@@ -122,7 +122,7 @@ final class WormScreen extends AbstractContainerScreen<WormMenu> {
     private void slotWell(GuiGraphics g, int x, int y, boolean active) {
         g.fill(x - 1, y - 1, x + 17, y + 17, 0xffffffff);
         g.fill(x - 1, y - 1, x + 16, y + 16, STEEL);
-        g.fill(x, y, x + 16, y + 16, active ? BEVEL : 0xff83a4b6);
+        g.fill(x, y, x + 16, y + 16, active ? BEVEL : 0xff95a5ac);
         if (!active) {
             g.fill(x + 5, y + 7, x + 11, y + 12, PANEL);
             g.fill(x + 6, y + 5, x + 10, y + 7, MILD);
@@ -150,10 +150,10 @@ final class WormScreen extends AbstractContainerScreen<WormMenu> {
             slotWell(g, x + STORE_X + i * 18, y + HOTBAR_Y, true);
         if (menu.selecting()) for (int i=0;i<36;i++) if (menu.selected(i)) {
             int sx=x+STORE_X+i%9*18-1, sy=y+(i<9?HOTBAR_Y:INV_Y+(i/9-1)*18)-1;
-            g.renderOutline(sx,sy,18,18,0xff107e93);
+            g.renderOutline(sx,sy,18,18,0xff226584);
         }
         if (inventory.selected >= 0 && inventory.selected < 9)
-            g.renderOutline(x + STORE_X - 1 + inventory.selected * 18, y + HOTBAR_Y - 1, 18, 18, 0xff107e93);
+            g.renderOutline(x + STORE_X - 1 + inventory.selected * 18, y + HOTBAR_Y - 1, 18, 18, 0xff226584);
     }
 
     private void channelHeader(GuiGraphics g, int y, boolean liquids) {
