@@ -269,6 +269,7 @@ final class Wormholes extends SavedData {
                 || !p.isAlive() || !p.getUUID().equals(a.owner) || !data.ready(level,a)
                 || !a.wall.equals(Surface.aim(p))) { note(p,"请对准自己的人工锚面"); return; }
         if (a.worm()) { note(p,"已升级，不重复消耗"); return; }
+        if (!a.wall.complete(level)) { note(p,"升级虫洞需要完整方块表面"); return; }
         var s = data.warehouse.station(a.wall.pos());
         if (!a.paused || a.peer != null || s != null && a.id.equals(s.anchor)) {
             note(p,"先暂停、解除原链接及货栈绑定，原物品保留"); return;

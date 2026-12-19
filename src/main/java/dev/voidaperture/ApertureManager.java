@@ -97,17 +97,21 @@ final class ApertureManager extends SavedData {
         if (a.peer == null) return null;
         Anchor b = find(a.peer);
         return b != null && a.id.equals(b.peer) && a.link.equals(b.link)
-                && Objects.equals(a.owner, b.owner) && a.source != b.source ? b : null;
+                && Objects.equals(a.owner, b.owner) && a.source != b.source && a.mode == b.mode ? b : null;
     }
     void disconnect(Anchor a, boolean broken) {
         Anchor b = peer(a);
         if (b != null) {
             b.link = b.peer = null;
+            b.mode = SupplyMode.BUFFER;
+            b.lastTransfer = b.delivered = 0;
             b.source = false;
             b.broken = broken;
             b.paused = true;
         }
         a.link = a.peer = null;
+        a.mode = SupplyMode.BUFFER;
+        a.lastTransfer = a.delivered = 0;
         a.source = false;
         a.paused = true;
         changed(a, b);

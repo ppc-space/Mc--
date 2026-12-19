@@ -14,6 +14,7 @@ final class AnchorMenu extends AbstractContainerMenu {
     private final long revision;
     private final DataSlot state = DataSlot.standalone();
     private final DataSlot actions = DataSlot.standalone();
+    private final DataSlot flow = DataSlot.standalone();
     AnchorMenu(int id, Inventory inv) { this(id, inv, null, null); }
     AnchorMenu(int id, Inventory inv, ServerLevel level, Anchor anchor) {
         super(VoidAperture.BUFFER.get(), id);
@@ -22,13 +23,14 @@ final class AnchorMenu extends AbstractContainerMenu {
         this.revision = anchor == null ? -1 : anchor.revision;
         SimpleContainer buffer = anchor == null ? new SimpleContainer(9) : anchor.buffer;
         for (int x = 0; x < 9; x++) addSlot(new Slot(buffer, x, 8 + x * 18, 41) {
-            @Override public boolean mayPlace(ItemStack stack) { return MachineBoundary.mayHaul(stack); }
+            @Override public boolean mayPlace(ItemStack stack) { return acceptsItems() && MachineBoundary.mayHaul(stack); }
         });
         for (int y = 0; y < 3; y++) for (int x = 0; x < 9; x++)
             addSlot(new Slot(inv, 9 + y * 9 + x, 8 + x * 18, 73 + 18 * y));
         for (int x = 0; x < 9; x++) addSlot(new Slot(inv, x, 8 + x * 18, 131));
         addDataSlot(state);
         addDataSlot(actions);
+        addDataSlot(flow);
         refresh();
     }
 
@@ -36,11 +38,17 @@ final class AnchorMenu extends AbstractContainerMenu {
     boolean synced() { return (actions.get() & 1) != 0; }
     boolean paused() { return (actions.get() & 2) != 0; }
     boolean linked() { return (actions.get() & 4) != 0; }
+    boolean source() { return (actions.get() & 8) != 0; }
+    SupplyMode mode() { return SupplyMode.values()[(actions.get()>>4)&3]; }
+    int recent() { return flow.get(); }
+    boolean acceptsItems(){return mode()==SupplyMode.BUFFER||mode()==SupplyMode.FEED&&source();}
     private void refresh() {
         if (level == null) return;
         var data = ApertureManager.get(level);
         state.set(Controls.state(level, data, anchor));
-        actions.set(1 | (anchor.paused ? 2 : 0) | (data.peer(anchor) != null ? 4 : 0));
+        actions.set(1 | (anchor.paused ? 2 : 0) | (data.peer(anchor) != null ? 4 : 0)
+                | (anchor.source?8:0) | anchor.mode.ordinal()<<4);
+        flow.set(MachineLink.recent(anchor,level.getGameTime()));
     }
     @Override public void broadcastChanges() {
         refresh();
@@ -53,7 +61,16 @@ final class AnchorMenu extends AbstractContainerMenu {
                 && level.mayInteract(p, anchor.wall.pos()) && ApertureManager.get(level).ready(level, anchor);
     }
     @Override public boolean clickMenuButton(Player p, int id) {
-        if (id < 0 || id > 2 || !(p instanceof ServerPlayer sp) || !stillValid(p)) return false;
+        if (id < 0 || id > 3 || !(p instanceof ServerPlayer sp) || !stillValid(p)) return false;
+        if(id==3){
+            if(!getCarried().isEmpty()||!linked())return false;
+            Controls.execute(sp,anchor,"mode");
+            if(revision!=anchor.revision){
+                sp.closeContainer();
+                Controls.execute(sp,anchor,"open");
+            }
+            return true;
+        }
         String name = id == 0 ? "link" : id == 1 ? (anchor.paused ? "resume" : "pause") : "unlink";
         sp.closeContainer();
         Controls.execute(sp, anchor, name);
@@ -67,7 +84,7 @@ final class AnchorMenu extends AbstractContainerMenu {
         Slot slot = getSlot(index);
         if (!slot.hasItem()) return ItemStack.EMPTY;
         ItemStack stack = slot.getItem(), original = stack.copy();
-        if (index >= 9 && !MachineBoundary.mayHaul(stack)) return ItemStack.EMPTY;
+        if (index >= 9 && (!acceptsItems() || !MachineBoundary.mayHaul(stack))) return ItemStack.EMPTY;
         boolean moved = index < 9 ? moveItemStackTo(stack, 9, 45, true) : moveItemStackTo(stack, 0, 9, false);
         if (!moved) return ItemStack.EMPTY;
         if (stack.isEmpty()) slot.set(ItemStack.EMPTY);

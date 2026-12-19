@@ -30,7 +30,7 @@ public final class Client {
 
     static final class BufferScreen extends AbstractContainerScreen<AnchorMenu> {
         static final ResourceLocation PANEL = ResourceLocation.fromNamespaceAndPath(VoidAperture.ID, "textures/gui/container/aperture_anchor.png");
-        private final Button[] actions = new Button[3];
+        private final Button[] actions = new Button[4];
         BufferScreen(AnchorMenu menu, Inventory inventory, Component title) {
             super(menu, inventory, title);
             imageHeight = 156;
@@ -45,6 +45,9 @@ public final class Client {
                         btn -> minecraft.gameMode.handleInventoryButtonClick(menu.containerId, action))
                         .bounds(leftPos + 73 + i * 32, topPos + 3, 31, 15).build());
             }
+            actions[3]=addRenderableWidget(Button.builder(Component.literal("仓储"),
+                    btn->minecraft.gameMode.handleInventoryButtonClick(menu.containerId,3))
+                    .bounds(leftPos+28,topPos+20,70,16).build());
         }
         @Override protected void renderBg(GuiGraphics g, float partial, int x, int y) {
             g.blit(PANEL, leftPos, topPos, 0, 0, 176, 156);
@@ -61,14 +64,12 @@ public final class Client {
             int textX = leftPos + 164 - w;
             sprite(g, key, textX - 10, topPos + 24, 8, 8);
             g.drawString(font, status, textX, topPos + 24, 0xffe5eef7, false);
-            if (menu.synced() && (state == 1 || state == 2)) {
-                String from = state == 1 ? "本端" : "对端";
-                String to = state == 2 ? "本端" : "对端";
-                g.drawString(font, font.plainSubstrByWidth(from, 25), leftPos + 27, topPos + 24, 0xffe5eef7, false);
-                sprite(g, "direction", leftPos + 54, topPos + 25, 12, 7);
-                g.drawString(font, font.plainSubstrByWidth(to, 27), leftPos + 69, topPos + 24, 0xffe5eef7, false);
-            } else if (menu.synced() && menu.paused() && !menu.linked()) {
-                g.drawString(font, "已暂停", leftPos + 27, topPos + 24, 0xffe5eef7, false);
+            if(menu.mode()!=SupplyMode.BUFFER){
+                String line=menu.paused()?"已暂停":state==5?"等待加载":menu.recent()>0?
+                        "上次 "+menu.recent()+(menu.mode()==SupplyMode.POWER?" 点":" 件"):"等待需求";
+                g.drawString(font,line,leftPos+62,topPos+62,0xff333340,false);
+                if(!menu.acceptsItems())for(int i=0;i<9;i++)if(!menu.getSlot(i).hasItem())
+                    g.fill(leftPos+8+i*18,topPos+41,leftPos+24+i*18,topPos+57,0x660c1824);
             }
             int used = 0;
             for (int i = 0; i < 9; i++) if (menu.getSlot(i).hasItem()) used++;
@@ -83,9 +84,27 @@ public final class Client {
             actions[1].active = menu.synced() && (!menu.paused() || menu.linked());
             actions[1].setMessage(Component.literal(menu.paused() && menu.linked() ? "恢复" : "暂停"));
             actions[2].active = menu.synced() && menu.linked() && menu.paused();
+            actions[3].active=menu.synced()&&menu.linked()&&menu.state()!=5&&menu.getCarried().isEmpty();
+            var mode=menu.mode();
+            String tone=mode==SupplyMode.POWER?"§e":mode==SupplyMode.FEED?"§a":"§b";
+            actions[3].setMessage(Component.literal(menu.linked()?tone+mode.label+" §f"+(menu.source()?"发 →":"→ 收"):"自动识别"));
             renderBackground(g);
             super.render(g, x, y, partial);
             renderTooltip(g, x, y);
+            if(actions[3].isHovered()){
+                String hint=switch(mode){
+                    case BUFFER->"两端九格仓之间每秒传送 8 件";
+                    case FEED->"按接收机订单补料，每秒最多 8 件";
+                    case POWER->"向储能设备或有材料的运行中机器送能";
+                };
+                String help=!menu.linked()?"在发送端和接收端依次点配对":switch(mode){
+                    case BUFFER->"点击切换此连接支持的模式";
+                    case FEED->"从发送仓、单箱、木桶或机器成品槽取料";
+                    case POWER->"发电机须启用挂洞面的自动送能";
+                };
+                g.renderComponentTooltip(font,java.util.List.of(Component.literal(hint),Component.literal(help),
+                    Component.literal("§7同维度 256 格 · 两端需加载")),x,y);
+            }
         }
     }
 }

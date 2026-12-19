@@ -8,7 +8,54 @@ import dev.voidaperture.orbit.OrbitOrders.Rule;
 public final class IndustryCheck {
     private static int n;
     static void require(boolean ok,String msg){if(!ok)throw new AssertionError(msg);n++;}
+    private static void machineLinks(){
+        var power=SupplyMode.POWER;
+        var feed=SupplyMode.FEED;
+        var buffer=SupplyMode.BUFFER;
+        require(SupplyMode.preferred(true,true,true)==power,"power first for banks and generators");
+        require(SupplyMode.preferred(false,true,true)==feed,"materials into workshop");
+        require(SupplyMode.preferred(false,false,false)==buffer,"old buffer");
+        require(power.next(true,true)==buffer&&buffer.next(true,true)==feed&&feed.next(true,true)==power,"mode cycle");
+        require(buffer.next(true,false)==power&&buffer.next(false,false)==buffer,"skip incompatible modes");
+        for(int i=0;i<=64;i++)for(int count:new int[]{0,1,4,16,64})for(int per:new int[]{1,3,8,16}){
+            int requested=SupplyMode.request(per,count,false,i,Rules.BATCH);
+            require(requested==Math.min(8,Math.max(0,Math.min(64,count*per)-i)),"finite feed cap");
+            require(SupplyMode.request(per,count,true,i,Rules.BATCH)==Math.min(8,64-i),"continuous feed cap");
+        }
+        var machine=new FoldEnergyBalance(SupplyMode.CAPACITY);
+        var nearby=new FoldEnergyBalance(800);
+        for(int i=0;i<=800;i++){
+            machine.restore(i);
+            nearby.restore(800-i);
+            require(!machine.payWithBackup(800,nearby::payFor,()->false)&&machine.amount()==i&&nearby.amount()==800-i,
+                    "failed work restores both balances");
+            require(!machine.payWithBackup(801,nearby::payFor,()->{throw new AssertionError("underfunded");})
+                    &&machine.amount()==i&&nearby.amount()==800-i,"underfunded operation");
+            require(machine.payWithBackup(800,nearby::payFor,()->true)&&machine.amount()==0&&nearby.amount()==0,"combined payment");
+        }
+        require(machine.payWithBackup(0,nearby::payFor,()->true),"manual press");
+        var gen=new FoldGeneratorBudget();
+        gen.running(true);gen.queue(2,k->k);
+        for(int i=0;i<100;i++){
+            gen.generate(true);
+            int moved=gen.emit(true,8,amount->{
+                int remote=machine.accept(Math.min(amount,Math.max(0,12-machine.amount())));
+                return remote+nearby.accept(amount-remote);
+            });
+            require(moved==8&&machine.amount()+nearby.amount()==8*(i+1),"no double emission");
+        }
+        require(machine.amount()==12&&nearby.amount()==788,"partial demand then adjacent fallback");
+        for(int i=0;i<5;i++)require(nearby.transferTo(machine,SupplyMode.BANK_BATCH)==(i==4?148:160),"bounded bank route");
+        require(machine.amount()==800&&nearby.amount()==0&&machine.transferTo(machine,160)==0,"no self charge");
+        nearby.accept(20);
+        require(nearby.transferTo(machine,160)==0&&nearby.amount()==20,"full receiver");
+        for(int style=1;style<=16;style++){
+            var decal=new Visuals.Decal(null,style);
+            require(decal.base()==(style-1)%4+1&&decal.worm()==(style>=5&&style<=8),"decal families");
+        }
+    }
     public static void main(String[] args){
+        machineLinks();
         var faces=new OutputSettings();
         for(int mask=0;mask<=127;mask++){
             faces.restore(mask);
@@ -63,6 +110,6 @@ public final class IndustryCheck {
         require(restored.repeat(Arm.E,"minecraft:iron_ingot",0),"repeat after reload");
         require(restored.rule(Arm.E).remaining()==6&&restored.rule(Arm.E).budget()==180,"order values");
         require(!restored.repeat(Arm.E,"minecraft:iron_ingot",0),"do not overwrite pending work");
-        System.out.println("Industry catalog, auto-output, metering, fuel and repeat orders: "+n+" checks passed");
+        System.out.println("Industry catalog, machine links, auto-output, metering, fuel and repeat orders: "+n+" checks passed");
     }
 }

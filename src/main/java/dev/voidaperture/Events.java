@@ -54,6 +54,10 @@ public final class Events {
     }
     @SubscribeEvent public static void tooltip(ItemTooltipEvent e) {
         var stack = e.getItemStack();
+        if(stack.is(VoidAperture.PORTABLE.get())){
+            e.getToolTip().add(Component.literal("贴在方块表面，空手右击配对 · 先发送后接收"));
+            e.getToolTip().add(Component.literal("仓储 / 供料 / 折能 · 同维度 256 格 · 每面独立"));
+        }
         if(stack.is(WarehouseBlocks.PORT.get().asItem()))
             e.getToolTip().add(Component.literal("主手持红石粉，潜行右击出货口切换自动弹出"));
         if (stack.is(VoidAperture.WORM_VIAL.get())) {

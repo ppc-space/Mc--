@@ -32,7 +32,7 @@ final class Controls {
         Anchor b = data.peer(a);
         if (b == null) return 4;
         if (!b.wall.loaded(l)) return 5;
-        if (a.source && !a.buffer.isEmpty()) {
+        if (a.mode==SupplyMode.BUFFER && a.source && !a.buffer.isEmpty()) {
             for (int i = 0; i < 9; i++) {
                 ItemStack src = a.buffer.getItem(i);
                 if (!src.isEmpty() && b.buffer.canAddItem(src)) return 1;
@@ -43,7 +43,7 @@ final class Controls {
     }
 
     static void register(LiteralArgumentBuilder<CommandSourceStack> va) {
-        for (String op : List.of("open", "link", "pause", "resume", "unlink", "status"))
+        for (String op : List.of("open", "link", "pause", "resume", "unlink", "status", "mode"))
             va.then(literal(op).executes(c -> {
                 var p = c.getSource().getPlayerOrException();
                 var data = ApertureManager.get(p.serverLevel());
@@ -105,9 +105,14 @@ final class Controls {
             if (p.isShiftKeyDown()) Wormholes.action(p, a, hand.is(net.minecraft.world.item.Items.BUCKET) ? 7 : 6);
             else execute(p,a,"open");
         } else if (hand.is(PORTABLE.get()) || hand.is(WORM_PORTABLE.get())) {
-            if (!p.mayBuild() || !s.complete(level) || a != null) {
+            if (!p.mayBuild() || !s.mountable(level,hand.is(PORTABLE.get())) || a != null) {
                 Gate.note(p, "不可布置：面已占用、非完整方块或没有权限");
                 return;
+            }
+            var state=level.getBlockState(s.pos());
+            if(state.is(Blocks.CHEST)&&state.getValue(net.minecraft.world.level.block.ChestBlock.TYPE)
+                    !=net.minecraft.world.level.block.state.properties.ChestType.SINGLE){
+                Gate.note(p,"请使用普通单箱或木桶");return;
             }
             if (OrbitMachine.claimed(level,s.pos())) {
                 Gate.note(p, "不可布置：穹轨折向阵已认领该格");
@@ -131,7 +136,7 @@ final class Controls {
                 Wormholes.create(level, data, created, portableTier);
             if (!p.isCreative()) hand.shrink(1);
             LOG.info("attach id={} owner={} dim={} {}", created.id, created.owner, level.dimension().location(), s);
-            Gate.note(p, "已挂锚 · 空手右击管理");
+            Gate.note(p, "已挂锚 · 空手右击管理 · 先配发送端，再配接收端");
         } else execute(p, a, hand.is(KEY.get()) ? "remove" : "open");
     }
 
@@ -141,7 +146,7 @@ final class Controls {
         if (data.locked()) return note(p, "锚点数据已锁定，请检查存档");
         if (p.isSpectator() || !p.isAlive() || a == null || !p.getUUID().equals(a.owner) ||
                 !data.ready(level, a) || !level.mayInteract(p, a.wall.pos())) return note(p, "请对准自己的有效锚点");
-        if (a.worm()) return Wormholes.execute(p, a, op);
+        if (a.worm()) return op.equals("mode")?note(p,"升级虫洞使用独立的物品和流体通道"):Wormholes.execute(p, a, op);
         Anchor b = data.peer(a);
         switch (op) {
             case "open" -> {
@@ -150,7 +155,7 @@ final class Controls {
                 return 1;
             }
             case "status" -> {
-                return note(p, LABELS[state(level, data, a)] + " · " + level.dimension().location() + " " + a.wall +
+                return note(p, a.mode.label+" · "+LABELS[state(level, data, a)] + " · " + level.dimension().location() + " " + a.wall +
                         " · " + a.id + " v" + a.revision + " · " + Freight.quantity(a.buffer) + " 件 · 连接 " + a.link +
                         (b == null ? "" : " 对端 " + b.id + " loaded=" + b.wall.loaded(level)));
             }
@@ -165,8 +170,20 @@ final class Controls {
                 if (!data.ready(level, source) || source == a || source.worm() || source.peer != null || !p.getUUID().equals(source.owner) ||
                         !level.mayInteract(p, source.wall.pos()) || source.wall.pos().distSqr(a.wall.pos()) > Rules.RANGE * Rules.RANGE)
                     return note(p, "配对失败：同维 256 格内、两端需加载、不同且空闲");
+                var mode=p.mayBuild()?MachineLink.choose(level,data,source,a,false):SupplyMode.BUFFER;
                 data.connect(source, a);
-                return note(p, "已单向连接：先选端 → 此处，每 20 刻最多 8 件");
+                if(mode!=SupplyMode.BUFFER)MachineLink.configure(data,source,a,mode);
+                return note(p, "发送端 → 此处 · "+mode.label+"模式 · 空手右击可切换");
+            }
+            case "mode" -> {
+                if(!p.mayBuild()||b==null||!data.ready(level,b)||!level.mayInteract(p,b.wall.pos()))
+                    return note(p,"请先配对，确保两端已加载且有操作权限");
+                var from=a.source?a:b;
+                var to=a.source?b:a;
+                var mode=MachineLink.choose(level,data,from,to,true);
+                if(mode==a.mode)return note(p,"此连接仅支持仓储。请检查设备归属、接收端类型和货栈绑定");
+                MachineLink.configure(data,from,to,mode);
+                return note(p,"两端已切换为"+mode.label+"模式");
             }
             case "pause", "resume" -> {
                 boolean pause = op.equals("pause");

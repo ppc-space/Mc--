@@ -39,7 +39,7 @@ import net.minecraftforge.registries.DeferredRegister;
 import net.minecraftforge.registries.ForgeRegistries;
 import net.minecraftforge.registries.RegistryObject;
 
-/** The initial recovered energy cut. Adjacent, server-owned supplies only; remote delivery is not enabled. */
+/** Server-owned balances. Remote delivery uses the same generator output budget as adjacent deposits. */
 @Mod.EventBusSubscriber(modid=VoidAperture.ID)
 public final class FoldEnergy {
     private FoldEnergy() {}
@@ -108,6 +108,12 @@ public final class FoldEnergy {
         }
         return best;
     }
+    static Bank linkBank(ServerLevel level,Anchor anchor){
+        BlockPos p=anchor.wall.pos();
+        if(!validConsumer(level,p,anchor.owner))return null;
+        var bank=bankAt(level,p);
+        return validSupply(level,p,bank,anchor.owner)?bank:null;
+    }
     public static int availableAt(ServerLevel level, BlockPos target, UUID owner) {
         var bank = source(level,target,owner,1);
         return bank == null ? 0 : bank.balance.amount();
@@ -115,6 +121,15 @@ public final class FoldEnergy {
     static int deposit(ServerLevel world,BlockPos generator,UUID owner,int offered,int faces){
         if(faces==0||offered<=0||!FoldWorldProfile.industry(world)||!validConsumer(world,generator,owner))return 0;
         int sent=0;
+        var data=ApertureManager.get(world);
+        // Rotate the first remote face so a persistently empty bank cannot starve another machine.
+        var sides=Direction.values();
+        if(!data.locked())for(int i=0;i<sides.length;i++){
+            Direction side=sides[Math.floorMod(world.getGameTime()+i,sides.length)];
+            if((faces&(1<<side.get3DDataValue()))==0)continue;
+            sent+=MachineLink.emit(world,data,generator,side,owner,offered-sent);
+            if(sent==offered)return sent;
+        }
         for(Direction side:Direction.values()){
             if((faces&(1<<side.get3DDataValue()))==0)continue;
             BlockPos at=generator.relative(side);
@@ -171,6 +186,13 @@ public final class FoldEnergy {
     }
     @SubscribeEvent public static void preventNonemptyBreak(BlockEvent.BreakEvent e) {
         if (!(e.getLevel() instanceof ServerLevel level)) return;
+        if(e.getState().getBlock() instanceof Workshop.Device&&level.getBlockEntity(e.getPos()) instanceof Workshop machine
+                &&machine.received.amount()>0&&!e.getPlayer().isShiftKeyDown()){
+            e.setCanceled(true);
+            e.getPlayer().displayClientMessage(Component.literal("机器还有 "+machine.received.amount()
+                +" 点折能 · 暂停后用能匣取回，或潜行拆除并放弃余量"),true);
+            return;
+        }
         if (!(e.getState().getBlock() instanceof Device)) return;
         var node = bankAt(level,e.getPos());
         if (node != null && (node.frozen || node.owner == null ||
@@ -178,6 +200,17 @@ public final class FoldEnergy {
             e.setCanceled(true);
             if (e.getPlayer() instanceof ServerPlayer p) note(p,"break_lock");
         }
+    }
+    static boolean drainMachine(ServerLevel level,ServerPlayer p,Workshop machine,ItemStack stack){
+        if(!stack.is(CELL.get())||machine.generator())return false;
+        if(!permitted(level,machine.getBlockPos(),p)||!machine.canUse(p)||!validCell(stack)){
+            note(p,"denied");return true;
+        }
+        var result=FoldCellLedger.get(level).move(p.getUUID(),cellID(stack),machine.received,false);
+        if(result.denied()){note(p,"denied");return true;}
+        if(result.moved()>0){setCellID(stack,result.handle());machine.setChanged();}
+        note(p,"cell_and_bank",result.units(),CELL_CAP,machine.received.amount(),SupplyMode.CAPACITY);
+        return true;
     }
     private static final class CellItem extends Item {
         CellItem(){super(new Item.Properties().stacksTo(1));}
@@ -256,7 +289,7 @@ public final class FoldEnergy {
         }
     }
 
-    private static final class Bank extends BlockEntity {
+    static final class Bank extends BlockEntity {
         final FoldEnergyBalance balance;
         UUID owner;
         long lastCrank = -CRANK_INTERVAL;

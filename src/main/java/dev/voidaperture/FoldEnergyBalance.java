@@ -37,6 +37,16 @@ final class FoldEnergyBalance {
         amount -= sent;
         return sent;
     }
+    interface Backup {boolean pay(int cost,BooleanSupplier work);}
+    /** Reserve the machine's received power first. A failed local debit or job restores both balances. */
+    boolean payWithBackup(int cost,Backup backup,BooleanSupplier work){
+        if(paying||cost<0)return false;
+        if(cost==0)return work.getAsBoolean();
+        int local=Math.min(amount,cost);
+        if(local==0)return backup.pay(cost,work);
+        if(local==cost)return payFor(cost,work);
+        return payFor(local,()->backup.pay(cost-local,work));
+    }
     /** The callback must be part of this server-thread transaction and must not mutate on false. */
     boolean payFor(int cost, BooleanSupplier work) {
         if (paying || cost <= 0 || cost > amount) return false;

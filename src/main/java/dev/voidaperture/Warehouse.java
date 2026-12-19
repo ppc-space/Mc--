@@ -58,7 +58,7 @@ final class Warehouse {
             enabled = false;
         }
         boolean matches(Anchor a) {
-            return formed && a != null && owner.equals(a.owner) && back.equals(a.wall) && a.id.equals(anchor)
+            return formed && a != null && a.mode==SupplyMode.BUFFER && owner.equals(a.owner) && back.equals(a.wall) && a.id.equals(anchor)
                     && link != null && link.equals(a.link);
         }
         void updated() {
@@ -305,6 +305,7 @@ final class Warehouse {
                     if (!s.formed) return fail(p,"请先检查成型");
                     if (local == null || !s.owner.equals(local.owner) || !data.ready(level, local))
                         return fail(p,"请在上层后中框架背面挂自己的便携洞");
+                    if (local.mode!=SupplyMode.BUFFER) return fail(p,"请先将便携洞切换为仓储模式");
                     Anchor b = data.peer(local);
                     if (b == null || !level.mayInteract(p, b.wall.pos()) ||
                             s.back.pos().distSqr(b.wall.pos()) > Rules.RANGE * Rules.RANGE)

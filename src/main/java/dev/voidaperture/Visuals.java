@@ -14,7 +14,11 @@ import net.minecraftforge.network.simple.SimpleChannel;
 
 /** S2C-only visible geometry: no owner, inventory, other endpoint or action parameters. */
 final class Visuals {
-    record Decal(Surface wall, int style) {}
+    // Four visual states per family: ordinary, upgraded, feed, power. Natural remains zero.
+    record Decal(Surface wall, int style) {
+        boolean worm(){return style>=5&&style<=8;}
+        int base(){return style==0?0:1+(style-1)%4;}
+    }
     record Snapshot(ResourceLocation dimension, List<Decal> faces, List<BlockPos> gates) {
         void encode(FriendlyByteBuf out) {
             out.writeResourceLocation(dimension);
@@ -35,7 +39,7 @@ final class Visuals {
             for (int i = 0; i < count; i++) {
                 Surface wall = new Surface(in.readBlockPos(), in.readEnum(net.minecraft.core.Direction.class));
                 int style = in.readUnsignedByte();
-                if (style > 8) throw new IllegalArgumentException("Snapshot style");
+                if (style > 16) throw new IllegalArgumentException("Snapshot style");
                 faces.add(new Decal(wall, style));
             }
             int size=in.readVarInt();
@@ -47,7 +51,7 @@ final class Visuals {
     }
     private static final int MAX = 512;
     private static final int MAX_GATES = 32;
-    private static final String VERSION = "v2.i2";
+    private static final String VERSION = "v2.i3";
     private static final SimpleChannel NET = NetworkRegistry.ChannelBuilder
             .named(ResourceLocation.fromNamespaceAndPath(VoidAperture.ID, "decals"))
             .networkProtocolVersion(() -> VERSION).clientAcceptedVersions(VERSION::equals)
@@ -84,7 +88,8 @@ final class Visuals {
                     case 4 -> 4;
                     default -> 3;
                 };
-                faces.add(new Decal(a.wall, a.worm() ? style + 4 : style));
+                int family=a.worm()?4:a.mode==SupplyMode.FEED?8:a.mode==SupplyMode.POWER?12:0;
+                faces.add(new Decal(a.wall,style+family));
             });
             faces.sort(Comparator.comparingDouble(a -> p.distanceToSqr(net.minecraft.world.phys.Vec3.atCenterOf(a.wall.pos()))));
             var gates=new ArrayList<BlockPos>();

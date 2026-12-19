@@ -99,7 +99,9 @@ public final class WorkshopScreen extends AbstractContainerScreen<WorkshopMenu> 
     }
     @Override public void render(GuiGraphics g,int x,int y,float partial){
         update();renderBackground(g);super.render(g,x,y,partial);renderTooltip(g,x,y);
-        if(buttons[9].isHovered())g.renderTooltip(font,Component.literal(menu.generator()?"自动送能至相邻同主储能设备":"自动弹出成品至相邻容器，+ 表示启用该面"),x,y);
+        if(buttons[9].isHovered())g.renderTooltip(font,Component.literal(menu.generator()?"向折能洞或相邻同主储能设备送能":"自动弹出至供料洞或相邻容器，+ 表示启用该面"),x,y);
+        if(!menu.generator()&&x>=leftPos+124&&x<leftPos+230&&y>=topPos+4&&y<topPos+19)
+            g.renderTooltip(font,Component.literal("机器折能缓存 "+menu.value(8)+" / 800 · 持空能匣右击机器取回余量"),x,y);
         for(int i=0;i<6;i++)if(buttons[10+i].isHovered())
             g.renderTooltip(font,Component.literal("切换"+SIDES[i]+"面输出，方向按世界坐标"),x,y);
         if(y>=topPos+44&&y<topPos+62){

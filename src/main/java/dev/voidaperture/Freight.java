@@ -43,7 +43,12 @@ final class Freight {
     }
 
     static void tick(ServerLevel level, ApertureManager data, Anchor a) {
-        if (a.natural() || !a.source || a.paused || a.buffer.isEmpty()) return;
+        if (a.natural() || a.worm() || !a.source || a.paused) return;
+        if (a.mode != SupplyMode.BUFFER) {
+            MachineLink.tick(level,data,a);
+            return;
+        }
+        if (a.buffer.isEmpty()) return;
         Anchor b = data.peer(a);
         if (!data.ready(level, b) || b.paused || a.wall.pos().distSqr(b.wall.pos()) > Rules.RANGE * Rules.RANGE) return;
         int beforeA = quantity(a.buffer), beforeB = quantity(b.buffer);

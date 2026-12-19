@@ -28,10 +28,14 @@ record Surface(BlockPos pos, Direction face) {
         return level.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4) != null;
     }
     boolean complete(ServerLevel level) {
+        return mountable(level,false);
+    }
+    boolean mountable(ServerLevel level,boolean portable) {
         if (!MachineBoundary.permits(level,pos) || !loaded(level) || !level.getWorldBorder().isWithinBounds(pos)) return false;
         var state = level.getBlockState(pos);
         if (dev.voidaperture.projection.ProjectionRules.isImage(state)) return false;
-        return state.isCollisionShapeFullBlock(level, pos) && state.getFluidState().isEmpty();
+        return state.getFluidState().isEmpty() && (state.isCollisionShapeFullBlock(level, pos)
+                || portable && state.is(net.minecraft.world.level.block.Blocks.CHEST));
     }
     static Surface aim(ServerPlayer player) {
         var hit = player.pick(Math.min(5, player.getBlockReach()), 1, false);

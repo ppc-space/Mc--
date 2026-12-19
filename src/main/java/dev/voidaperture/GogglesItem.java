@@ -63,7 +63,7 @@ final class GogglesItem extends ArmorItem {
         if (a == null || !data.ready(l, a)) return;
         if (!a.natural()) {
             if (wearing && p.getUUID().equals(a.owner))
-                Gate.note(p, "窥 · " + Controls.LABELS[Controls.state(l, data, a)] + " · 空手右击管理");
+                Gate.note(p, "窥 · " + (a.worm()?"虫洞":a.mode.label) + " · " + Controls.LABELS[Controls.state(l, data, a)] + " · 空手右击管理");
             return;
         }
         if (!l.mayInteract(p, a.wall.pos()) || !l.mayInteract(p, a.wall.pos().above())) return;

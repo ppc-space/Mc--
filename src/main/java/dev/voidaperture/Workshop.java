@@ -49,6 +49,7 @@ final class Workshop extends BlockEntity {
             if(player instanceof ServerPlayer p&&l.getBlockEntity(pos) instanceof Workshop m){
                 if(!active(l))p.displayClientMessage(Component.literal("当前为旧配方。管理员可用 /va energy industry 预览升级。"),false);
                 else if(!m.canUse(p))p.displayClientMessage(Component.literal("仅放置者可操作此设备"),true);
+                else if(FoldEnergy.drainMachine(p.serverLevel(),p,m,p.getMainHandItem()))return InteractionResult.CONSUME;
                 else p.openMenu(new SimpleMenuProvider((i,inv,user)->new WorkshopMenu(i,inv,m),getName()));
             }
             return InteractionResult.sidedSuccess(l.isClientSide);
@@ -71,6 +72,7 @@ final class Workshop extends BlockEntity {
     int selected,queued,progress,status,energy;
     boolean paused,boost,continuous,retired;
     private FoldGeneratorBudget generator=new FoldGeneratorBudget();
+    final FoldEnergyBalance received=new FoldEnergyBalance(SupplyMode.CAPACITY);
     final ItemStackHandler slots=new ItemStackHandler(SIZE){
         @Override protected void onContentsChanged(int index){setChanged();}
         @Override public boolean isItemValid(int index,ItemStack stack){
@@ -91,6 +93,22 @@ final class Workshop extends BlockEntity {
         return i<job().inputs().size()&&job().inputs().get(i).accepts(s);
     }
     boolean working(){return continuous||queued>0;}
+    int powerDemand(){
+        if(generator()||!working()||paused||!ready(job())||!outputFits(job().output().stack()))return 0;
+        int wanted=PRESS.equals(device.id)?4:job().energy();
+        return Math.max(0,wanted-received.amount());
+    }
+    int feed(ItemStack offered,int limit){
+        if(paused||!working()||offered.isEmpty()||limit<=0)return 0;
+        for(int i=0;i<OUT;i++){
+            if(!accepts(i,offered))continue;
+            int each=generator()?1:job().inputs().get(i).count();
+            int n=SupplyMode.request(each,queued,continuous,slots.getStackInSlot(i).getCount(),Math.min(offered.getCount(),limit));
+            if(n<=0)return 0;
+            return n-slots.insertItem(i,offered.copyWithCount(n),false).getCount();
+        }
+        return 0;
+    }
     boolean emptyInputs(){for(int i=0;i<OUT;i++)if(!slots.getStackInSlot(i).isEmpty())return false;return true;}
     boolean control(int action){
         if(action>=9&&action<=15)output.toggle(action==9?6:action-10);
@@ -124,7 +142,7 @@ final class Workshop extends BlockEntity {
             case 5->cost();
             case 6->status;
             case 7->energy&65535;
-            case 8->g.stored();
+            case 8->generator()?g.stored():received.amount();
             case 9->paused?1:0;
             case 10->emptyInputs()?1:0;
             case 11->output.bits();
@@ -155,7 +173,7 @@ final class Workshop extends BlockEntity {
     private void step(ServerLevel w){
         if(retired||owner==null||!active(w)||!MachineBoundary.permits(w,worldPosition)){status=6;return;}
         if((w.getGameTime()+worldPosition.asLong())%10==0){
-            energy=FoldEnergy.availableAt(w,worldPosition,owner);
+            energy=received.amount()+FoldEnergy.availableAt(w,worldPosition,owner);
             if(!generator()&&!slots.getStackInSlot(OUT).isEmpty()){
                 output.next(i->{
                     int sent=AutoOutput.send(w,worldPosition,Direction.from3DDataValue(i),slots.getStackInSlot(OUT));
@@ -172,7 +190,7 @@ final class Workshop extends BlockEntity {
         var result=j.output().stack();
         if(!outputFits(result)){status=3;return;}
         if(j.fuel()&&!FoldFuelPolicy.permitsIndustry(w)){status=7;return;}
-        energy=FoldEnergy.availableAt(w,worldPosition,owner);
+        energy=received.amount()+FoldEnergy.availableAt(w,worldPosition,owner);
         if(progress==0)boost=PRESS.equals(device.id)&&energy>=4;
         if(energy<cost()){
             if(boost){progress*=2;boost=false;}
@@ -180,7 +198,8 @@ final class Workshop extends BlockEntity {
         }
         status=1;
         if(progress+1<ticks()){progress++;setChanged();return;}
-        boolean ok=cost()==0?commit(j,result):FoldEnergy.tryWork(w,worldPosition,owner,cost(),()->commit(j,result));
+        boolean ok=received.payWithBackup(cost(),
+            (rest,work)->FoldEnergy.tryWork(w,worldPosition,owner,rest,work),()->commit(j,result));
         if(!ok)status=4;
     }
     private void generate(ServerLevel w){
@@ -204,6 +223,7 @@ final class Workshop extends BlockEntity {
         super.saveAdditional(t);
         if(owner!=null)t.putUUID("Owner",owner);
         t.put("Inventory",slots.serializeNBT());t.putInt("OutputFaces",output.bits());
+        if(received.amount()>0)t.putInt("ReceivedFoldEnergy",received.amount());
         t.putString("Recipe",generator()?"":job().output().id());
         t.putInt("Queue",queued);t.putInt("Progress",progress);
         t.putBoolean("Paused",paused);t.putBoolean("Auto",continuous);t.putBoolean("Boost",boost);
@@ -212,6 +232,9 @@ final class Workshop extends BlockEntity {
     @Override public void load(CompoundTag t){
         super.load(t);
         owner=t.hasUUID("Owner")?t.getUUID("Owner"):null;
+        received.restore(0);
+        if(owner!=null&&!generator()&&t.contains("ReceivedFoldEnergy",net.minecraft.nbt.Tag.TAG_INT))
+            received.restore(t.getInt("ReceivedFoldEnergy"));
         output.restore(t.contains("OutputFaces")?t.getInt("OutputFaces"):OutputSettings.DEFAULT);
         var inv=t.getCompound("Inventory");inv.putInt("Size",SIZE);slots.deserializeNBT(inv);
         int match=-1;

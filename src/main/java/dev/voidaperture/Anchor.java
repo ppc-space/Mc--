@@ -25,6 +25,9 @@ final class Anchor {
     boolean source, paused, broken;
     long revision;
     int lastTransfer; // Live HUD sample, resets on reload/relink.
+    SupplyMode mode = SupplyMode.BUFFER;
+    long lastDelivery = Long.MIN_VALUE;
+    int delivered;
 
     private Anchor(UUID id, UUID owner, Surface wall, String host, String upper, Rules.Roll roll) {
         this.id = id;
@@ -61,7 +64,7 @@ final class Anchor {
                     && level.getWorldBorder().isWithinBounds(lower)
                     && MachineBoundary.permits(level, lower) && MachineBoundary.permits(level, lower.above());
         }
-        return wall.complete(level) && host.equals(block(level, wall));
+        return wall.mountable(level,!worm()) && host.equals(block(level, wall));
     }
 
     CompoundTag save() {
@@ -73,6 +76,7 @@ final class Anchor {
         t.putString("Host", host);
         t.putString("Upper", upper);
         t.putString("Roll", roll.name());
+        if (mode != SupplyMode.BUFFER) t.putString("Supply", mode.name());
         t.putLong("Revision", revision);
         if (worm()) {
             t.put("Tank", tank.save());
@@ -108,6 +112,10 @@ final class Anchor {
             a.link = t.getUUID("Link");
         }
         a.source = t.getBoolean("Source");
+        if (t.contains("Supply")) {
+            a.mode = SupplyMode.valueOf(t.getString("Supply"));
+            if (a.worm() || a.natural() || a.peer == null) throw new IllegalStateException("Invalid supply link");
+        }
         a.paused = t.getBoolean("Paused");
         a.broken = t.getBoolean("Broken");
         for (int i = 0; i < a.buffer.getContainerSize(); i++) {
