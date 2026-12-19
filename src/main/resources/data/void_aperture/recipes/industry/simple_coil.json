@@ -1,0 +1,18 @@
+{
+  "type": "void_aperture:workshop_shapeless",
+  "ingredients": [
+    {
+      "item": "minecraft:copper_ingot"
+    },
+    {
+      "item": "minecraft:copper_ingot"
+    },
+    {
+      "item": "void_aperture:rift_rivet"
+    }
+  ],
+  "result": {
+    "item": "void_aperture:simple_coil",
+    "count": 1
+  }
+}

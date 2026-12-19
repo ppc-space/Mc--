@@ -19,34 +19,48 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.ModList;
 import net.minecraftforge.fml.common.Mod;
 
-/** Read-only recovery preflight. A successful graph audit is not yet permission to synthesize fuel. */
+/** Check the effective coal recipe graph and the metered assembler route before accepting a fuel chip. */
 @Mod.EventBusSubscriber(modid=VoidAperture.ID)
 public final class FoldFuelPolicy {
     private FoldFuelPolicy() {}
     private static final WeakHashMap<MinecraftServer,Checked> CHECKS=new WeakHashMap<>();
-    public enum Status { OFF, EXTRA_MOD, EXTRA_PACK, RECIPE_GRAPH, AUDITED_WITHOUT_METERING }
+    public enum Status { OFF, EXTRA_MOD, EXTRA_PACK, RECIPE_GRAPH, AUDITED_WITHOUT_METERING, INDUSTRIAL }
     public record Result(Status status,String reason) {}
-    private record Checked(RecipeManager manager,Set<String> packs,Result result) {}
+    private record Checked(RecipeManager manager,boolean industrial,Result result) {}
     public static Result status(ServerLevel level) {
         if(level==null || !level.getServer().isSameThread() || !FoldEnergy.processingEnabled(level)
                 || !FoldWorldProfile.requested(level,FoldWorldProfile.SURVIVAL)) return new Result(Status.OFF,"feature_not_requested");
         var server=level.getServer();
-        var selected=new HashSet<>(server.getPackRepository().getSelectedIds());
-        server.getResourceManager().listPacks().map(PackResources::packId).forEach(selected::add);
+        boolean industrial=FoldWorldProfile.industry(level);
         var manager=server.getRecipeManager();
         var entry=CHECKS.get(server);
-        if(entry==null || entry.manager()!=manager || !entry.packs().equals(selected)){
+        if(entry==null || entry.industrial()!=industrial || entry.manager()!=manager){
+            var selected=new HashSet<>(server.getPackRepository().getSelectedIds());
+            server.getResourceManager().listPacks().map(PackResources::packId).forEach(selected::add);
             var newResult=inspect(server,manager,selected);
-            CHECKS.put(server,new Checked(manager,Set.copyOf(selected),newResult));
+            CHECKS.put(server,new Checked(manager,industrial,newResult));
             VoidAperture.LOG.info("Fold Fuel recovery preflight: {} ({})",newResult.status(),newResult.reason());
             return newResult;
         }
         return entry.result();
     }
+    static boolean permitsIndustry(ServerLevel level){
+        return FoldWorldProfile.industry(level)&&status(level).status()==Status.INDUSTRIAL;
+    }
+    private static boolean chipRoute(){
+        var jobs=Industry.jobs().stream().filter(Industry.Job::fuel).toList();
+        if(jobs.size()!=1)return false;
+        var job=jobs.get(0);
+        return job.station().equals("precision_assembler")&&job.energy()==FoldFuelGraph.CHIP_ENERGY&&
+            job.output().count()==1&&job.ticks()==40&&job.inputs().equals(List.of(
+                new Industry.Part(FoldFuelGraph.BLOCK,2),new Industry.Part(FoldFuelGraph.SUBSTRATE,1)))&&
+            FoldFuelGraph.minimumChipCostI()>FoldFuelGraph.YIELD;
+    }
     private static Result inspect(MinecraftServer server, RecipeManager recipes, Set<String> packs) {
         var mods=ModList.get().getMods().stream().map(info->info.getModId()).collect(Collectors.toSet());
-        if(!FoldFuelGraph.mods(mods)) return new Result(Status.EXTRA_MOD,"non_reviewed_mod_set");
-        if(!FoldFuelGraph.packs(packs)) return new Result(Status.EXTRA_PACK,"non_reviewed_datapack_set");
+        boolean industrial=FoldWorldProfile.industry(server.overworld());
+        if(!industrial&&!FoldFuelGraph.mods(mods)) return new Result(Status.EXTRA_MOD,"non_reviewed_mod_set");
+        if(!industrial&&!FoldFuelGraph.packs(packs)) return new Result(Status.EXTRA_PACK,"non_reviewed_datapack_set");
         try {
             List<FoldFuelGraph.Entry> actual=new ArrayList<>();
             for(Recipe<?> recipe:recipes.getRecipes()) {
@@ -67,6 +81,7 @@ public final class FoldFuelPolicy {
                         type==null?"!unknown":type.toString(),outKey,out.getCount(),List.copyOf(slots),plain)));
             }
             String mismatch=FoldFuelGraph.reject(actual);
+            if(industrial&&mismatch==null)return chipRoute()?new Result(Status.INDUSTRIAL,"metered_workshop"):new Result(Status.RECIPE_GRAPH,"fuel_chip");
             return mismatch==null ? new Result(Status.AUDITED_WITHOUT_METERING,"structure_cost_hooks_not_connected")
                     : new Result(Status.RECIPE_GRAPH,mismatch);
         } catch(RuntimeException ex){

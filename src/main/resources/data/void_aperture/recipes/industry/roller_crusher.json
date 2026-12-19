@@ -1,0 +1,29 @@
+{
+  "type": "void_aperture:workshop_shaped",
+  "pattern": [
+    "E E",
+    "CBC",
+    "ADA"
+  ],
+  "key": {
+    "A": {
+      "item": "void_aperture:rift_plate"
+    },
+    "B": {
+      "item": "void_aperture:basic_chassis"
+    },
+    "C": {
+      "item": "void_aperture:drive_shaft"
+    },
+    "D": {
+      "item": "void_aperture:simple_coil"
+    },
+    "E": {
+      "item": "minecraft:flint"
+    }
+  },
+  "result": {
+    "item": "void_aperture:roller_crusher",
+    "count": 1
+  }
+}

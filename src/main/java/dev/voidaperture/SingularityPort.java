@@ -63,7 +63,7 @@ final class SingularityPort {
             return stack.getCount()==1?ItemStack.EMPTY:stack.copyWithCount(stack.getCount()-1);
         }
         public ItemStack extractItem(int slot,int count,boolean simulate){
-            if(in||!live())return ItemStack.EMPTY;
+            if(AutoOutput.busy()||in||!live())return ItemStack.EMPTY;
             int n=station.line.extract(slot,count,simulate);
             if(!simulate&&n>0)registry.setDirty();
             return station.stack(n);

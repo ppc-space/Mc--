@@ -22,7 +22,7 @@ final class FoldCrafting extends ShapelessRecipe {
     @Override public boolean matches(CraftingContainer matrix,Level level){
         boolean allowed=level instanceof ServerLevel server ? FoldWorldProfile.active(server,feature)
                 : level.isClientSide && FoldProfileWire.client(feature);
-        return allowed&&super.matches(matrix,level);
+        return allowed&&!Industry.active(level)&&super.matches(matrix,level);
     }
     @Override public RecipeSerializer<?> getSerializer(){return FoldEnergy.RECIPE_SERIALIZER.get();}
     static final class Serializer extends ShapelessRecipe.Serializer{

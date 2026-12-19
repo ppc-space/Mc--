@@ -1,0 +1,32 @@
+{
+  "type": "void_aperture:workshop_shaped",
+  "pattern": [
+    "FDF",
+    "CEC",
+    "ABA"
+  ],
+  "key": {
+    "A": {
+      "item": "void_aperture:phase_tungsten_ingot"
+    },
+    "B": {
+      "item": "void_aperture:basic_chassis"
+    },
+    "C": {
+      "item": "void_aperture:precision_coil"
+    },
+    "D": {
+      "item": "void_aperture:control_board"
+    },
+    "E": {
+      "item": "minecraft:blast_furnace"
+    },
+    "F": {
+      "item": "minecraft:obsidian"
+    }
+  },
+  "result": {
+    "item": "void_aperture:vacuum_furnace",
+    "count": 1
+  }
+}

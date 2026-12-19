@@ -31,8 +31,16 @@ public final class ProjectionModule {
     }
     /** Exact row-major ingredients for both the genuine serializer and read-only recipe guidance. */
     public static java.util.List<Item> basicIngredientItems() {
+        return basicIngredientItems(dev.voidaperture.Industry.clientActive());
+    }
+    public static java.util.List<Item> basicIngredientItems(boolean industry) {
         Item shard=ForgeRegistries.ITEMS.getValue(ResourceLocation.fromNamespaceAndPath(NS,"assimilated_shard"));
         Item anchor=ForgeRegistries.ITEMS.getValue(ResourceLocation.fromNamespaceAndPath(NS,"portable_aperture"));
+        if(industry){
+            Item wafer=dev.voidaperture.Industry.item("refraction_wafer");
+            return java.util.List.of(wafer,dev.voidaperture.Industry.item("optic_module"),wafer,shard,anchor,shard,
+                    Items.QUARTZ,dev.voidaperture.Industry.item("control_board"),Items.QUARTZ);
+        }
         return java.util.List.of(Items.AMETHYST_SHARD,Items.GLASS,Items.AMETHYST_SHARD,shard,anchor,shard,
                 Items.QUARTZ,Items.COMPARATOR,Items.QUARTZ);
     }
@@ -41,7 +49,7 @@ public final class ProjectionModule {
         @Override public boolean canCraftInDimensions(int w,int h){return w==3 && h==3;}
         @Override public boolean matches(CraftingContainer c,Level level){
             if(!canCraftInDimensions(c.getWidth(),c.getHeight()))return false;
-            var items=basicIngredientItems();
+            var items=basicIngredientItems(dev.voidaperture.Industry.active(level));
             for(int slot=0;slot<9;slot++){
                 ItemStack stack=c.getItem(slot);
                 if(stack.isEmpty()||stack.hasTag()||!stack.is(items.get(slot))||ProjectionRules.isVirtual(stack))return false;

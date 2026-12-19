@@ -3,7 +3,7 @@ package dev.voidaperture;
 import java.util.function.BooleanSupplier;
 import java.util.function.IntUnaryOperator;
 
-/** Pure fixed-yield chip escrow. There is no public fuel, block or world entry point in this source cut. */
+/** Fixed-yield fuel escrow shared by workshop generators and offline checks. */
 final class FoldGeneratorBudget {
     static final int CHIP=400,MAX_QUEUE=64;
     private int tier=1,queued,remaining,stored;

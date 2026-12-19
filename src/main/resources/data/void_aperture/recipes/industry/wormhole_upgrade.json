@@ -1,0 +1,27 @@
+{
+  "type": "void_aperture:workshop_shapeless",
+  "ingredients": [
+    {
+      "item": "void_aperture:phase_alloy_plate"
+    },
+    {
+      "item": "void_aperture:precision_coil"
+    },
+    {
+      "item": "void_aperture:assimilated_shard"
+    },
+    {
+      "item": "minecraft:ender_eye"
+    },
+    {
+      "item": "minecraft:obsidian"
+    },
+    {
+      "item": "minecraft:obsidian"
+    }
+  ],
+  "result": {
+    "item": "void_aperture:wormhole_upgrade",
+    "count": 1
+  }
+}

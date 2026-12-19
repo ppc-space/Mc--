@@ -5,6 +5,8 @@ import dev.voidaperture.StructureGuide.Cell;
 import dev.voidaperture.StructureGuide.Plan;
 import dev.voidaperture.StructureGuide.Role;
 import dev.voidaperture.VoidAperture;
+import dev.voidaperture.Industry;
+import dev.voidaperture.Industry.Job;
 import java.util.*;
 import mezz.jei.api.IModPlugin;
 import mezz.jei.api.JeiPlugin;
@@ -32,15 +34,24 @@ import net.minecraftforge.registries.ForgeRegistries;
 public final class VoidApertureJei implements IModPlugin {
     private static final String ID=VoidAperture.ID;
     private static final String KEY="jei."+ID;
+    private static final RecipeType<Job> WORK=RecipeType.create(ID,"workshop",Job.class);
     private List<Plan> plans;
     private List<Plan> plans() { if(plans==null) plans=StructureGuide.plans(); return plans; }
     private static ResourceLocation id(String path){return new ResourceLocation(ID,path);}
     private static Component tr(String suffix,Object... args){return Component.translatable(KEY+"."+suffix,args);}
     private static RecipeType<Layer> type(Plan plan){return RecipeType.create(ID,"structure_"+plan.path(),Layer.class);}
 
+    @Override public void onRuntimeAvailable(mezz.jei.api.runtime.IJeiRuntime runtime){
+        var level=Minecraft.getInstance().level;
+        if(level==null)return;
+        var wrong=level.getRecipeManager().getAllRecipesFor(net.minecraft.world.item.crafting.RecipeType.CRAFTING)
+            .stream().filter(recipe->Industry.wrongBook(recipe,Industry.clientActive())).toList();
+        runtime.getRecipeManager().hideRecipes(mezz.jei.api.constants.RecipeTypes.CRAFTING,wrong);
+    }
     @Override public ResourceLocation getPluginUid(){return id("compat_jei");}
     @Override public void registerCategories(IRecipeCategoryRegistration registration) {
         var helper=registration.getJeiHelpers().getGuiHelper();
+        registration.addRecipeCategories(new WorkCategory(helper));
         for(var plan:plans())registration.addRecipeCategories(new LayerCategory(plan,helper));
     }
     @Override public void registerRecipes(IRecipeRegistration registration) {
@@ -54,6 +65,11 @@ public final class VoidApertureJei implements IModPlugin {
             registration.addRecipes(type(plan),rows);
         }
         // No invented ItemStack outputs or transfer handler; true shaped/shapeless recipes are picked up by JEI itself.
+        if(Industry.clientActive()){
+            registration.addRecipes(WORK,Industry.jobs());
+            registration.addItemStackInfo(new ItemStack(Industry.item("fold_generator")),
+                Component.literal("折能燃料芯片每片 400 点，每刻向相邻同主储能设备输送最多 8 点。"));
+        }
         var basic=dev.voidaperture.projection.ProjectionModule.basicIngredientItems();
         var rows=new ArrayList<Component>();
         rows.add(tr("basic_projector_recipe"));
@@ -70,9 +86,35 @@ public final class VoidApertureJei implements IModPlugin {
         if(item!=null)registration.addItemStackInfo(new ItemStack(item),tr(text));
     }
     @Override public void registerRecipeCatalysts(IRecipeCatalystRegistration registration) {
+        if(Industry.clientActive())Industry.jobs().stream().map(Job::station).distinct()
+            .forEach(station->registration.addRecipeCatalyst(new ItemStack(Industry.item(station)),WORK));
         for(var plan:plans())registration.addRecipeCatalyst(new ItemStack(plan.core()),type(plan));
     }
 
+    private static final class WorkCategory implements IRecipeCategory<Job>{
+        private final IDrawable icon,background;
+        WorkCategory(IGuiHelper helper){
+            icon=helper.createDrawableItemStack(new ItemStack(Industry.item("precision_assembler")));
+            background=helper.createBlankDrawable(158,68);
+        }
+        @Override public IDrawable getIcon(){return icon;}
+        @Override public IDrawable getBackground(){return background;}
+        @Override public Component getTitle(){return Component.literal("虚空孔隙 · 工业加工");}
+        @Override public RecipeType<Job> getRecipeType(){return WORK;}
+        @Override public ResourceLocation getRegistryName(Job job){return id("workshop/"+job.station()+"/"+job.output().id().split(":")[1]);}
+        @Override public void setRecipe(IRecipeLayoutBuilder builder,Job job,IFocusGroup focuses){
+            builder.addSlot(RecipeIngredientRole.CATALYST,2,1).addItemStack(new ItemStack(Industry.item(job.station())));
+            for(int i=0;i<job.inputs().size();i++)
+                builder.addSlot(RecipeIngredientRole.INPUT,2+19*i,24).setStandardSlotBackground().addItemStack(job.inputs().get(i).stack());
+            builder.addSlot(RecipeIngredientRole.OUTPUT,138,24).setStandardSlotBackground().addItemStack(job.output().stack());
+        }
+        @Override public void draw(Job j,IRecipeSlotsView views,GuiGraphics g,double x,double y){
+            var font=Minecraft.getInstance().font;
+            g.drawString(font,new ItemStack(Industry.item(j.station())).getHoverName(),22,5,0x273d45,false);
+            g.drawString(font,"→",119,28,0x273d45,false);
+            g.drawString(font,j.ticks()+" 刻  /  "+j.energy()+" 折能",3,50,0x273d45,false);
+        }
+    }
     private record Layer(int y,List<Cell> cells) {}
 
     private static final class LayerCategory implements IRecipeCategory<Layer> {

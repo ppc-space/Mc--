@@ -323,3 +323,11 @@ tasks.register('verifyOrbitRepairRender', JavaExec) {
     javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(17) }
 }
 tasks.named('check') { dependsOn 'verifyOrbitRepairRender' }
+
+tasks.register('verifyIndustry', JavaExec) {
+    dependsOn checksClasses
+    classpath = sourceSets.checks.output + sourceSets.checks.compileClasspath
+    mainClass = 'dev.voidaperture.IndustryCheck'
+    javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(17) }
+}
+tasks.named('check') { dependsOn 'verifyIndustry' }

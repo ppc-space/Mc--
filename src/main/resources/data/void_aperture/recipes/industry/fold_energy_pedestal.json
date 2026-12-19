@@ -1,0 +1,27 @@
+{
+  "type": "void_aperture:workshop_shapeless",
+  "ingredients": [
+    {
+      "item": "void_aperture:rift_plate"
+    },
+    {
+      "item": "void_aperture:rift_plate"
+    },
+    {
+      "item": "void_aperture:rift_plate"
+    },
+    {
+      "item": "void_aperture:rift_plate"
+    },
+    {
+      "item": "void_aperture:simple_coil"
+    },
+    {
+      "item": "minecraft:lever"
+    }
+  ],
+  "result": {
+    "item": "void_aperture:fold_energy_pedestal",
+    "count": 1
+  }
+}

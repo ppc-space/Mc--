@@ -1,0 +1,30 @@
+{
+  "type": "void_aperture:workshop_shapeless",
+  "ingredients": [
+    {
+      "item": "void_aperture:basic_chassis"
+    },
+    {
+      "item": "void_aperture:rift_plate"
+    },
+    {
+      "item": "void_aperture:rift_plate"
+    },
+    {
+      "item": "void_aperture:simple_coil"
+    },
+    {
+      "item": "void_aperture:simple_coil"
+    },
+    {
+      "item": "minecraft:barrel"
+    },
+    {
+      "item": "void_aperture:stable_shard"
+    }
+  ],
+  "result": {
+    "item": "void_aperture:warehouse_controller",
+    "count": 1
+  }
+}

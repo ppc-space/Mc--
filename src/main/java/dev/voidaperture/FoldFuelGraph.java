@@ -8,7 +8,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-/** Audited closed fuel-equivalency graph. This calculation does not enable making or burning chips. */
+/** Coal-equivalent floor and vanilla recipe graph. The metered assembly step is audited in FoldFuelPolicy. */
 final class FoldFuelGraph {
     private FoldFuelGraph() {}
     static final String COAL="minecraft:coal", BLOCK="minecraft:coal_block", ORE="minecraft:coal_ore",

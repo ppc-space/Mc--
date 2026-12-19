@@ -1,0 +1,30 @@
+{
+  "type": "void_aperture:workshop_shapeless",
+  "ingredients": [
+    {
+      "item": "void_aperture:reality_frame"
+    },
+    {
+      "item": "void_aperture:reality_frame"
+    },
+    {
+      "item": "void_aperture:rift_plate"
+    },
+    {
+      "item": "void_aperture:rift_plate"
+    },
+    {
+      "item": "void_aperture:simple_coil"
+    },
+    {
+      "item": "minecraft:hopper"
+    },
+    {
+      "item": "minecraft:hopper"
+    }
+  ],
+  "result": {
+    "item": "void_aperture:reality_port",
+    "count": 2
+  }
+}

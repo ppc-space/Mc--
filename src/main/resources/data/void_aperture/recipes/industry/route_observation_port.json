@@ -1,0 +1,21 @@
+{
+  "type": "void_aperture:workshop_shapeless",
+  "ingredients": [
+    {
+      "item": "void_aperture:rift_plate"
+    },
+    {
+      "item": "void_aperture:control_board"
+    },
+    {
+      "item": "void_aperture:refraction_wafer"
+    },
+    {
+      "item": "minecraft:comparator"
+    }
+  ],
+  "result": {
+    "item": "void_aperture:route_observation_port",
+    "count": 1
+  }
+}

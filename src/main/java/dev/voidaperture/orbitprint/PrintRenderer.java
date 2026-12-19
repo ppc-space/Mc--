@@ -7,7 +7,6 @@ import net.minecraft.client.renderer.*;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.util.RandomSource;
-import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraftforge.client.model.data.ModelData;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
@@ -61,7 +60,9 @@ public final class PrintRenderer implements BlockEntityRenderer<Printer> {
         var world=p.getLevel();
         var renderer=Minecraft.getInstance().getBlockRenderer();
         var layer=RenderType.solid();
-        var vertices=buffers.getBuffer(RenderType.entityCutoutNoCullZOffset(InventoryMenu.BLOCK_ATLAS));
+        // The block tessellator already applies face shading and ambient occlusion.
+        // An entity shader would light these vertices a second time.
+        var vertices=buffers.getBuffer(layer);
         var origin=p.getBlockPos();
         for(int slot=p.manual.nextSetBit(0);slot>=0&&slot<SIZE;slot=p.manual.nextSetBit(slot+1)){
             if(!needsRepairSkin(true,p.built,p.manual,slot))continue;

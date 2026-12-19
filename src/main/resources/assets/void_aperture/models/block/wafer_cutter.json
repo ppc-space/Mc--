@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "top": "void_aperture:block/industrial_top",
+    "bottom": "void_aperture:block/industrial_bottom",
+    "side": "void_aperture:block/wafer_cutter"
+  }
+}

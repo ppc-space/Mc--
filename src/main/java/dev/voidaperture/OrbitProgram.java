@@ -16,6 +16,20 @@ final class OrbitProgram {
     private final Rule[] rules={EMPTY,EMPTY,EMPTY,EMPTY};
     private final Batch[] batches=new Batch[4];
     private final int[] priority=new int[4];
+    private record Previous(String sample,Rule rule){}
+    private final Previous[] previous=new Previous[4];
+    void remember(Arm arm,String sample,Rule rule){previous[arm.ordinal()]=new Previous(sample,rule);}
+    boolean repeatable(Arm arm,String sample){
+        var last=previous[arm.ordinal()];
+        return enabled&&last!=null&&last.sample().equals(sample)&&rule(arm).remaining()==0&&!hasStarted(arm);
+    }
+    boolean repeat(Arm arm,String sample,int stock){
+        if(!repeatable(arm,sample))return false;
+        var saved=previous[arm.ordinal()].rule();
+        var now=rule(arm);
+        return configure(arm,new Rule(saved.remaining(),saved.budget(),now.low(),now.high(),
+            now.high()>0&&stock<now.high(),now.lend(),now.guarantee()));
+    }
     private boolean enabled;
     private int substrates,splitMask;
     private int progressedMask, refillMask;
@@ -248,6 +262,10 @@ final class OrbitProgram {
         var list=new ListTag();
         for(int i=0;i<4;i++){
             var a=new CompoundTag();var r=rules[i];
+            if(previous[i]!=null){
+                var last=previous[i];a.putString("lastSample",last.sample());
+                a.putInt("lastQuantity",last.rule().remaining());a.putInt("lastBudget",last.rule().budget());
+            }
             a.putIntArray("rule",new int[]{r.remaining(),r.budget(),r.low(),r.high(),r.replenishing()?1:0,r.lend()?1:0,r.guarantee()?1:0});
             var b=batches[i];if(b!=null){
                 var p=b.plan;
@@ -268,6 +286,12 @@ final class OrbitProgram {
             var a=list.getCompound(i);var r=a.getIntArray("rule");
             if(r.length!=7||r[3]>4000)throw new IllegalArgumentException("Invalid Orbit rule");
             rules[i]=new Rule(r[0],r[1],r[2],r[3],r[4]!=0,r[5]!=0,r[6]!=0);
+            previous[i]=null;
+            if(a.contains("lastSample")){
+                int qty=a.getInt("lastQuantity"),budget=a.getInt("lastBudget");
+                if(qty>0&&qty<=32767&&budget>=0&&budget<=1000000)
+                    previous[i]=new Previous(a.getString("lastSample"),new Rule(qty,budget,0,0,false,false,false));
+            }
             if(!a.contains("plan"))continue;
             var p=a.getIntArray("plan");var v=a.getLongArray("versions");
             if(p.length!=8||v.length!=4||p[1]!=i||p[6]<0||p[6]>=Kind.values().length||p[7]<0||p[7]>=p[3])

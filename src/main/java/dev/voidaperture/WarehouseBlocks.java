@@ -90,6 +90,10 @@ final class WarehouseBlocks {
         @Override public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
             return new WarehousePort(pos, state);
         }
+        @Override public <T extends BlockEntity> net.minecraft.world.level.block.entity.BlockEntityTicker<T> getTicker(
+                Level l,BlockState s,BlockEntityType<T> type){
+            return l.isClientSide||type!=PORT_TYPE.get()?null:(world,pos,state,be)->((WarehousePort)be).pump((ServerLevel)world);
+        }
     }
 
     private static final class Controller extends Part {

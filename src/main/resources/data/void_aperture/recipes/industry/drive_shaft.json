@@ -1,0 +1,24 @@
+{
+  "type": "void_aperture:workshop_shapeless",
+  "ingredients": [
+    {
+      "item": "void_aperture:rift_plate"
+    },
+    {
+      "item": "void_aperture:rift_plate"
+    },
+    {
+      "item": "minecraft:iron_ingot"
+    },
+    {
+      "item": "void_aperture:rift_rivet"
+    },
+    {
+      "item": "void_aperture:rift_rivet"
+    }
+  ],
+  "result": {
+    "item": "void_aperture:drive_shaft",
+    "count": 2
+  }
+}

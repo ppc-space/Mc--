@@ -112,6 +112,20 @@ public final class FoldEnergy {
         var bank = source(level,target,owner,1);
         return bank == null ? 0 : bank.balance.amount();
     }
+    static int deposit(ServerLevel world,BlockPos generator,UUID owner,int offered,int faces){
+        if(faces==0||offered<=0||!FoldWorldProfile.industry(world)||!validConsumer(world,generator,owner))return 0;
+        int sent=0;
+        for(Direction side:Direction.values()){
+            if((faces&(1<<side.get3DDataValue()))==0)continue;
+            BlockPos at=generator.relative(side);
+            Bank bank=bankAt(world,at);
+            if(!validSupply(world,at,bank,owner))continue;
+            int n=bank.balance.accept(offered-sent);
+            if(n>0){bank.setChanged();sent+=n;}
+            if(sent==offered)break;
+        }
+        return sent;
+    }
     public static boolean tryWork(ServerLevel level, BlockPos target, UUID owner, int cost, BooleanSupplier work) {
         if (cost <= 0 || COMMITTING.get() != null) return false;
         var bank = source(level,target,owner,cost);

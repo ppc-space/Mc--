@@ -20,7 +20,7 @@ import net.minecraftforge.items.IItemHandler;
 import java.util.function.BooleanSupplier;
 
 /** Occupancy marker with server-side extraction on the four ground-level output faces. */
-final class Member extends BlockEntity {
+public final class Member extends BlockEntity {
     private BlockPos origin;
     private UUID station;
     private int index=-1,turns;

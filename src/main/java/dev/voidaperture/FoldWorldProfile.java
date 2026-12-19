@@ -20,11 +20,21 @@ import net.minecraftforge.fml.common.Mod;
 import static net.minecraft.commands.Commands.argument;
 import static net.minecraft.commands.Commands.literal;
 
-/** Forge server profile binding for the isolated recovery candidate. No unverified formal default is enabled. */
+/** World-scoped recipe and metering selection. Never infer an upgrade from an old level. */
 @Mod.EventBusSubscriber(modid=VoidAperture.ID)
 public final class FoldWorldProfile {
     public static final int ENERGY=1,PROCESS=2,STRUCTURES=4,GENERATOR=8,SURVIVAL=16;
     private static final int WIRED=ENERGY|PROCESS|STRUCTURES;
+    private static final int INDUSTRIAL=WIRED|GENERATOR|SURVIVAL;
+    public static boolean industry(ServerLevel level){
+        var s=level==null?null:WORLDS.get(level.getServer());
+        if(s==null||s.decision.action()!=FoldProfilePricing.Action.KEEP)return false;
+        var p=s.decision.profile();
+        return p!=null&&p.mode()==FoldProfilePricing.Mode.FORMAL && p.flags()==INDUSTRIAL;
+    }
+    private static FoldProfilePricing.Profile industrialProfile(){
+        return new FoldProfilePricing.Profile(FoldProfilePricing.Mode.FORMAL,INDUSTRIAL,FoldProfilePricing.DEFAULT_PRICE);
+    }
     private static final Map<MinecraftServer,State> WORLDS=new ConcurrentHashMap<>();
     private record Options(int bits,int price) {}
     private record Approval(String actor,String token,long expiry,FoldProfileStore.Read expected,FoldProfilePricing.Profile next) {}
@@ -43,7 +53,7 @@ public final class FoldWorldProfile {
         void decide(FoldProfileStore.Read current){
             bytes=current;
             sealed|=FoldProfileStore.meterSealPresent(root);
-            // A free-standing new world does not default-on until this build is live-verified.
+            // Only prepare() can initialize a positively identified fresh level.
             decision=FoldProfilePricing.decideInstalled(current.bytes(),current.kind()!=FoldProfileStore.Kind.MISSING,
                     sealed,!sealed || FoldProfileStore.meterSealValid(root));
         }
@@ -68,6 +78,10 @@ public final class FoldWorldProfile {
         WORLDS.put(server,state);
         if(state.decision.action()==FoldProfilePricing.Action.ADD_MISSING_PRICE){
             save(state,state.decision.profile());
+        }else if(state.decision.action()==FoldProfilePricing.Action.KEEP_LEGACY
+                && origin==FoldProfilePricing.Origin.PROVED_FRESH && read.kind()==FoldProfileStore.Kind.MISSING
+                && state.requested.bits()==0 && !Boolean.getBoolean("va.legacyRecipes")){
+            save(state,industrialProfile());
         }else if(state.decision.action()==FoldProfilePricing.Action.KEEP_LEGACY
                 && origin==FoldProfilePricing.Origin.PROVED_FRESH && read.kind()==FoldProfileStore.Kind.MISSING
                 && state.requested.bits()!=0){
@@ -151,6 +165,15 @@ public final class FoldWorldProfile {
         world.approval=a;
         return note(source,"预览："+target.mode()+" · 能源功能 "+target.flags()+" · "+target.price()+" 折向能/250mB。发电与燃芯仍受单独限制。确认：/va energy confirm "+a.token());
     }
+    private static int industrialPreview(CommandSourceStack source){
+        State s=WORLDS.get(source.getServer());
+        if(s==null||s.decision.action()==FoldProfilePricing.Action.PROTECTED
+                ||!s.bytes.same(FoldProfileStore.read(s.root)))return note(source,"配置异常或已变化，未修改。");
+        if(industry(source.getLevel()))return note(source,"当前世界已启用工业模式。");
+        var a=new Approval(actor(source),UUID.randomUUID().toString(),source.getServer().getTickCount()+1200L,s.bytes,industrialProfile());
+        s.approval=a;
+        return note(source,"将切换本世界至工业配方，并开启结构计费、调质与发电，流体每 250 mB 收 30 点。请先备份。60 秒内确认 /va energy confirm "+a.token());
+    }
     private static int confirm(CommandSourceStack source,String token){
         var world=WORLDS.get(source.getServer());
         if(world==null||!source.getServer().isSameThread())return 0;
@@ -169,8 +192,9 @@ public final class FoldWorldProfile {
         va.then(literal("energy").requires(s->s.hasPermission(2))
                 .then(literal("status").executes(c->{
                     var state=WORLDS.get(c.getSource().getServer());
-                    return state==null?0:note(c.getSource(),"折向能："+shortDescription(state)+"；新档实验默认未开放。");
+                    return state==null?0:note(c.getSource(),"折向能："+shortDescription(state)+(industry(c.getSource().getLevel())?" · 工业模式":" · 旧版配方，可用 /va energy industry 预览升级"));
                 }))
+                .then(literal("industry").executes(c->industrialPreview(c.getSource())))
                 .then(literal("migrate").executes(c->preview(c.getSource(),false)))
                 .then(literal("trial").executes(c->preview(c.getSource(),true)))
                 .then(literal("confirm").then(argument("id",StringArgumentType.word())

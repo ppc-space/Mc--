@@ -1,0 +1,21 @@
+{
+  "type": "void_aperture:workshop_shapeless",
+  "ingredients": [
+    {
+      "item": "void_aperture:route_observation_port"
+    },
+    {
+      "item": "void_aperture:rift_plate"
+    },
+    {
+      "item": "void_aperture:simple_coil"
+    },
+    {
+      "item": "minecraft:lever"
+    }
+  ],
+  "result": {
+    "item": "void_aperture:route_stop_interlock",
+    "count": 1
+  }
+}

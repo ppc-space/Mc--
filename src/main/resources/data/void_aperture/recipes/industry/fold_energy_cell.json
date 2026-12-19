@@ -1,0 +1,24 @@
+{
+  "type": "void_aperture:workshop_shapeless",
+  "ingredients": [
+    {
+      "item": "void_aperture:rift_plate"
+    },
+    {
+      "item": "void_aperture:rift_plate"
+    },
+    {
+      "item": "void_aperture:simple_coil"
+    },
+    {
+      "item": "minecraft:glass"
+    },
+    {
+      "item": "minecraft:redstone"
+    }
+  ],
+  "result": {
+    "item": "void_aperture:fold_energy_cell",
+    "count": 1
+  }
+}

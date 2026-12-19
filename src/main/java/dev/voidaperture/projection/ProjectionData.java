@@ -18,6 +18,14 @@ final class ProjectionData extends SavedData {
     private static final String NAME="void_aperture_projections";
     private final Map<Cell,ProjectionPlan> stations=new HashMap<>(), claims=new HashMap<>();
     private final Map<UUID,ProjectionPlan> hands=new HashMap<>();
+    private final Map<UUID,Integer> outputs=new HashMap<>();
+    int direction(ProjectionPlan p){return outputs.getOrDefault(p.id,0);}
+    void cycleOutput(ProjectionPlan p){
+        if(locked||stations.get(p.origin)!=p)return;
+        int next=(direction(p)+1)%7;
+        if(next==0)outputs.remove(p.id);else outputs.put(p.id,next);
+        setDirty();
+    }
     private final Map<UUID,ConditionerCycle> conditioning=new HashMap<>();
     private static final String CONDITIONING="FoldRecoveryConditioning";
     private boolean locked;
@@ -43,12 +51,16 @@ final class ProjectionData extends SavedData {
         ListTag plans=new ListTag();
         for(ProjectionPlan p:stations.values())plans.add(new ByteArrayTag(p.save()));
         target.put("Plans",plans);
+        var faces=new CompoundTag();
+        outputs.forEach((id,side)->faces.putInt(id.toString(),side));
+        target.put("OutputFaces",faces);
         if(!conditioning.isEmpty()){
             ListTag jobs=new ListTag();
             for(var e:conditioning.entrySet()){
                 var job=new CompoundTag();
                 job.putUUID("Plan",e.getKey());
                 job.putInt("Progress",e.getValue().progress());
+                job.putInt("Remaining",e.getValue().remaining());
                 job.putBoolean("Paused",e.getValue().paused());
                 jobs.add(job);
             }
@@ -69,6 +81,11 @@ final class ProjectionData extends SavedData {
                 for(Group g:a.groups())for(Cell c:g.cells)if(d.claims.put(c,a)!=null)throw new IOException("Overlap");
                 for(Cell c:a.cleanup())if(d.claims.put(c,a)!=null)throw new IOException("Invalid pending cleanup");
             }
+            var faces=tag.getCompound("OutputFaces");
+            for(var id:ids){
+                int side=faces.getInt(id.toString());
+                if(side>=1&&side<=6)d.outputs.put(id,side);
+            }
             if(tag.contains(CONDITIONING)){
                 if(!(tag.get(CONDITIONING) instanceof ListTag jobs) || (!jobs.isEmpty()&&jobs.getElementType()!=Tag.TAG_COMPOUND)
                         || jobs.size()>ids.size())throw new IOException("Invalid conditioning registry");
@@ -76,7 +93,8 @@ final class ProjectionData extends SavedData {
                     var e=(CompoundTag)value;
                     if(!e.hasUUID("Plan") || !ids.contains(e.getUUID("Plan")) || !e.contains("Progress",Tag.TAG_INT)
                         || !e.contains("Paused",Tag.TAG_BYTE) || e.getByte("Paused")<0 || e.getByte("Paused")>1
-                        || d.conditioning.put(e.getUUID("Plan"),ConditionerCycle.restore(e.getInt("Progress"),e.getBoolean("Paused")))!=null)
+                        || d.conditioning.put(e.getUUID("Plan"),ConditionerCycle.restore(e.getInt("Progress"),e.getBoolean("Paused"),
+                            e.contains("Remaining")?e.getInt("Remaining"):ConditioningRecipe.RESULT))!=null)
                         throw new IOException("Invalid conditioning escrow");
                 }
             }
@@ -114,7 +132,7 @@ final class ProjectionData extends SavedData {
     void detach(BlockPos pos){
         var a=at(pos);
         if(a==null)return;
-        if(a.removable() && conditioning(a)==null){stations.remove(a.origin);if(hands.get(a.owner)==a)forget(a.owner);}
+        if(a.removable() && conditioning(a)==null){stations.remove(a.origin);outputs.remove(a.id);if(hands.get(a.owner)==a)forget(a.owner);}
         else a.revoke(); // never drop or transfer ownership of orphaned real stock
         setDirty();
     }
@@ -162,6 +180,16 @@ final class ProjectionData extends SavedData {
                     && dev.voidaperture.FoldEnergy.processingEnabled(l) && l.isPositionEntityTicking(pos(a.origin))
                     && dev.voidaperture.FoldEnergy.tryWork(l,pos(a.origin),a.owner,ConditioningRecipe.ENERGY_PER_TICK,job::step))
                 setDirty();
+            boolean push=direction(a)>0&&!a.isolated()&&l.getGameTime()%10==0&&l.isPositionEntityTicking(pos(a.origin));
+            var face=push?net.minecraft.core.Direction.from3DDataValue(direction(a)-1):null;
+            if(push&&job!=null&&job.ready()&&ConditionerMenu.allows(a)){
+                var stack=new net.minecraft.world.item.ItemStack(ConditioningRecipe.output(),job.remaining());
+                int sent=dev.voidaperture.AutoOutput.send(l,pos(a.origin),face,stack);
+                if(sent>0){
+                    if(job.deliver(sent))conditioning(a,null);
+                    setDirty();
+                }
+            }
             if(a.size()==0 && a.load()==0)continue;
             int band=a.band();
             if(!l.isPositionEntityTicking(pos(a.origin)))continue;
@@ -175,6 +203,12 @@ final class ProjectionData extends SavedData {
             }
             if(!live)continue;
             if(a.tick(true))setDirty();
+            if(push&&a.mode()==Mode.ACTIVE)for(var group:a.groups()){
+                if(group.kind!=Kind.FURNACE||group.store.count(Goods.IRON)==0)continue;
+                var iron=new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_INGOT,group.store.count(Goods.IRON));
+                int sent=dev.voidaperture.AutoOutput.send(l,pos(group.base),face,iron);
+                if(sent>0){a.take(a.owner,group.base,Goods.IRON,sent);setDirty();}
+            }
             if(a.mode()==Mode.SETTLE){
                 if(hands.get(a.owner)==a)hands.remove(a.owner);
                 reindex(a);display(l,a);clean(l,a);

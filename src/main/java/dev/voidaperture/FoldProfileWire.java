@@ -12,12 +12,13 @@ import net.minecraftforge.network.NetworkDirection;
 import net.minecraftforge.network.NetworkRegistry;
 import net.minecraftforge.network.PacketDistributor;
 
-/** Server to client, only three public feature bits. No path, balance, owner, prompt token, or world data. */
+/** Server to client, public feature selection. No path, balance, owner, prompt token, or world data. */
 @Mod.EventBusSubscriber(modid=VoidAperture.ID)
 public final class FoldProfileWire {
     private static volatile int client;
     private static final String VER="fold-1";
-    private static final int MASK=FoldWorldProfile.ENERGY|FoldWorldProfile.PROCESS|FoldWorldProfile.STRUCTURES;
+    static final int INDUSTRIAL=32;
+    private static final int MASK=INDUSTRIAL|FoldWorldProfile.ENERGY|FoldWorldProfile.PROCESS|FoldWorldProfile.STRUCTURES;
     private record Flags(int enabled) {}
     private static final net.minecraftforge.network.simple.SimpleChannel CHANNEL=NetworkRegistry.ChannelBuilder
                 .named(ResourceLocation.fromNamespaceAndPath(VoidAperture.ID,"fold_profile"))
@@ -34,12 +35,19 @@ public final class FoldProfileWire {
     }
     public static boolean client(int bit){return (client&bit)==bit;}
     private static void send(ServerPlayer p){
-        int flags=0;
+        int flags=FoldWorldProfile.industry(p.serverLevel())?INDUSTRIAL:0;
         for(int i:new int[]{FoldWorldProfile.ENERGY,FoldWorldProfile.PROCESS,FoldWorldProfile.STRUCTURES})
             if(FoldWorldProfile.active(p.serverLevel(),i))flags|=i;
         CHANNEL.send(PacketDistributor.PLAYER.with(()->p),new Flags(flags));
+        Industry.refreshBook(p);
     }
-    static void refresh(MinecraftServer server){for(var p:server.getPlayerList().getPlayers())send(p);}
+    static void refresh(MinecraftServer server){
+        for(var p:server.getPlayerList().getPlayers()){
+            if(p.containerMenu instanceof net.minecraft.world.inventory.CraftingMenu)p.closeContainer();
+            p.inventoryMenu.slotsChanged(p.inventoryMenu.getCraftSlots());
+            send(p);
+        }
+    }
     @SubscribeEvent public static void login(PlayerEvent.PlayerLoggedInEvent e){if(e.getEntity() instanceof ServerPlayer p)send(p);}
     @Mod.EventBusSubscriber(modid=VoidAperture.ID,value=Dist.CLIENT)
     public static final class Reset {

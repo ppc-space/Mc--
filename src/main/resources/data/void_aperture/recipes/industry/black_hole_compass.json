@@ -1,0 +1,24 @@
+{
+  "type": "void_aperture:workshop_shapeless",
+  "ingredients": [
+    {
+      "item": "minecraft:compass"
+    },
+    {
+      "item": "void_aperture:refraction_wafer"
+    },
+    {
+      "item": "void_aperture:refraction_wafer"
+    },
+    {
+      "item": "void_aperture:simple_coil"
+    },
+    {
+      "item": "void_aperture:rift_plate"
+    }
+  ],
+  "result": {
+    "item": "void_aperture:black_hole_compass",
+    "count": 1
+  }
+}

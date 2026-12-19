@@ -21,7 +21,7 @@ final class OrbitMenu extends AbstractContainerMenu {
     private final BlockPos origin;
     private final boolean command;
     private final Player viewer;
-    private final SimpleContainerData data=new SimpleContainerData(48);
+    private final SimpleContainerData data=new SimpleContainerData(58);
     OrbitMenu(int id,Inventory inv){this(id,inv,null,null);}
     OrbitMenu(int id,Inventory inv,ServerLevel level,BlockPos origin){
         super(TYPE.get(),id);this.level=level;this.origin=origin;command=level!=null&&dev.voidaperture.orbitprint.OrbitPrint.isConsole(level.getBlockState(origin));this.viewer=inv.player;addDataSlots(data);
@@ -49,6 +49,7 @@ final class OrbitMenu extends AbstractContainerMenu {
         previousAccess=access;previousStation=s;previousWitness=witness;
 
         for(int i=0;i<data.getCount();i++)data.set(i,0);
+        if(access==OWNER)data.set(57,s.ejectMask);
         data.set(24,command?1:0);data.set(0,access);data.set(13,1);
         for(var arm:Arm.values()){
             var a=s==null?null:s.arms.get(arm);if(a==null)continue;
@@ -61,10 +62,18 @@ final class OrbitMenu extends AbstractContainerMenu {
             }
         }
         if(command&&access==OWNER){
+            data.set(48,FoldEnergy.availableAt(level,s.origin,s.owner));
             data.set(25,s.program.enabled()?1:0);data.set(26,s.program.substrates());data.set(27,s.outputMask);
             data.set(47,s.presets.keySet().stream().mapToInt(i->1<<i).reduce(0,(a,b)->a|b));
             for(var arm:Arm.values()){
                 var rule=s.program.rule(arm);int i=28+4*arm.ordinal();
+                var state=s.arms.get(arm);
+                if(state!=null&&state.ledger().sample()!=null){
+                    var sample=state.ledger().sample();
+                    var item=sample.medium()==Medium.ITEM?OrbitMachine.item(sample,1).getItem():OrbitMachine.fluid(sample,1000).getFluid().getBucket();
+                    data.set(49+arm.ordinal(),net.minecraft.world.item.Item.getId(item));
+                    data.set(53+arm.ordinal(),s.program.repeatable(arm,sample.key())?1:0);
+                }
                 data.set(i,Math.min(32767,rule.remaining()));
                 data.set(i+1,s.program.progress(arm));data.set(i+2,s.program.duration(arm));
                 data.set(i+3,(rule.lend()?1:0)|(rule.guarantee()?2:0)|(s.program.split(arm)?4:0));
@@ -103,14 +112,17 @@ final class OrbitMenu extends AbstractContainerMenu {
                 if(!s.program.enabled()||sample==null&&(e.quantity()!=0||e.high()!=0)||sample!=null&&e.high()>sample.capacity()||e.high()==0&&e.low()!=0||
                     e.high()!=0&&e.low()>=e.high()||
                     sample!=null&&sample.medium()==Medium.FLUID&&e.quantity()%1000!=0)yield false;
-                yield s.program.configure(arm,new dev.voidaperture.orbit.OrbitOrders.Rule(e.quantity(),e.energy(),e.low(),e.high(),
-                    e.high()>0&&a.ledger().buffer()<e.high(),(e.flags()&1)!=0,(e.flags()&2)!=0));
+                var rule=new dev.voidaperture.orbit.OrbitOrders.Rule(e.quantity(),e.energy(),e.low(),e.high(),
+                    e.high()>0&&a.ledger().buffer()<e.high(),(e.flags()&1)!=0,(e.flags()&2)!=0);
+                if(!s.program.configure(arm,rule))yield false;
+                if(sample!=null&&e.quantity()>0)s.program.remember(arm,sample.key(),rule);
+                yield true;
             }
             case 1->{
                 if(!FoldWorldProfile.active(level,FoldWorldProfile.STRUCTURES))yield false;
                 yield s.program.setEnabled(true);
             }
-            case 2->{s.outputMask^=1<<arm.ordinal();s.epoch++;yield true;}
+            case 2->{s.outputMask^=1<<arm.ordinal();s.ejectMask&=s.outputMask;s.epoch++;yield true;}
             case 3->FoldWorldProfile.active(level,FoldWorldProfile.PROCESS)&&
                 s.program.addSubstrates(p.getMainHandItem(),Math.min(64-s.program.substrates(),p.getMainHandItem().getCount()));
             case 4->OrbitPresets.capture(level,p,s,s.presets,e.quantity());
@@ -133,6 +145,7 @@ final class OrbitMenu extends AbstractContainerMenu {
             case 10->s.program.prioritize(arm,-1);
             case 11->s.program.prioritize(arm,0);
             case 12->s.program.toggleSplit(arm);
+            case 14->a.ledger().sample()!=null&&s.program.repeat(arm,a.ledger().sample().key(),a.ledger().buffer());
             default->false;
         };
         if(ok){d.setDirty();p.getInventory().setChanged();}
@@ -167,6 +180,13 @@ final class OrbitMenu extends AbstractContainerMenu {
         var d=OrbitMachine.get(level);var s=d.stations.get(origin);
         if(d.invalid!=null||s!=null&&!s.owner.equals(p.getUUID()))return false;
         if(s!=null&&(s.printed!=command||!OrbitMoving.active(level,s)))return false;
+        if(action>=44&&action<48&&s!=null){
+            var arm=Arm.values()[action-44];
+            int bit=1<<arm.ordinal();
+            if(!s.arms.containsKey(arm)||s.printed&&(s.outputMask&bit)==0||!d.gate(level,new OrbitMachine.PortKey(s,arm)))return false;
+            s.ejectMask^=bit;
+            d.setDirty();refresh(sp,true);super.broadcastChanges();return true;
+        }
         if(command&&action>=8){
             if(s==null||action<32||action>=44)return false;
             boolean ok=d.commandAction(level,sp,s,Arm.values()[(action-32)%4],(action-32)/4);

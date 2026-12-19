@@ -1,0 +1,32 @@
+{
+  "type": "void_aperture:workshop_shaped",
+  "pattern": [
+    "FAF",
+    " E ",
+    "CBD"
+  ],
+  "key": {
+    "A": {
+      "item": "void_aperture:raw_refraction"
+    },
+    "B": {
+      "item": "void_aperture:basic_chassis"
+    },
+    "C": {
+      "item": "void_aperture:drive_shaft"
+    },
+    "D": {
+      "item": "void_aperture:precision_coil"
+    },
+    "E": {
+      "item": "minecraft:diamond"
+    },
+    "F": {
+      "item": "minecraft:glass"
+    }
+  },
+  "result": {
+    "item": "void_aperture:wafer_cutter",
+    "count": 1
+  }
+}

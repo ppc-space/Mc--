@@ -1,0 +1,29 @@
+{
+  "type": "void_aperture:workshop_shaped",
+  "pattern": [
+    " C ",
+    "DBD",
+    "AEA"
+  ],
+  "key": {
+    "A": {
+      "item": "void_aperture:rift_plate"
+    },
+    "B": {
+      "item": "void_aperture:basic_chassis"
+    },
+    "C": {
+      "item": "void_aperture:drive_shaft"
+    },
+    "D": {
+      "item": "void_aperture:simple_coil"
+    },
+    "E": {
+      "item": "minecraft:redstone"
+    }
+  },
+  "result": {
+    "item": "void_aperture:coil_winder",
+    "count": 1
+  }
+}

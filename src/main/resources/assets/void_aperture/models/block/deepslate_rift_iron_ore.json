@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/cube_all",
+  "textures": {
+    "all": "void_aperture:block/deepslate_rift_iron_ore"
+  }
+}

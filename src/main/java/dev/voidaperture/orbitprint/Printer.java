@@ -52,6 +52,7 @@ public final class Printer extends BlockEntity {
         Cell c=PLAN.get(index);return offset(origin,turns,c.x(),c.y(),c.z()-14);
     }
     BlockPos target(int index){return target(worldPosition,index,turns);}
+    public BlockPos outputPosition(Direction face){return center().relative(face,14).above(2);}
     BlockPos center(){return offset(worldPosition,turns,0,0,-14);}
     static Item item(Material m){
         Item i=ForgeRegistries.ITEMS.getValue(OrbitPrint.id(m.path));return i==Items.AIR?null:i;

@@ -1,0 +1,12 @@
+{
+  "type": "void_aperture:workshop_shapeless",
+  "ingredients": [
+    {
+      "item": "void_aperture:rift_iron_ingot"
+    }
+  ],
+  "result": {
+    "item": "void_aperture:rift_rivet",
+    "count": 8
+  }
+}

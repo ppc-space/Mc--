@@ -36,7 +36,7 @@ final class ConditionerScreen extends AbstractContainerScreen<ConditionerMenu> {
         g.drawString(font,Component.translatable(KEY+"process_inputs"),9,29,0xffe0e4f3,false);
         g.drawString(font,Component.translatable(KEY+menu.status()),9,48,0xffa2e2e1,false);
         g.drawString(font,Component.translatable(KEY+menu.fuelStatus()),9,75,0xffded1aa,false);
-        var progress=menu.progress()+"/"+ConditioningRecipe.TICKS;
+        var progress=menu.ready()?"×"+menu.remaining():menu.progress()+"/"+ConditioningRecipe.TICKS;
         g.drawString(font,progress,imageWidth-9-font.width(progress),48,0xffe0e4f3,false);
     }
     @Override public void render(GuiGraphics g,int x,int y,float tick) {

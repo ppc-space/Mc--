@@ -1,5 +1,5 @@
 {
-  "type": "minecraft:crafting_shaped",
+  "type": "void_aperture:workshop_shaped",
   "pattern": [
     " A ",
     "ABA",

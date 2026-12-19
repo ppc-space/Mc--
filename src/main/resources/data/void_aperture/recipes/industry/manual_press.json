@@ -1,0 +1,26 @@
+{
+  "type": "void_aperture:workshop_shaped",
+  "pattern": [
+    "ACA",
+    "BAB",
+    "DAD"
+  ],
+  "key": {
+    "A": {
+      "item": "void_aperture:rift_iron_ingot"
+    },
+    "B": {
+      "item": "void_aperture:rift_rivet"
+    },
+    "C": {
+      "item": "minecraft:piston"
+    },
+    "D": {
+      "item": "minecraft:smooth_stone"
+    }
+  },
+  "result": {
+    "item": "void_aperture:manual_press",
+    "count": 1
+  }
+}

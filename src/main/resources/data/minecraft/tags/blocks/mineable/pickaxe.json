@@ -8,6 +8,19 @@
     "void_aperture:critical_ring_controller",
     "void_aperture:orbit_controller",
     "void_aperture:orbit_lens",
-    "void_aperture:orbit_beacon"
+    "void_aperture:orbit_beacon",
+    "void_aperture:rift_iron_ore",
+    "void_aperture:deepslate_rift_iron_ore",
+    "void_aperture:refraction_ore",
+    "void_aperture:deepslate_refraction_ore",
+    "void_aperture:phase_tungsten_ore",
+    "void_aperture:manual_press",
+    "void_aperture:roller_crusher",
+    "void_aperture:coil_winder",
+    "void_aperture:wafer_cutter",
+    "void_aperture:vacuum_furnace",
+    "void_aperture:precision_assembler",
+    "void_aperture:continuous_conditioner",
+    "void_aperture:fold_generator"
   ]
 }

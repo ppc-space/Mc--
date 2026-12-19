@@ -1,0 +1,29 @@
+{
+  "type": "void_aperture:workshop_shaped",
+  "pattern": [
+    "AEA",
+    "CBC",
+    " D "
+  ],
+  "key": {
+    "A": {
+      "item": "void_aperture:phase_alloy_plate"
+    },
+    "B": {
+      "item": "void_aperture:reinforced_chassis"
+    },
+    "C": {
+      "item": "void_aperture:control_board"
+    },
+    "D": {
+      "item": "void_aperture:precision_coil"
+    },
+    "E": {
+      "item": "minecraft:crafting_table"
+    }
+  },
+  "result": {
+    "item": "void_aperture:precision_assembler",
+    "count": 1
+  }
+}

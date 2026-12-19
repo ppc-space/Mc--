@@ -1,0 +1,33 @@
+{
+  "type": "void_aperture:workshop_shapeless",
+  "ingredients": [
+    {
+      "item": "void_aperture:basic_chassis"
+    },
+    {
+      "item": "void_aperture:rift_plate"
+    },
+    {
+      "item": "void_aperture:rift_plate"
+    },
+    {
+      "item": "void_aperture:precision_coil"
+    },
+    {
+      "item": "void_aperture:precision_coil"
+    },
+    {
+      "item": "void_aperture:conditioned_substrate"
+    },
+    {
+      "item": "void_aperture:conditioned_substrate"
+    },
+    {
+      "item": "minecraft:comparator"
+    }
+  ],
+  "result": {
+    "item": "void_aperture:fold_energy_box",
+    "count": 1
+  }
+}

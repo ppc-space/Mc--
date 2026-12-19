@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:blasting",
+  "category": "misc",
+  "ingredient": {
+    "item": "void_aperture:rift_iron_dust"
+  },
+  "result": "void_aperture:rift_iron_ingot",
+  "experience": 0.7,
+  "cookingtime": 100
+}

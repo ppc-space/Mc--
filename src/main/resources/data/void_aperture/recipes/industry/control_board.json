@@ -1,0 +1,30 @@
+{
+  "type": "void_aperture:workshop_shapeless",
+  "ingredients": [
+    {
+      "item": "void_aperture:rift_plate"
+    },
+    {
+      "item": "void_aperture:refraction_wafer"
+    },
+    {
+      "item": "void_aperture:refraction_wafer"
+    },
+    {
+      "item": "minecraft:copper_ingot"
+    },
+    {
+      "item": "minecraft:copper_ingot"
+    },
+    {
+      "item": "minecraft:redstone"
+    },
+    {
+      "item": "minecraft:redstone"
+    }
+  ],
+  "result": {
+    "item": "void_aperture:control_board",
+    "count": 2
+  }
+}

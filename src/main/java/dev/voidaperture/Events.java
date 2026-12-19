@@ -30,6 +30,13 @@ public final class Events {
     }
     @SubscribeEvent(priority = net.minecraftforge.eventbus.api.EventPriority.LOWEST)
     public static void rightClick(net.minecraftforge.event.entity.player.PlayerInteractEvent.RightClickBlock e) {
+        if(e.getHand()==net.minecraft.world.InteractionHand.MAIN_HAND&&e.getEntity().isShiftKeyDown()
+                &&e.getItemStack().is(Items.REDSTONE)&&e.getLevel().getBlockEntity(e.getPos()) instanceof WarehousePort port){
+            if(e.getEntity() instanceof net.minecraft.server.level.ServerPlayer p)port.configure(p);
+            e.setCancellationResult(net.minecraft.world.InteractionResult.sidedSuccess(e.getLevel().isClientSide));
+            e.setCanceled(true);
+            return;
+        }
         Controls.use(e);
     }
     // A delayed item-use packet must never empty a bucket into the world after a menu open.
@@ -47,6 +54,8 @@ public final class Events {
     }
     @SubscribeEvent public static void tooltip(ItemTooltipEvent e) {
         var stack = e.getItemStack();
+        if(stack.is(WarehouseBlocks.PORT.get().asItem()))
+            e.getToolTip().add(Component.literal("主手持红石粉，潜行右击出货口切换自动弹出"));
         if (stack.is(VoidAperture.WORM_VIAL.get())) {
             var sample=WormVial.inspect(stack,VoidAperture.WORM_VIAL.get());
             e.getToolTip().add(Component.literal(sample==null ?

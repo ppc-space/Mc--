@@ -20,7 +20,7 @@ final class ConditionerMenu extends AbstractContainerMenu {
     static final int START=0, TOGGLE=1, RETURN=2, CLAIM=3;
     static final String KEY="message.void_aperture.fold.";
     private static final int ACTIVE=1, JOB=2, PAUSED=4, READY=8, POWER=16;
-    private final SimpleContainerData fields=new SimpleContainerData(3);
+    private final SimpleContainerData fields=new SimpleContainerData(4);
     private final ServerPlayer viewer;
     private final ServerLevel level;
     private final BlockPos pos;
@@ -68,17 +68,19 @@ final class ConditionerMenu extends AbstractContainerMenu {
         int flags=FoldEnergy.processingEnabled(level)&&allows(p)?ACTIVE:0;
         if(j!=null) flags|=JOB|(j.paused()?PAUSED:0)|(j.ready()?READY:0);
         if(FoldEnergy.availableAt(level,pos,p.owner)>=ConditioningRecipe.ENERGY_PER_TICK) flags|=POWER;
+        fields.set(3,j!=null&&j.ready()?j.remaining():0);
         fields.set(0,flags);
         fields.set(1,j==null?0:j.progress());
         fields.set(2,dev.voidaperture.FoldFuelPolicy.status(level).status().ordinal());
     }
     String fuelStatus() {
         return switch (fields.get(2)) { case 1 -> "fuel_mod"; case 2 -> "fuel_pack"; case 3 -> "fuel_recipe";
-             case 4 -> "fuel_meter"; default -> "fuel_off"; };
+             case 4 -> "fuel_meter"; case 5 -> "fuel_ready"; default -> "fuel_off"; };
     }
     boolean has(int flag) { return (fields.get(0)&flag)!=0; }
     boolean paused() { return has(PAUSED); }
     boolean ready() { return has(READY); }
+    int remaining(){return fields.get(3);}
     int progress() { return fields.get(1); }
     String status() { return has(READY)?"ready":has(JOB)&&has(PAUSED)?"paused":!has(ACTIVE)?"not_available":
             has(JOB)&&!has(POWER)?"no_power":has(JOB)?"working":"idle"; }
@@ -139,7 +141,7 @@ final class ConditionerMenu extends AbstractContainerMenu {
             if (cycle==null || !cycle.ready()) return false;
             int a=empty(inventory,-1);
             if(a<0) return problem("need_slot");
-            inventory.setItem(a,new ItemStack(ConditioningRecipe.output(),ConditioningRecipe.RESULT));
+            inventory.setItem(a,new ItemStack(ConditioningRecipe.output(),cycle.remaining()));
             data.conditioning(plan,null);
         } else return false;
         inventory.setChanged();

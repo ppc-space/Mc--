@@ -108,7 +108,7 @@ final class RelayIO {
             return n==stack.getCount()?ItemStack.EMPTY:stack.copyWithCount(stack.getCount()-n);
         }
         public ItemStack extractItem(int slot,int n,boolean simulate) {
-            if (s.role!=2 || n<=0 || valid(slot)==null) return ItemStack.EMPTY;
+            if (AutoOutput.busy() || s.role!=2 || n<=0 || valid(slot)==null) return ItemStack.EMPTY;
             var old=s.a.buffer.getItem(slot);
             if (!MachineBoundary.mayHaul(old) || !s.own.accepts(s.index,Relay.key(old))) return ItemStack.EMPTY;
             return simulate?old.copyWithCount(Math.min(n,old.getCount())):s.a.buffer.removeItem(slot,n);
@@ -143,7 +143,7 @@ final class RelayIO {
             return n;
         }
         public FluidStack drain(FluidStack request,FluidAction action) {
-            if (action==null || s.role!=4 || !live() || !accepts(s,request)) return FluidStack.EMPTY;
+            if (AutoOutput.busy() || action==null || s.role!=4 || !live() || !accepts(s,request)) return FluidStack.EMPTY;
             var actual=s.a.tank.drain(request,action.simulate());
             if (!actual.isEmpty() && action.execute()) Wormholes.get(s.level.getServer()).setDirty();
             return actual;

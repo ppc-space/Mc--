@@ -6,7 +6,7 @@ import net.minecraftforge.network.NetworkRegistry;
 
 /** Work-order edits always go through the current server-backed owner menu. */
 final class OrbitOrdersWire {
-    private static final String VERSION="1";
+    private static final String VERSION="2";
     private static final net.minecraftforge.network.simple.SimpleChannel CHANNEL=NetworkRegistry.ChannelBuilder
         .named(ResourceLocation.fromNamespaceAndPath(VoidAperture.ID,"orbit_orders"))
         .networkProtocolVersion(()->VERSION).clientAcceptedVersions(VERSION::equals)

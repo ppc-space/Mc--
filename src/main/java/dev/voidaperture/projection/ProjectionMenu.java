@@ -13,12 +13,12 @@ import net.minecraft.world.item.ItemStack;
 
 /** A projector snapshot, not a container: blueprint selection never enters a real inventory. */
 final class ProjectionMenu extends AbstractContainerMenu {
-    static final int CLEAR = 7, PRECHECK = 8, ACTIVATE = 9, EDIT_AGAIN = 10, CLAIM = 11, UNISOLATE = 12, ASSEMBLE = 13, CONDITION = 14;
+    static final int CLEAR = 7, PRECHECK = 8, ACTIVATE = 9, EDIT_AGAIN = 10, CLAIM = 11, UNISOLATE = 12, ASSEMBLE = 13, CONDITION = 14, EJECT = 15;
     private static final int FLAGS = 0, MODE = 1, SIZE = 2, LOAD = 3, STREAK = 4, PICK = 5, QTY = 6,
             PACKED_CHUNKS = 7, CHUNK_COUNTS = 8, X_MIN = 17, Z_MIN = 19, Y_MIN = 21, Y_MAX = 23,
             UNSUPPORTED = 25, REVISION = 26, RECOVERY = 28, LOAD_HIGH = 36;
     private static final int SYNC = 1, ISOLATION = 2, RECEIPT = 4, CONDITIONING = 8;
-    private final SimpleContainerData fields = new SimpleContainerData(37);
+    private final SimpleContainerData fields = new SimpleContainerData(38);
     private final ServerLevel level;
     private final BlockPos pos;
     private final ServerPlayer viewer;
@@ -85,7 +85,9 @@ final class ProjectionMenu extends AbstractContainerMenu {
         return false;
     }
 
+    String outputFace(){return new String[]{"关","下","上","北","南","西","东"}[Math.floorMod(fields.get(37),7)];}
     private void refresh(ProjectionPlan plan) {
+        fields.set(37,ProjectionData.get(level).direction(plan));
         nextRefresh = level.getGameTime() + 10;
         int minChunkX = Math.floorDiv(plan.origin.x(), 16) - 1;
         int minChunkZ = Math.floorDiv(plan.origin.z(), 16) - 1;
@@ -159,7 +161,7 @@ final class ProjectionMenu extends AbstractContainerMenu {
             case ACTIVATE -> editing && size() > 0 && unsupported() == 0 && !hasUnloadedWork();
             case EDIT_AGAIN -> mode() == ProjectionPlan.Mode.ACTIVE.ordinal() && !hasUnloadedWork();
             // Pending XP may be nonzero even when the four visible goods counters are zero.
-            case CLAIM -> true;
+            case CLAIM,EJECT -> true;
             case UNISOLATE -> isolated();
             case ASSEMBLE -> receipt() && stock()==0;
             case CONDITION -> canCondition();
@@ -168,8 +170,13 @@ final class ProjectionMenu extends AbstractContainerMenu {
     }
 
     @Override public boolean clickMenuButton(Player p, int action) {
-        if (action < 0 || action > CONDITION || !(p instanceof ServerPlayer sp) || sp.containerMenu != this
+        if (action < 0 || action > EJECT || !(p instanceof ServerPlayer sp) || sp.containerMenu != this
                 || !getCarried().isEmpty() || live(p) == null) return false;
+        if(action==EJECT){
+            var plan=live(p);
+            ProjectionData.get(level).cycleOutput(plan);
+            refresh(plan);super.broadcastChanges();return true;
+        }
         if (action == CONDITION) return ConditionerMenu.open(sp, pos, live(p));
         boolean ok = ProjectionBridge.menu(sp, pos, observedId, expectedRevision, action);
         if (sp.containerMenu == this) sp.closeContainer();

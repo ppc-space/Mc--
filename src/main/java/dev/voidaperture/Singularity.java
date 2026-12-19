@@ -66,15 +66,20 @@ public final class Singularity extends SavedData {
         if(proof==null||!plan.owner.equals(p.getUUID())||!p.serverLevel().getServer().isSameThread()
                 ||ProjectionBridge.open(p,new BlockPos(plan.origin.x(),plan.origin.y(),plan.origin.z()))!=plan)return false;
         var inv=p.getInventory();int slot=inv.getFreeSlot();if(slot<0)return false;
-        int[] debit=new int[inv.items.size()];int parts=6,stone=2;
+        int[] debit=new int[inv.items.size()];var costs=new java.util.HashMap<Item,Integer>();
+        costs.put(PART.get(),6);costs.put(Items.CRYING_OBSIDIAN,2);
+        if(FoldWorldProfile.industry(p.serverLevel())){
+            costs.put(Industry.item("reinforced_chassis"),1);costs.put(Industry.item("phase_alloy_plate"),4);
+            costs.put(Industry.item("gravity_coil"),2);
+        }
         for(int i=0;i<debit.length;i++){
             var s=inv.items.get(i);
             if(!plain(s))continue;
-            if(s.is(PART.get())){debit[i]=Math.min(parts,s.getCount());parts-=debit[i];}
-            else if(s.is(Items.CRYING_OBSIDIAN)){debit[i]=Math.min(stone,s.getCount());stone-=debit[i];}
+            int need=costs.getOrDefault(s.getItem(),0);
+            if(need>0){debit[i]=Math.min(need,s.getCount());costs.put(s.getItem(),need-debit[i]);}
         }
         var output=new ItemStack(KIT.get());
-        if(parts!=0||stone!=0||!plain(output)||!inv.items.get(slot).isEmpty()||!plan.assemble(p.getUUID(),proof))return false;
+        if(costs.values().stream().anyMatch(n->n!=0)||!plain(output)||!inv.items.get(slot).isEmpty()||!plan.assemble(p.getUUID(),proof))return false;
         for(int i=0;i<debit.length;i++)if(debit[i]>0)inv.items.get(i).shrink(debit[i]);
         inv.setItem(slot,output);inv.setChanged();return true;
     }

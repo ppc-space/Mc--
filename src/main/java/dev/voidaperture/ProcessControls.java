@@ -44,7 +44,7 @@ final class ProcessControls {
     }
 
     static boolean hiddenInCreative(Item item) {
-        return !ENABLED && (item == OBSERVER.get().asItem() || item == STOP.get().asItem());
+        return !ENABLED && !FoldProfileWire.client(FoldProfileWire.INDUSTRIAL) && (item == OBSERVER.get().asItem() || item == STOP.get().asItem());
     }
 
     enum State { NO_ENDPOINT, UNPAIRED, PENDING, PAUSED, UNLOADED, UNAVAILABLE, NO_STOCK, INELIGIBLE,
@@ -154,7 +154,7 @@ final class ProcessControls {
             return rotate(state,mirror.getRotation(state.getValue(BlockStateProperties.FACING)));
         }
         @Override public BlockState getStateForPlacement(BlockPlaceContext c) {
-            if (!ENABLED || c.getLevel() instanceof ServerLevel level && ProjectionClaims.blocked(level,c.getClickedPos()))
+            if ((!ENABLED && !Industry.active(c.getLevel())) || c.getLevel() instanceof ServerLevel level && ProjectionClaims.blocked(level,c.getClickedPos()))
                 return null;
             return defaultBlockState().setValue(BlockStateProperties.FACING,c.getClickedFace());
         }
@@ -162,7 +162,7 @@ final class ProcessControls {
                                                InteractionHand hand, BlockHitResult hit) {
             if (hand != InteractionHand.MAIN_HAND || !who.getItemInHand(hand).isEmpty()) return InteractionResult.PASS;
             if (who instanceof ServerPlayer player && level instanceof ServerLevel server && nearby(server,pos,player)) {
-                if (!ENABLED) note(player,"disabled");
+                if (!ENABLED && !Industry.active(server)) note(player,"disabled");
                 else {
                     Link link = resolve(server,pos,s.getValue(BlockStateProperties.FACING),player);
                     if (stop && player.isShiftKeyDown()) note(player,stop(server,link,player));

@@ -22,17 +22,31 @@ public final class OrbitScreen extends AbstractContainerScreen<OrbitMenu> {
     private static final String[] INPUT_LABELS={"目标量","折能预算","补库低位","补库高位"};
     private static final String[] INPUT_DEFAULTS={"6","180","0","0"};
     private int chosen;
+    private final String[][] draft=new String[4][];
+    private String sampleName(int arm){
+        int id=menu.orderValue(49+arm)&65535;
+        return id==0?"":font.plainSubstrByWidth(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Item.byId(id)).getHoverName().getString(),48);
+    }
+    private void choose(int id){
+        draft[chosen]=java.util.Arrays.stream(orderInput).map(EditBox::getValue).toArray(String[]::new);
+        chosen=id;
+        int flags=menu.orderValue(31+4*id);
+        lend=(flags&1)!=0;guarantee=(flags&2)!=0;
+        for(int i=0;i<4;i++)orderInput[i].setValue(draft[id]==null?INPUT_DEFAULTS[i]:draft[id][i]);
+        confirmMove=false;confirmPreset=false;updateButtons();
+    }
+    private final Button[] eject=new Button[4];
     private final Button[] operations=new Button[7];
     private static final String[] NAMES={"东臂","北臂","西臂","南臂","投入样本","领取产物","退回样本"};
     private final Button[] controls=new Button[16];
     private static final String[] ARMS={"E","N","W","S"};
-    OrbitScreen(OrbitMenu menu,Inventory inventory,Component title){super(menu,inventory,title);imageWidth=258;imageHeight=251;}
+    OrbitScreen(OrbitMenu menu,Inventory inventory,Component title){super(menu,inventory,title);imageWidth=258;imageHeight=236;}
     @SubscribeEvent public static void register(FMLClientSetupEvent e){e.enqueueWork(()->MenuScreens.register(OrbitMenu.TYPE.get(),OrbitScreen::new));}
     @Override protected void init(){
         super.init();for(int i=0;i<8;i++){
             int id=i;controls[i]=addRenderableWidget(Button.builder(Component.translatable(i<4?"orbit.va.assemble":"orbit.va.pause"),b->{
                 if(minecraft.gameMode!=null)minecraft.gameMode.handleInventoryButtonClick(menu.containerId,id);
-            }).bounds(leftPos+(i<4?138:194),topPos+32+(i%4)*22,52,19).build());
+            }).bounds(leftPos+(i<4?138:194),topPos+28+(i%4)*20,52,18).build());
         }
         for(int i=8;i<16;i++){
             int id=i;int j=i-8;
@@ -47,32 +61,38 @@ public final class OrbitScreen extends AbstractContainerScreen<OrbitMenu> {
         for(int i=0;i<7;i++){
             int id=i;
             operations[i]=addRenderableWidget(Button.builder(Component.literal(NAMES[i]),b->{
-                if(id<4){chosen=id;int flags=menu.orderValue(31+4*id);lend=(flags&1)!=0;guarantee=(flags&2)!=0;confirmMove=false;confirmPreset=false;updateButtons();}
+                if(id<4)choose(id);
                 else if(minecraft.gameMode!=null)minecraft.gameMode.handleInventoryButtonClick(menu.containerId,32+4*(id-4)+chosen);
             }).bounds(leftPos+8+(i<4?i*61:(i-4)*81),topPos+(i<4?151:175),i<4?58:78,19).build());
         }
-        orderPage=action("工单管理",8,209,78,()->{orders=!orders;confirmMove=false;updateButtons();});
+        for(int i=0;i<4;i++){
+            int id=i;
+            eject[i]=action("弹出",8+61*i,210,58,()->{
+                if(minecraft.gameMode!=null)minecraft.gameMode.handleInventoryButtonClick(menu.containerId,44+(menu.command()?chosen:id));
+            });
+        }
+        orderPage=action("工单管理",8,196,78,()->{orders=!orders;confirmMove=false;confirmPreset=false;if(orders)choose(chosen);else updateButtons();});
         for(int i=0;i<4;i++){
             int j=i;
-            var box=new EditBox(font,leftPos+8+j*61,topPos+173,57,17,Component.literal(INPUT_LABELS[j]));
+            var box=new EditBox(font,leftPos+8+j*61,topPos+160,57,15,Component.literal(INPUT_LABELS[j]));
             box.setMaxLength(j==1?7:5);box.setFilter(v->v.matches("[0-9]*"));
             box.setValue(INPUT_DEFAULTS[j]);orderInput[j]=addRenderableWidget(box);
         }
-        orderControls[0]=action("开通工单",8,192,58,()->sendOrder(1));
-        orderControls[1]=action("提交／修改",69,192,58,()->sendOrder(0));
-        orderControls[2]=action("取消订单",130,192,58,()->sendOrder(6));
-        orderControls[3]=action("地面出货",191,192,58,()->sendOrder(2));
-        orderControls[4]=action("让轨",89,209,48,()->{lend=!lend;updateButtons();});
-        orderControls[5]=action("保底",140,209,48,()->{guarantee=!guarantee;updateButtons();});
-        orderControls[6]=action("放入基片",191,209,58,()->sendOrder(3));
-        orderControls[7]=action("预设 1",8,229,58,()->{preset=(preset+1)%4;confirmPreset=false;updateButtons();});
-        orderControls[8]=action("保存预设",69,229,58,()->sendOrder(4));
-        orderControls[9]=action("换样预览",130,229,58,()->{sendOrder(confirmPreset?13:5);confirmPreset=!confirmPreset;updateButtons();});
-        orderControls[10]=action("返回基片",191,229,58,()->sendOrder(8));
-        orderControls[11]=action("封存拆迁",167,125,82,()->{if(confirmMove){sendOrder(7);confirmMove=false;}else confirmMove=true;updateButtons();});
-        orderControls[12]=action("同时开工",8,143,78,()->{strategy=(strategy+1)%3;updateButtons();});
-        orderControls[13]=action("应用排程",90,143,78,()->sendOrder(strategy==0?11:strategy==1?9:10));
-        orderControls[14]=action("分批供货",171,143,78,()->sendOrder(12));
+        orderControls[0]=action("开通工单",8,178,58,()->sendOrder(menu.orderValue(25)==0?1:14));
+        orderControls[1]=action("提交／修改",69,178,58,()->sendOrder(0));
+        orderControls[2]=action("取消订单",130,178,58,()->sendOrder(6));
+        orderControls[3]=action("地面出货",191,178,58,()->sendOrder(2));
+        orderControls[4]=action("让轨",89,196,48,()->{lend=!lend;updateButtons();});
+        orderControls[5]=action("保底",140,196,48,()->{guarantee=!guarantee;updateButtons();});
+        orderControls[6]=action("放入基片",191,196,58,()->sendOrder(3));
+        orderControls[7]=action("预设 1",8,214,58,()->{preset=(preset+1)%4;confirmPreset=false;updateButtons();});
+        orderControls[8]=action("保存预设",69,214,58,()->sendOrder(4));
+        orderControls[9]=action("换样预览",130,214,58,()->{sendOrder(confirmPreset?13:5);confirmPreset=!confirmPreset;updateButtons();});
+        orderControls[10]=action("返回基片",191,214,58,()->sendOrder(8));
+        orderControls[11]=action("封存拆迁",167,109,82,()->{if(confirmMove){sendOrder(7);confirmMove=false;}else confirmMove=true;updateButtons();});
+        orderControls[12]=action("同时开工",8,130,78,()->{strategy=(strategy+1)%3;updateButtons();});
+        orderControls[13]=action("应用排程",90,130,78,()->sendOrder(strategy==0?11:strategy==1?9:10));
+        orderControls[14]=action("分批供货",171,130,78,()->sendOrder(12));
         updateButtons();
     }
     private Button action(String label,int x,int y,int w,Runnable action){
@@ -96,14 +116,40 @@ public final class OrbitScreen extends AbstractContainerScreen<OrbitMenu> {
                 case 5->menu.value(chosen,1)>0;
                 default->menu.value(chosen,0)==2&&menu.value(chosen,2)!=0&&menu.value(chosen,1)==0;
             };
-            if(i<4)operations[i].setMessage(Component.literal((i==chosen?"◆ ":"")+NAMES[i]));
+            if(i<4){
+                // On the order page the arm selector doubles as its live status row.
+                var arm=operations[i];
+                arm.setX(leftPos+(orders?8:8+i*61));
+                arm.setY(topPos+(orders?28+i*20:151));
+                arm.setWidth(orders?125:58);
+                var label=Component.literal((i==chosen?"◆ ":"")+NAMES[i]);
+                if(orders){
+                    label.append("  ").append(Component.translatable("orbit.va.arm."+menu.value(i,0)));
+                    int kind=menu.value(i,2);
+                    if(kind!=0)label.append(" "+sampleName(i)+" "+menu.value(i,1)+(kind==2?"mB":""));
+                }
+                arm.setMessage(label);
+            }
         }
         orderPage.visible=menu.command()&&menu.status()==1;
         orderPage.setMessage(Component.literal(orders?"返回手动操作":"工单与自动化"));
+        for(int i=0;i<4;i++){
+            int arm=menu.command()?chosen:i;
+            var b=eject[i];
+            b.visible=menu.status()==1&&(!menu.command()||i==0&&!orders);
+            boolean granted=!menu.command()||(menu.orderValue(27)&(1<<arm))!=0;
+            b.active=granted&&menu.value(arm,0)>0;
+            b.setX(leftPos+(menu.command()?89:8+61*i));
+            b.setY(topPos+(menu.command()?196:210));
+            b.setWidth(menu.command()?159:58);
+            String state=(menu.orderValue(57)&(1<<arm))!=0?"开":"关";
+            b.setMessage(Component.literal(menu.command()?granted?NAMES[arm]+"自动弹出 · "+state:"请先在工单页授权出货":ARMS[i]+"弹出 "+state));
+        }
         boolean owner=orders&&orderPage.visible,enabled=menu.orderValue(25)!=0;
         for(var box:orderInput){box.setVisible(owner);box.setEditable(owner);}
         for(var b:orderControls){b.visible=owner;b.active=owner;}
-        orderControls[0].active=owner&&!enabled;
+        orderControls[0].setMessage(Component.literal(enabled?"再做一单":"开通工单"));
+        orderControls[0].active=owner&&(!enabled||menu.orderValue(53+chosen)!=0);
         orderControls[1].active=owner&&enabled&&menu.value(chosen,0)>0;
         orderControls[2].active=owner&&enabled;
         orderControls[3].setMessage(Component.literal((menu.orderValue(27)&(1<<chosen))!=0?"撤回出货":"授权出货"));
@@ -133,28 +179,32 @@ public final class OrbitScreen extends AbstractContainerScreen<OrbitMenu> {
     @Override protected void renderBg(GuiGraphics g,float delta,int mx,int my){
         g.fill(leftPos-2,topPos-2,leftPos+imageWidth+2,topPos+imageHeight+2,menu.command()?0xff8fe1e6:0xffa592c1);
         g.fill(leftPos,topPos,leftPos+imageWidth,topPos+imageHeight,menu.command()?0xff132633:0xff1f2131);
-        for(int i=0;i<4;i++)g.fill(leftPos+8,topPos+32+i*22,leftPos+133,topPos+50+i*22,menu.command()?(chosen==i?0xff28636a:0xff243b4a):0xff353850);
+        for(int i=0;i<4;i++)g.fill(leftPos+8,topPos+28+i*20,leftPos+133,topPos+46+i*20,menu.command()?(chosen==i?0xff28636a:0xff243b4a):0xff353850);
     }
     @Override protected void renderLabels(GuiGraphics g,int mx,int my){
-        g.drawString(font,title,8,8,0xffffff);
-        g.drawString(font,Component.translatable("orbit.va.status."+menu.status()),8,20,0xd2b7ff);
+        g.drawString(font,title,8,5,0xffffff);
+        g.drawString(font,Component.translatable("orbit.va.status."+menu.status()),8,16,0xd2b7ff);
+        if(menu.command()&&menu.status()==1){
+            String supply="折能 "+(menu.orderValue(48)&65535)+"  基片 "+menu.orderValue(26)+"/64";
+            g.drawString(font,supply,248-font.width(supply),16,0x9ae4db);
+        }
         for(int i=0;i<4;i++){
+            if(menu.command()&&orders)break;
             var state=menu.value(i,0);var kind=menu.value(i,2);
             var label=Component.literal(ARMS[i]+"  ").append(Component.translatable("orbit.va.arm."+state));
             if(menu.status()==1&&state!=0&&menu.health(i)!=0)label.append(" !");
-            if(kind!=0)label.append("  "+menu.value(i,1)+(kind==2?" mB":""));
-            g.drawString(font,label,12,38+i*22,0xe0e6ff);
+            if(kind!=0)label.append(" "+sampleName(i)+" "+menu.value(i,1)+(kind==2?"mB":""));
+            g.drawString(font,label,12,33+i*20,0xe0e6ff);
         }
         if(menu.command()){
             if(orders&&menu.status()==1){
                 int index=28+4*chosen;
-                g.drawString(font,"未交付 "+menu.orderValue(index)+"  批次 "+menu.orderValue(index+1)+"/"+menu.orderValue(index+2)+
-                    "  基片 "+menu.orderValue(26)+"/64",9,125,0xbef7ff);
-                g.drawString(font,"物品按件，流体按 mB，定量流体填整桶",9,136,0xa6c6d8);
-                for(int i=0;i<4;i++)g.drawString(font,INPUT_LABELS[i],8+61*i,164,0xd1e7ee);
+                g.drawString(font,"未交付 "+menu.orderValue(index)+"  批次 "+menu.orderValue(index+1)+"/"+menu.orderValue(index+2),9,108,0xbef7ff);
+                g.drawString(font,"物品按件，流体按整桶填 mB",9,119,0xa6c6d8);
+                for(int i=0;i<4;i++)g.drawString(font,INPUT_LABELS[i],8+61*i,149,0xd1e7ee);
                 return;
             }
-            String hint=menu.status()==0?"主手持真实空腔专属材料，先点东臂投产":"先选一臂，主手持样本或水桶、熔岩桶";
+            String hint=menu.status()==0?"主手持终极空间物质，点投产消耗 1 件":"先选一臂，主手持样本或水桶、熔岩桶";
             g.drawString(font,hint,9,124,0xbef7ff);
             g.drawString(font,"空手取物，空桶取液。暂停并清仓可退样。",9,137,0xa6c6d8);
             return;

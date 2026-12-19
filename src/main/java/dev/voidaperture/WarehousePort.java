@@ -20,6 +20,57 @@ final class WarehousePort extends BlockEntity {
     final RelayIO relay = new RelayIO(this);
     private Warehouse.Station bound;
     private long epoch;
+    private record Outlet(java.util.UUID owner,java.util.UUID binding,Direction face){}
+    private Outlet selected;
+    private Outlet outlet(ServerLevel w){
+        var pos=getBlockPos();
+        var a=Singularity.get(w).claims.get(pos);
+        if(a!=null)return pos.equals(a.right)?new Outlet(a.owner,a.id,Singularity.DIR[a.cells.get(pos).facing()]):null;
+        var data=ApertureManager.get(w);
+        var depot=data.warehouse.station(pos);
+        if(depot!=null&&pos.equals(depot.output)&&depot.link!=null)
+            return new Outlet(depot.owner,depot.link,depot.front);
+        var r=data.relay.station(pos);
+        if(r==null||r.link==null)return null;
+        int i=r.index(pos);
+        if(i<0||r.push[i]!=null)return null;
+        var role=getBlockState().getValue(WarehouseBlocks.ROLE);
+        return role==WarehouseBlocks.Role.RELAY_OUTPUT||role==WarehouseBlocks.Role.FLUID_OUTPUT
+            ?new Outlet(r.owner,r.link,r.side(i)):null;
+    }
+    void configure(net.minecraft.server.level.ServerPlayer player){
+        var w=player.serverLevel();
+        var out=outlet(w);
+        if(player instanceof net.minecraftforge.common.util.FakePlayer||!player.isAlive()||!player.mayBuild()
+            ||player.isSpectator()||!w.mayInteract(player,worldPosition)||worldPosition.distToCenterSqr(player.position())>36
+            ||!MachineBoundary.permits(w,worldPosition))return;
+        if(out==null||!out.owner.equals(player.getUUID())){
+            Gate.note(player,"请操作自己的出货口，中继阵需先关闭指定木桶推送");
+            return;
+        }
+        selected=out.equals(selected)?null:out;
+        setChanged();
+        Gate.note(player,selected==null?"已关闭自动弹出":"已开启自动弹出 · 请在出口正面接容器或管道");
+    }
+    void pump(ServerLevel w){
+        if(selected==null||(w.getGameTime()+worldPosition.asLong())%10!=0)return;
+        if(selected.equals(outlet(w)))AutoOutput.pushPort(w,this,selected.face);
+    }
+    @Override public boolean onlyOpCanSetNbt(){return true;}
+    @Override protected void saveAdditional(net.minecraft.nbt.CompoundTag tag){
+        super.saveAdditional(tag);
+        if(selected!=null){
+            tag.putUUID("EjectOwner",selected.owner);
+            tag.putUUID("EjectLink",selected.binding);
+            tag.putString("EjectSide",selected.face.getName());
+        }
+    }
+    @Override public void load(net.minecraft.nbt.CompoundTag tag){
+        super.load(tag);
+        var face=Direction.byName(tag.getString("EjectSide"));
+        selected=face!=null&&tag.hasUUID("EjectOwner")&&tag.hasUUID("EjectLink")
+            ?new Outlet(tag.getUUID("EjectOwner"),tag.getUUID("EjectLink"),face):null;
+    }
     WarehousePort(BlockPos pos, BlockState state) { super(WarehouseBlocks.PORT_TYPE.get(), pos, state); }
 
     @Override public <T> LazyOptional<T> getCapability(Capability<T> capability, Direction side) {
@@ -101,7 +152,7 @@ final class WarehousePort extends BlockEntity {
             return count == item.getCount() ? ItemStack.EMPTY : item.copyWithCount(item.getCount() - count);
         }
         @Override public ItemStack extractItem(int slot, int count, boolean simulate) {
-            if (input || count <= 0) return ItemStack.EMPTY;
+            if (AutoOutput.busy() || input || count <= 0) return ItemStack.EMPTY;
             var a = access(slot);
             if (a == null) return ItemStack.EMPTY;
             var current = a.buffer.getItem(slot);

@@ -34,7 +34,7 @@ final class ProjectionScreen extends AbstractContainerScreen<ProjectionMenu> {
     private final Button[] operations = new Button[ACTIONS.length];
     private final Button[] rows = new Button[ProjectionPlan.Kind.values().length];
     private EditBox search;
-    private Button filter, conditioner;
+    private Button filter, conditioner, eject;
     private int filterIndex;
     private int confirming = -1;
     private long confirmationExpires;
@@ -77,6 +77,9 @@ final class ProjectionScreen extends AbstractContainerScreen<ProjectionMenu> {
             operations[i].setTooltip(Tooltip.create(Component.literal(BUTTON_TIPS[i])));
             operations[i].setTooltipDelay(260);
         }
+        eject=addRenderableWidget(Button.builder(Component.literal("自动弹出"),ignored->act(EJECT))
+            .bounds(leftPos+221,topPos+132,79,17).build());
+        eject.setTooltip(Tooltip.create(Component.literal("切换方向。基片从本机弹出，铁锭从各固化熔炉弹出。")));
         conditioner = addRenderableWidget(Button.builder(
                 Component.translatable(ConditionerMenu.KEY+"condition_title"),ignored->act(CONDITION))
                 .bounds(leftPos+145,topPos+5,78,16).build());
@@ -111,6 +114,8 @@ final class ProjectionScreen extends AbstractContainerScreen<ProjectionMenu> {
     }
 
     private void updateControls() {
+        eject.setMessage(Component.literal("自动弹出 · "+menu.outputFace()));
+        eject.active=menu.suggests(EJECT);
         conditioner.visible = conditioner.active = menu.suggests(CONDITION);
         if (Util.getMillis() >= confirmationExpires) confirming = -1;
         var nextFilter = FILTERS[filterIndex];
@@ -142,7 +147,8 @@ final class ProjectionScreen extends AbstractContainerScreen<ProjectionMenu> {
             String label = confirming == action ? "再次点击确认" : assembly?"装配拟似黑洞核心":BUTTON_NAMES[a];
             if(!assembly&&a==0&&!b.getMessage().getString().equals(label))b.setTooltip(Tooltip.create(Component.literal(BUTTON_TIPS[0])));
             if(assembly && !b.getMessage().getString().equals(label))
-                b.setTooltip(Tooltip.create(Component.literal("本轮回执一次、6 同化组件、2 哭泣的黑曜石。先领清库存与经验，背包留 1 空格。")));
+                b.setTooltip(Tooltip.create(Component.literal("本轮回执一次、6 同化组件、2 哭泣的黑曜石。"+
+                    (dev.voidaperture.Industry.clientActive()?"另需 1 强化机架、4 相钨合金板和 2 引力线圈。":"")+"先领清库存与经验，背包留 1 空格。")));
             if (!b.getMessage().getString().equals(label)) b.setMessage(Component.literal(label));
         }
     }

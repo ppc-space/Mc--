@@ -23,6 +23,14 @@ public final class ProjectionChecks {
     }
     static void run(ProjectionPlan p,int n){for(int i=0;i<n;i++) p.tick(true);}
     public static void main(String... args) throws Exception {
+        var batch=ConditionerCycle.restore(ConditioningRecipe.TICKS,false);
+        ok(batch.remaining()==2&&!batch.deliver(1));
+        var partial=ConditionerCycle.restore(batch.progress(),false,batch.remaining());
+        ok(partial.remaining()==1&&partial.deliver(1));
+        try{partial.deliver(1);throw new AssertionError("duplicate substrate");}
+        catch(IllegalArgumentException expected){ok(true);}
+        try{ConditionerCycle.restore(1,false,1);throw new AssertionError("early substrate");}
+        catch(IllegalArgumentException expected){ok(true);}
         var p=plan();
         for(int x=-34;x<=17;x++) for(int z=-18;z<=33;z++) for(int y:new int[]{-65,-64,0,319,320})
             ok(p.in(new Cell(x,y,z))==(x>=-32&&x<=15&&z>=-16&&z<=31&&y>=-64&&y<320));

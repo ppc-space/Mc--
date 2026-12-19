@@ -137,7 +137,10 @@ public final class TerminalModule {
         Item component=registered("assimilation_component"), base=registered("basic_projector");
         if(book.frozen||!eligible(p,e.getPos())||!MachineBoundary.permits(level,e.getPos())||component==null||component==Items.AIR||base==null||base==Items.AIR){note(p,"precursor");return;}
         var remaining=copy(p.getInventory());
-        if(!take(remaining,Map.of(base,1,component,2,Items.ENDER_EYE,4))||!HollowGate.isAuthentic(level,hand)){note(p,"precursor");return;}
+        var costs=dev.voidaperture.FoldWorldProfile.industry(level)?
+                Map.of(base,1,component,2,Items.ENDER_EYE,4,registered("refraction_wafer"),4,registered("spatial_board"),2):
+                Map.of(base,1,component,2,Items.ENDER_EYE,4);
+        if(!take(remaining,costs)||!HollowGate.isAuthentic(level,hand)){note(p,"precursor");return;}
         UUID o=UUID.randomUUID();
         // Authenticity check enforces count == 1. Max stack one, so the source slot is the output slot.
         if(!HollowGate.consume(level,hand,o,HollowGate.Use.TERMINAL_PROJECTOR)){note(p,"precursor");return;}
