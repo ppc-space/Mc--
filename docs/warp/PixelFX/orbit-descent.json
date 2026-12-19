@@ -1,0 +1,1513 @@
+{
+ "frames": [
+  {
+   "filename": "orbit-descent 0",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 192
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 192
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 192
+   },
+   "duration": 33
+  },
+  {
+   "filename": "orbit-descent 1",
+   "frame": {
+    "x": 160,
+    "y": 0,
+    "w": 160,
+    "h": 192
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 192
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 192
+   },
+   "duration": 33
+  },
+  {
+   "filename": "orbit-descent 2",
+   "frame": {
+    "x": 320,
+    "y": 0,
+    "w": 160,
+    "h": 192
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 192
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 192
+   },
+   "duration": 33
+  },
+  {
+   "filename": "orbit-descent 3",
+   "frame": {
+    "x": 480,
+    "y": 0,
+    "w": 160,
+    "h": 192
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 192
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 192
+   },
+   "duration": 33
+  },
+  {
+   "filename": "orbit-descent 4",
+   "frame": {
+    "x": 640,
+    "y": 0,
+    "w": 160,
+    "h": 192
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 192
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 192
+   },
+   "duration": 33
+  },
+  {
+   "filename": "orbit-descent 5",
+   "frame": {
+    "x": 800,
+    "y": 0,
+    "w": 160,
+    "h": 192
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 192
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 192
+   },
+   "duration": 33
+  },
+  {
+   "filename": "orbit-descent 6",
+   "frame": {
+    "x": 960,
+    "y": 0,
+    "w": 160,
+    "h": 192
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 192
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 192
+   },
+   "duration": 33
+  },
+  {
+   "filename": "orbit-descent 7",
+   "frame": {
+    "x": 1120,
+    "y": 0,
+    "w": 160,
+    "h": 192
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 192
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 192
+   },
+   "duration": 33
+  },
+  {
+   "filename": "orbit-descent 8",
+   "frame": {
+    "x": 1280,
+    "y": 0,
+    "w": 160,
+    "h": 192
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 192
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 192
+   },
+   "duration": 33
+  },
+  {
+   "filename": "orbit-descent 9",
+   "frame": {
+    "x": 0,
+    "y": 192,
+    "w": 160,
+    "h": 192
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 192
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 192
+   },
+   "duration": 33
+  },
+  {
+   "filename": "orbit-descent 10",
+   "frame": {
+    "x": 160,
+    "y": 192,
+    "w": 160,
+    "h": 192
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 192
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 192
+   },
+   "duration": 33
+  },
+  {
+   "filename": "orbit-descent 11",
+   "frame": {
+    "x": 320,
+    "y": 192,
+    "w": 160,
+    "h": 192
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 192
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 192
+   },
+   "duration": 33
+  },
+  {
+   "filename": "orbit-descent 12",
+   "frame": {
+    "x": 480,
+    "y": 192,
+    "w": 160,
+    "h": 192
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 192
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 192
+   },
+   "duration": 33
+  },
+  {
+   "filename": "orbit-descent 13",
+   "frame": {
+    "x": 640,
+    "y": 192,
+    "w": 160,
+    "h": 192
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 192
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 192
+   },
+   "duration": 33
+  },
+  {
+   "filename": "orbit-descent 14",
+   "frame": {
+    "x": 800,
+    "y": 192,
+    "w": 160,
+    "h": 192
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 192
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 192
+   },
+   "duration": 33
+  },
+  {
+   "filename": "orbit-descent 15",
+   "frame": {
+    "x": 960,
+    "y": 192,
+    "w": 160,
+    "h": 192
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 192
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 192
+   },
+   "duration": 33
+  },
+  {
+   "filename": "orbit-descent 16",
+   "frame": {
+    "x": 1120,
+    "y": 192,
+    "w": 160,
+    "h": 192
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 192
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 192
+   },
+   "duration": 33
+  },
+  {
+   "filename": "orbit-descent 17",
+   "frame": {
+    "x": 1280,
+    "y": 192,
+    "w": 160,
+    "h": 192
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 192
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 192
+   },
+   "duration": 33
+  },
+  {
+   "filename": "orbit-descent 18",
+   "frame": {
+    "x": 0,
+    "y": 384,
+    "w": 160,
+    "h": 192
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 192
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 192
+   },
+   "duration": 33
+  },
+  {
+   "filename": "orbit-descent 19",
+   "frame": {
+    "x": 160,
+    "y": 384,
+    "w": 160,
+    "h": 192
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 192
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 192
+   },
+   "duration": 33
+  },
+  {
+   "filename": "orbit-descent 20",
+   "frame": {
+    "x": 320,
+    "y": 384,
+    "w": 160,
+    "h": 192
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 192
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 192
+   },
+   "duration": 33
+  },
+  {
+   "filename": "orbit-descent 21",
+   "frame": {
+    "x": 480,
+    "y": 384,
+    "w": 160,
+    "h": 192
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 192
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 192
+   },
+   "duration": 33
+  },
+  {
+   "filename": "orbit-descent 22",
+   "frame": {
+    "x": 640,
+    "y": 384,
+    "w": 160,
+    "h": 192
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 192
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 192
+   },
+   "duration": 33
+  },
+  {
+   "filename": "orbit-descent 23",
+   "frame": {
+    "x": 800,
+    "y": 384,
+    "w": 160,
+    "h": 192
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 192
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 192
+   },
+   "duration": 33
+  },
+  {
+   "filename": "orbit-descent 24",
+   "frame": {
+    "x": 960,
+    "y": 384,
+    "w": 160,
+    "h": 192
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 192
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 192
+   },
+   "duration": 33
+  },
+  {
+   "filename": "orbit-descent 25",
+   "frame": {
+    "x": 1120,
+    "y": 384,
+    "w": 160,
+    "h": 192
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 192
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 192
+   },
+   "duration": 33
+  },
+  {
+   "filename": "orbit-descent 26",
+   "frame": {
+    "x": 1280,
+    "y": 384,
+    "w": 160,
+    "h": 192
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 192
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 192
+   },
+   "duration": 33
+  },
+  {
+   "filename": "orbit-descent 27",
+   "frame": {
+    "x": 0,
+    "y": 576,
+    "w": 160,
+    "h": 192
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 192
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 192
+   },
+   "duration": 33
+  },
+  {
+   "filename": "orbit-descent 28",
+   "frame": {
+    "x": 160,
+    "y": 576,
+    "w": 160,
+    "h": 192
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 192
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 192
+   },
+   "duration": 33
+  },
+  {
+   "filename": "orbit-descent 29",
+   "frame": {
+    "x": 320,
+    "y": 576,
+    "w": 160,
+    "h": 192
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 192
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 192
+   },
+   "duration": 33
+  },
+  {
+   "filename": "orbit-descent 30",
+   "frame": {
+    "x": 480,
+    "y": 576,
+    "w": 160,
+    "h": 192
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 192
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 192
+   },
+   "duration": 33
+  },
+  {
+   "filename": "orbit-descent 31",
+   "frame": {
+    "x": 640,
+    "y": 576,
+    "w": 160,
+    "h": 192
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 192
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 192
+   },
+   "duration": 33
+  },
+  {
+   "filename": "orbit-descent 32",
+   "frame": {
+    "x": 800,
+    "y": 576,
+    "w": 160,
+    "h": 192
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 192
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 192
+   },
+   "duration": 33
+  },
+  {
+   "filename": "orbit-descent 33",
+   "frame": {
+    "x": 960,
+    "y": 576,
+    "w": 160,
+    "h": 192
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 192
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 192
+   },
+   "duration": 33
+  },
+  {
+   "filename": "orbit-descent 34",
+   "frame": {
+    "x": 1120,
+    "y": 576,
+    "w": 160,
+    "h": 192
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 192
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 192
+   },
+   "duration": 33
+  },
+  {
+   "filename": "orbit-descent 35",
+   "frame": {
+    "x": 1280,
+    "y": 576,
+    "w": 160,
+    "h": 192
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 192
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 192
+   },
+   "duration": 33
+  },
+  {
+   "filename": "orbit-descent 36",
+   "frame": {
+    "x": 0,
+    "y": 768,
+    "w": 160,
+    "h": 192
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 192
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 192
+   },
+   "duration": 33
+  },
+  {
+   "filename": "orbit-descent 37",
+   "frame": {
+    "x": 160,
+    "y": 768,
+    "w": 160,
+    "h": 192
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 192
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 192
+   },
+   "duration": 33
+  },
+  {
+   "filename": "orbit-descent 38",
+   "frame": {
+    "x": 320,
+    "y": 768,
+    "w": 160,
+    "h": 192
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 192
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 192
+   },
+   "duration": 33
+  },
+  {
+   "filename": "orbit-descent 39",
+   "frame": {
+    "x": 480,
+    "y": 768,
+    "w": 160,
+    "h": 192
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 192
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 192
+   },
+   "duration": 33
+  },
+  {
+   "filename": "orbit-descent 40",
+   "frame": {
+    "x": 640,
+    "y": 768,
+    "w": 160,
+    "h": 192
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 192
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 192
+   },
+   "duration": 33
+  },
+  {
+   "filename": "orbit-descent 41",
+   "frame": {
+    "x": 800,
+    "y": 768,
+    "w": 160,
+    "h": 192
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 192
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 192
+   },
+   "duration": 33
+  },
+  {
+   "filename": "orbit-descent 42",
+   "frame": {
+    "x": 960,
+    "y": 768,
+    "w": 160,
+    "h": 192
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 192
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 192
+   },
+   "duration": 33
+  },
+  {
+   "filename": "orbit-descent 43",
+   "frame": {
+    "x": 1120,
+    "y": 768,
+    "w": 160,
+    "h": 192
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 192
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 192
+   },
+   "duration": 33
+  },
+  {
+   "filename": "orbit-descent 44",
+   "frame": {
+    "x": 1280,
+    "y": 768,
+    "w": 160,
+    "h": 192
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 192
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 192
+   },
+   "duration": 33
+  },
+  {
+   "filename": "orbit-descent 45",
+   "frame": {
+    "x": 0,
+    "y": 960,
+    "w": 160,
+    "h": 192
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 192
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 192
+   },
+   "duration": 33
+  },
+  {
+   "filename": "orbit-descent 46",
+   "frame": {
+    "x": 160,
+    "y": 960,
+    "w": 160,
+    "h": 192
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 192
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 192
+   },
+   "duration": 33
+  },
+  {
+   "filename": "orbit-descent 47",
+   "frame": {
+    "x": 320,
+    "y": 960,
+    "w": 160,
+    "h": 192
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 192
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 192
+   },
+   "duration": 33
+  },
+  {
+   "filename": "orbit-descent 48",
+   "frame": {
+    "x": 480,
+    "y": 960,
+    "w": 160,
+    "h": 192
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 192
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 192
+   },
+   "duration": 33
+  },
+  {
+   "filename": "orbit-descent 49",
+   "frame": {
+    "x": 640,
+    "y": 960,
+    "w": 160,
+    "h": 192
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 192
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 192
+   },
+   "duration": 33
+  },
+  {
+   "filename": "orbit-descent 50",
+   "frame": {
+    "x": 800,
+    "y": 960,
+    "w": 160,
+    "h": 192
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 192
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 192
+   },
+   "duration": 33
+  },
+  {
+   "filename": "orbit-descent 51",
+   "frame": {
+    "x": 960,
+    "y": 960,
+    "w": 160,
+    "h": 192
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 192
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 192
+   },
+   "duration": 33
+  },
+  {
+   "filename": "orbit-descent 52",
+   "frame": {
+    "x": 1120,
+    "y": 960,
+    "w": 160,
+    "h": 192
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 192
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 192
+   },
+   "duration": 33
+  },
+  {
+   "filename": "orbit-descent 53",
+   "frame": {
+    "x": 1280,
+    "y": 960,
+    "w": 160,
+    "h": 192
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 192
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 192
+   },
+   "duration": 33
+  },
+  {
+   "filename": "orbit-descent 54",
+   "frame": {
+    "x": 0,
+    "y": 1152,
+    "w": 160,
+    "h": 192
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 192
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 192
+   },
+   "duration": 33
+  },
+  {
+   "filename": "orbit-descent 55",
+   "frame": {
+    "x": 160,
+    "y": 1152,
+    "w": 160,
+    "h": 192
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 192
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 192
+   },
+   "duration": 33
+  },
+  {
+   "filename": "orbit-descent 56",
+   "frame": {
+    "x": 320,
+    "y": 1152,
+    "w": 160,
+    "h": 192
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 192
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 192
+   },
+   "duration": 33
+  },
+  {
+   "filename": "orbit-descent 57",
+   "frame": {
+    "x": 480,
+    "y": 1152,
+    "w": 160,
+    "h": 192
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 192
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 192
+   },
+   "duration": 33
+  },
+  {
+   "filename": "orbit-descent 58",
+   "frame": {
+    "x": 640,
+    "y": 1152,
+    "w": 160,
+    "h": 192
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 192
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 192
+   },
+   "duration": 33
+  },
+  {
+   "filename": "orbit-descent 59",
+   "frame": {
+    "x": 800,
+    "y": 1152,
+    "w": 160,
+    "h": 192
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 192
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 192
+   },
+   "duration": 33
+  },
+  {
+   "filename": "orbit-descent 60",
+   "frame": {
+    "x": 960,
+    "y": 1152,
+    "w": 160,
+    "h": 192
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 192
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 192
+   },
+   "duration": 33
+  },
+  {
+   "filename": "orbit-descent 61",
+   "frame": {
+    "x": 1120,
+    "y": 1152,
+    "w": 160,
+    "h": 192
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 192
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 192
+   },
+   "duration": 33
+  },
+  {
+   "filename": "orbit-descent 62",
+   "frame": {
+    "x": 1280,
+    "y": 1152,
+    "w": 160,
+    "h": 192
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 192
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 192
+   },
+   "duration": 33
+  },
+  {
+   "filename": "orbit-descent 63",
+   "frame": {
+    "x": 0,
+    "y": 1344,
+    "w": 160,
+    "h": 192
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 192
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 192
+   },
+   "duration": 33
+  },
+  {
+   "filename": "orbit-descent 64",
+   "frame": {
+    "x": 160,
+    "y": 1344,
+    "w": 160,
+    "h": 192
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 192
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 192
+   },
+   "duration": 33
+  },
+  {
+   "filename": "orbit-descent 65",
+   "frame": {
+    "x": 320,
+    "y": 1344,
+    "w": 160,
+    "h": 192
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 192
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 192
+   },
+   "duration": 33
+  },
+  {
+   "filename": "orbit-descent 66",
+   "frame": {
+    "x": 480,
+    "y": 1344,
+    "w": 160,
+    "h": 192
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 192
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 192
+   },
+   "duration": 33
+  }
+ ],
+ "meta": {
+  "app": "https://github.com/patch-gg/pixelfx",
+  "version": "1",
+  "image": "orbit-descent.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 1440,
+   "h": 1536
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "orbit-descent",
+    "from": 0,
+    "to": 66,
+    "direction": "forward"
+   }
+  ],
+  "pixelfx": {
+   "id": "scifi/orbit-descent",
+   "name": "Orbit descent",
+   "fps": 30,
+   "loop": false,
+   "frames": 67,
+   "frameSize": [
+    160,
+    192
+   ],
+   "pivot": [
+    80,
+    162
+   ],
+   "columns": 9
+  }
+ }
+}

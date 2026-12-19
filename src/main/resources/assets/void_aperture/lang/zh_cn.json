@@ -1,4 +1,7 @@
 {
+  "block.void_aperture.warp_station": "折跃站",
+  "block.void_aperture.link_station": "链接站",
+  "block.void_aperture.field_crystal": "能量水晶",
   "block.void_aperture.orbit_command": "穹轨主控器",
   "black_hole_compass.void_aperture.help1": "指向本维度最近的自有、已开放拟似黑洞",
   "black_hole_compass.void_aperture.help2": "手持右击空气查询，或放在地上空手右击",

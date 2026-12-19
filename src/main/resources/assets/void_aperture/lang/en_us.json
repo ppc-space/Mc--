@@ -1,4 +1,7 @@
 {
+  "block.void_aperture.warp_station": "Warp Station",
+  "block.void_aperture.link_station": "Link Station",
+  "block.void_aperture.field_crystal": "Field Crystal",
   "block.void_aperture.orbit_command": "Orbit Production Console",
   "black_hole_compass.void_aperture.help1": "Locates your nearest open simulated black hole in this dimension.",
   "black_hole_compass.void_aperture.help2": "Use in air or place on the ground and use with an empty hand.",
