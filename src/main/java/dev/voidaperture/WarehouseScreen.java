@@ -12,9 +12,9 @@ import static dev.voidaperture.WarehouseMenu.*;
 
 /** Client-only control panel. All numbers and enabled states are derived from the server view. */
 final class WarehouseScreen extends AbstractContainerScreen<WarehouseMenu> {
-    private static final int EDGE = 0xff161521, DARK = 0xff292638, METAL = 0xffc1c5cf,
-            STEEL = 0xff424b60, BEVEL = 0xff697183, WHITE = 0xfff5f6fc, COPPER = 0xffb78160,
-            MILD = 0xffbac2d4, MINT = 0xff9fe3da, VIOLET = 0xffc5a4ff, ALERT = 0xffffbd6e;
+    private static final int EDGE = 0xff284c60, PANEL = 0xfff7fcff, METAL = 0xffcde1ea,
+            STEEL = 0xff3c596b, BEVEL = 0xff83a4b6, TEXT = 0xff19394b, COPPER = 0xffeb973b,
+            MILD = 0xff3c596b, MINT = 0xff00695e, BLUE = 0xff005d89, ALERT = 0xff994005;
     private static final int[] STEPS = {FORMED, ANCHOR, PAIRED, BOUND};
     private static final String[] NAMES = {"成型", "挂锚", "配对", "绑定"};
     private static final String[] TIPS = {
@@ -43,7 +43,7 @@ final class WarehouseScreen extends AbstractContainerScreen<WarehouseMenu> {
         int[] widths = {52, 52, 62, 54, 44, 66, 66, 66};
         for (int i = 0; i < controls.length; i++) {
             final int id = i;
-            Button b = Button.builder(Component.literal(buttonLabel(i)), ignored -> {
+            Button b = dev.voidaperture.DaylightButton.make(Component.literal(buttonLabel(i)), ignored -> {
                 if (menu.suggests(id) && minecraft.gameMode != null)
                     minecraft.gameMode.handleInventoryButtonClick(menu.containerId, id);
             }).bounds(leftPos + offsets[i], topPos + (id<5 ? 166 : 205), widths[i], 20).build();
@@ -52,7 +52,7 @@ final class WarehouseScreen extends AbstractContainerScreen<WarehouseMenu> {
             b.active = menu.suggests(i);
             controls[i] = addRenderableWidget(b);
         }
-        addRenderableWidget(Button.builder(LayerBlueprintScreen.label("open"),b->{
+        addRenderableWidget(dev.voidaperture.DaylightButton.make(LayerBlueprintScreen.label("open"),b->{
             if(minecraft.gameMode!=null)minecraft.gameMode.handleInventoryButtonClick(menu.containerId,LayerBlueprintMenu.OPEN);
         }).bounds(leftPos+215,topPos+205,70,18).build());
     }
@@ -106,7 +106,7 @@ final class WarehouseScreen extends AbstractContainerScreen<WarehouseMenu> {
         g.fill(x + 3, y + 4, x + 299, y + 236, 0x77000000);
         g.fill(x, y, x + 296, y + 232, EDGE);
         g.fill(x + 2, y + 2, x + 294, y + 230, BEVEL);
-        g.fill(x + 2, y + 2, x + 292, y + 228, WHITE);
+        g.fill(x + 2, y + 2, x + 292, y + 228, 0xffffffff);
         g.fill(x + 4, y + 4, x + 292, y + 228, METAL);
         g.fill(x + 1, y + 17, x + 4, y + 23, COPPER);
         g.fill(x + 292, y + 17, x + 295, y + 23, COPPER);
@@ -116,10 +116,10 @@ final class WarehouseScreen extends AbstractContainerScreen<WarehouseMenu> {
     }
 
     private static void inset(GuiGraphics g, int x, int y, int w, int h) {
-        g.fill(x, y, x + w, y + h, WHITE);
+        g.fill(x, y, x + w, y + h, 0xffffffff);
         g.fill(x, y, x + w - 1, y + h - 1, STEEL);
         g.fill(x + 1, y + 1, x + w - 1, y + h - 1, EDGE);
-        g.fill(x + 2, y + 2, x + w - 2, y + h - 2, DARK);
+        g.fill(x + 2, y + 2, x + w - 2, y + h - 2, PANEL);
     }
 
     private void text(GuiGraphics g, String value, int x, int y, int maxWidth, int color) {
@@ -130,7 +130,7 @@ final class WarehouseScreen extends AbstractContainerScreen<WarehouseMenu> {
         int state = menu.status();
         boolean warning = state == 1 || state == 2 || state == 3 || state == 5 ||
                 state == 10 || state == 11 || state == 14 || state == 15;
-        int ink = warning ? ALERT : state == 12 || state == 13 ? MINT : VIOLET;
+        int ink = warning ? ALERT : state == 12 || state == 13 ? MINT : BLUE;
         text(g, "折距货栈", 30, 10, 53, EDGE);
         String facing = switch (menu.facing()) {
             case 2 -> "北"; case 3 -> "南"; case 4 -> "西"; case 5 -> "东"; default -> "-";
@@ -138,7 +138,7 @@ final class WarehouseScreen extends AbstractContainerScreen<WarehouseMenu> {
         if (menu.synced()) text(g, "正面朝" + facing, 89, 10, 55, STEEL);
         String badge = label(state);
         int bx = 277 - Math.min(font.width(badge), 114);
-        g.fill(bx - 13, 7, 286, 22, DARK);
+        g.fill(bx - 13, 7, 286, 22, PANEL);
         g.fill(bx - 8, 12, bx - 4, 16, ink);
         text(g, badge, bx, 10, 114, ink);
 
@@ -147,12 +147,12 @@ final class WarehouseScreen extends AbstractContainerScreen<WarehouseMenu> {
             boolean done = menu.has(STEPS[i]);
             int c = done ? MINT : MILD;
             g.fill(x, 37, x + 8, 45, c);
-            g.fill(x + 1, 38, x + 7, 44, DARK);
+            g.fill(x + 1, 38, x + 7, 44, PANEL);
             if (done) g.fill(x + 2, 39, x + 6, 43, c);
             text(g, NAMES[i], x + 12, 36, 37, c);
             if (i < 3) g.fill(x + 42, 40, x + 60, 41, menu.has(STEPS[i + 1]) ? MINT : BEVEL);
         }
-        text(g, location(), 18, 55, 260, warning ? ALERT : WHITE);
+        text(g, location(), 18, 55, 260, warning ? ALERT : TEXT);
 
         boolean inventory = menu.synced() && menu.has(ANCHOR);
         int used = inventory ? menu.used() : 0;
@@ -165,7 +165,7 @@ final class WarehouseScreen extends AbstractContainerScreen<WarehouseMenu> {
         g.fill(130, 80, 131, 103, BEVEL);
         text(g, "全线共享  8 件 / 20 有效刻", 141, 80, 144, EDGE);
         text(g, "最近一笔  " + (menu.last() > 0 ? menu.last() + " 件" : "暂无"), 141, 94, 144, STEEL);
-        text(g, hint(), 17, 116, 260, warning ? ALERT : WHITE);
+        text(g, hint(), 17, 116, 260, warning ? ALERT : TEXT);
         text(g, "手动存取或配对：空手右击背面锚。", 17, 131, 260, MILD);
         text(g, "I 左前进货  /  O 右前与底面共用库存", 17, 146, 260, MINT);
         if (menu.printStatus()!=BuildPrinter.Status.OFF) {

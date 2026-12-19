@@ -17,9 +17,9 @@ import static dev.voidaperture.WormMenu.*;
 
 final class WormScreen extends AbstractContainerScreen<WormMenu> {
     private static final int WIDTH = 308, HEIGHT = 224;
-    private static final int EDGE = 0xff141420, DARK = 0xff282639, METAL = 0xffc5c9d4,
-            STEEL = 0xff424b60, BEVEL = 0xff697183, WHITE = 0xfff4f7fc, COPPER = 0xffb78160,
-            MILD = 0xffbbc3d4, MINT = 0xffa2e4d9, VIOLET = 0xffc8a9ff, ALERT = 0xffffbd72;
+    private static final int EDGE = 0xff284c60, PANEL = 0xfff7fcff, METAL = 0xffcde1ea,
+            STEEL = 0xff3c596b, BEVEL = 0xff83a4b6, TEXT = 0xff19394b, COPPER = 0xffeb973b,
+            MILD = 0xff3c596b, MINT = 0xff00695e, BLUE = 0xff005d89, ALERT = 0xff994005;
     private static final ResourceLocation ICON = ResourceLocation.fromNamespaceAndPath(
             VoidAperture.ID, "textures/aperture/anchor_idle.png");
     private static final int[] BX = {9,184,184,242,242,92,184,242,184,9,35,9,92,184};
@@ -53,7 +53,7 @@ final class WormScreen extends AbstractContainerScreen<WormMenu> {
         super.init();
         for (int i = 0; i < buttons.length; i++) {
             int action = i;
-            Button b = Button.builder(Component.literal(buttonText(i)), ignored -> {
+            Button b = dev.voidaperture.DaylightButton.make(Component.literal(buttonText(i)), ignored -> {
                 if (minecraft.gameMode != null && menu.suggests(action, hand()))
                     minecraft.gameMode.handleInventoryButtonClick(menu.containerId, action);
             }).bounds(leftPos + BX[i], topPos + BY[i], BW[i], i>=BULK_MODE?12:i>=PAGE_LEFT?14:18).build();
@@ -113,18 +113,18 @@ final class WormScreen extends AbstractContainerScreen<WormMenu> {
     }
 
     private static void inset(GuiGraphics g, int x, int y, int w, int h) {
-        g.fill(x, y, x + w, y + h, WHITE);
+        g.fill(x, y, x + w, y + h, 0xffffffff);
         g.fill(x, y, x + w - 1, y + h - 1, BEVEL);
         g.fill(x + 1, y + 1, x + w - 1, y + h - 1, EDGE);
-        g.fill(x + 2, y + 2, x + w - 2, y + h - 2, DARK);
+        g.fill(x + 2, y + 2, x + w - 2, y + h - 2, PANEL);
     }
 
     private void slotWell(GuiGraphics g, int x, int y, boolean active) {
-        g.fill(x - 1, y - 1, x + 17, y + 17, WHITE);
+        g.fill(x - 1, y - 1, x + 17, y + 17, 0xffffffff);
         g.fill(x - 1, y - 1, x + 16, y + 16, STEEL);
-        g.fill(x, y, x + 16, y + 16, active ? BEVEL : 0xff4d4b5d);
+        g.fill(x, y, x + 16, y + 16, active ? BEVEL : 0xff83a4b6);
         if (!active) {
-            g.fill(x + 5, y + 7, x + 11, y + 12, DARK);
+            g.fill(x + 5, y + 7, x + 11, y + 12, PANEL);
             g.fill(x + 6, y + 5, x + 10, y + 7, MILD);
         }
     }
@@ -134,7 +134,7 @@ final class WormScreen extends AbstractContainerScreen<WormMenu> {
         g.fill(x + 3, y + 4, x + WIDTH + 3, y + HEIGHT + 4, 0x77000000);
         g.fill(x, y, x + WIDTH, y + HEIGHT, EDGE);
         g.fill(x + 2, y + 2, x + WIDTH - 2, y + HEIGHT - 2, BEVEL);
-        g.fill(x + 2, y + 2, x + WIDTH - 4, y + HEIGHT - 4, WHITE);
+        g.fill(x + 2, y + 2, x + WIDTH - 4, y + HEIGHT - 4, 0xffffffff);
         g.fill(x + 4, y + 4, x + WIDTH - 4, y + HEIGHT - 4, METAL);
         g.fill(x + 1, y + 19, x + 4, y + 25, COPPER);
         g.fill(x + WIDTH - 4, y + 19, x + WIDTH - 1, y + 25, COPPER);
@@ -150,10 +150,10 @@ final class WormScreen extends AbstractContainerScreen<WormMenu> {
             slotWell(g, x + STORE_X + i * 18, y + HOTBAR_Y, true);
         if (menu.selecting()) for (int i=0;i<36;i++) if (menu.selected(i)) {
             int sx=x+STORE_X+i%9*18-1, sy=y+(i<9?HOTBAR_Y:INV_Y+(i/9-1)*18)-1;
-            g.renderOutline(sx,sy,18,18,0xff84f2a3);
+            g.renderOutline(sx,sy,18,18,0xff107e93);
         }
         if (inventory.selected >= 0 && inventory.selected < 9)
-            g.renderOutline(x + STORE_X - 1 + inventory.selected * 18, y + HOTBAR_Y - 1, 18, 18, 0xffb9f4de);
+            g.renderOutline(x + STORE_X - 1 + inventory.selected * 18, y + HOTBAR_Y - 1, 18, 18, 0xff107e93);
     }
 
     private void channelHeader(GuiGraphics g, int y, boolean liquids) {
@@ -162,7 +162,7 @@ final class WormScreen extends AbstractContainerScreen<WormMenu> {
         boolean confirmed = menu.has(CONNECTED);
         boolean paused = confirmed && menu.has(stopped);
         boolean ready = confirmed && menu.has(READY);
-        int c = paused || (confirmed && !ready) ? ALERT : liquids ? VIOLET : MINT;
+        int c = paused || (confirmed && !ready) ? ALERT : liquids ? BLUE : MINT;
         text(g, (liquids ? "流体" : "物品") + (paused ? "停" : ""), 187, y, 36, c);
         String flow = confirmed ? (menu.has(sender) ? "本端 → 对端" : "本端 ← 对端") : "未连接";
         right(g, flow, 293, y, 69, c);
@@ -172,7 +172,7 @@ final class WormScreen extends AbstractContainerScreen<WormMenu> {
         text(g, "虫洞 · 物流端点", 30, 10, 121, EDGE);
         right(g, "仅运介质 · 不传送玩家", 298, 10, 129, STEEL);
         boolean wait = menu.has(INTENT) || (menu.has(CONNECTED) && !menu.has(READY));
-        int statusColor = wait ? ALERT : menu.has(CONNECTED) ? MINT : VIOLET;
+        int statusColor = wait ? ALERT : menu.has(CONNECTED) ? MINT : BLUE;
         g.fill(13, 28, 17, 32, statusColor);
         text(g, lineStatus(), 23, 26, 270, statusColor);
 
@@ -181,8 +181,8 @@ final class WormScreen extends AbstractContainerScreen<WormMenu> {
         channelHeader(g, 45, false);
         text(g,(menu.rate()==0?"未配对":menu.rate()+"件/20刻")+" · 实收 "+menu.lastItems(),185,56,111,MILD);
         channelHeader(g, 100, true);
-        text(g, tankName(), 185, 112, 33, VIOLET);
-        right(g, menu.amount() + "/4000 mB", 295, 112, 76, WHITE);
+        text(g, tankName(), 185, 112, 33, BLUE);
+        right(g, menu.amount() + "/4000 mB", 295, 112, 76, TEXT);
         text(g, "1000/20刻", 185, 124, 52, MILD);
         right(g, "收 " + menu.lastFluid() + " mB", 295, 124, 54, MILD);
     }

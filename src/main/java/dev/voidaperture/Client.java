@@ -30,7 +30,6 @@ public final class Client {
     }
 
     static final class BufferScreen extends AbstractContainerScreen<AnchorMenu> {
-        static final ResourceLocation PANEL = ResourceLocation.fromNamespaceAndPath(VoidAperture.ID, "textures/gui/container/aperture_anchor.png");
         private final Button[] actions = new Button[4];
         BufferScreen(AnchorMenu menu, Inventory inventory, Component title) {
             super(menu, inventory, title);
@@ -42,16 +41,23 @@ public final class Client {
             for (int i = 0; i < 3; i++) {
                 int action = i;
                 String text = i == 0 ? "配对" : i == 1 ? "暂停" : "解链";
-                actions[i] = addRenderableWidget(Button.builder(Component.literal(text),
+                actions[i] = addRenderableWidget(dev.voidaperture.DaylightButton.make(Component.literal(text),
                         btn -> minecraft.gameMode.handleInventoryButtonClick(menu.containerId, action))
                         .bounds(leftPos + 73 + i * 32, topPos + 3, 31, 15).build());
             }
-            actions[3]=addRenderableWidget(Button.builder(Component.literal("仓储"),
+            actions[3]=addRenderableWidget(dev.voidaperture.DaylightButton.make(Component.literal("仓储"),
                     btn->minecraft.gameMode.handleInventoryButtonClick(menu.containerId,3))
                     .bounds(leftPos+28,topPos+20,70,16).build());
         }
         @Override protected void renderBg(GuiGraphics g, float partial, int x, int y) {
-            g.blit(PANEL, leftPos, topPos, 0, 0, 176, 156);
+            g.fill(leftPos,topPos,leftPos+176,topPos+156,0xff284c60);
+            g.fill(leftPos+1,topPos+1,leftPos+175,topPos+155,0xffedf6f9);
+            g.fill(leftPos+2,topPos+19,leftPos+174,topPos+37,0xffcde1ea);
+            for(var slot:menu.slots){
+                int sx=leftPos+slot.x,sy=topPos+slot.y;
+                g.fill(sx-1,sy-1,sx+17,sy+17,0xff83a4b6);
+                g.fill(sx,sy,sx+16,sy+16,0xffcde1ea);
+            }
             int state = menu.state();
             String key = Controls.TEXTURES[state];
             g.blit(ResourceLocation.fromNamespaceAndPath(VoidAperture.ID, "textures/aperture/anchor_" + key + ".png"),
@@ -64,17 +70,17 @@ public final class Client {
             }
             int textX = leftPos + 164 - w;
             sprite(g, key, textX - 10, topPos + 24, 8, 8);
-            g.drawString(font, status, textX, topPos + 24, 0xffe5eef7, false);
+            g.drawString(font, status, textX, topPos + 24, 0xff19394b, false);
             if(menu.mode()!=SupplyMode.BUFFER){
                 String line=menu.paused()?"已暂停":state==5?"等待加载":menu.recent()>0?
                         "上次 "+menu.recent()+(menu.mode()==SupplyMode.POWER?" 点":" 件"):"等待需求";
-                g.drawString(font,line,leftPos+62,topPos+62,0xff333340,false);
+                g.drawString(font,line,leftPos+62,topPos+62,0xff19394b,false);
                 if(!menu.acceptsItems())for(int i=0;i<9;i++)if(!menu.getSlot(i).hasItem())
                     g.fill(leftPos+8+i*18,topPos+41,leftPos+24+i*18,topPos+57,0x660c1824);
             }
             int used = 0;
             for (int i = 0; i < 9; i++) if (menu.getSlot(i).hasItem()) used++;
-            g.drawString(font, used + " / 9", leftPos + 140, topPos + 62, 0xff333340, false);
+            g.drawString(font, used + " / 9", leftPos + 140, topPos + 62, 0xff19394b, false);
         }
         private void sprite(GuiGraphics g, String name, int x, int y, int width, int height) {
             var texture = ResourceLocation.fromNamespaceAndPath(VoidAperture.ID, "textures/gui/sprites/anchor_" + name + ".png");

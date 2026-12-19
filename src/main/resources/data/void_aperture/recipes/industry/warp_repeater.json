@@ -1,0 +1,26 @@
+{
+  "type": "void_aperture:workshop_shaped",
+  "pattern": [
+    "ABA",
+    "CDC",
+    "ABA"
+  ],
+  "key": {
+    "A": {
+      "item": "void_aperture:simple_coil"
+    },
+    "B": {
+      "item": "void_aperture:control_board"
+    },
+    "C": {
+      "item": "void_aperture:rift_plate"
+    },
+    "D": {
+      "item": "void_aperture:precision_coil"
+    }
+  },
+  "result": {
+    "item": "void_aperture:warp_repeater",
+    "count": 4
+  }
+}

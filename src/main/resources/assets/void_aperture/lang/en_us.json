@@ -1,4 +1,10 @@
 {
+  "block.void_aperture.warp_crown": "Orbital Antenna",
+  "block.void_aperture.warp_focus": "Gravity Focuser",
+  "block.void_aperture.warp_prism": "Phase Prism",
+  "block.void_aperture.warp_repeater": "Relay Coil Column",
+  "block.void_aperture.warp_conduit": "Fold Energy Rail",
+  "block.void_aperture.warp_foot": "Warp Plinth",
   "block.void_aperture.warp_station": "Warp Station",
   "block.void_aperture.link_station": "Link Station",
   "block.void_aperture.field_crystal": "Field Crystal",

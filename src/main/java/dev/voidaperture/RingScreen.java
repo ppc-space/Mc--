@@ -13,8 +13,8 @@ import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
 
 @Mod.EventBusSubscriber(modid=VoidAperture.ID,value=Dist.CLIENT,bus=Mod.EventBusSubscriber.Bus.MOD)
 public final class RingScreen extends AbstractContainerScreen<RingMenu> {
-    private static final int INK=0xff19192a, PANEL=0xff292d42, EDGE=0xff414a61, TEXT=0xffeff4fc,
-            SOFT=0xffb4c1d9, MINT=0xff84e0d5, VIOLET=0xffc5a3f9, WARN=0xffffb575;
+    private static final int INK=0xff284c60, PANEL=0xfff7fcff, EDGE=0xff284c60, TEXT=0xff19394b,
+            SOFT=0xff3c596b, MINT=0xff00695e, BLUE=0xff005d89, WARN=0xff994005;
     private Button lock,inspect,power;
     private PrinterPanelWidgets printing;
     private RingScreen(RingMenu menu, Inventory inv,Component title){
@@ -25,16 +25,16 @@ public final class RingScreen extends AbstractContainerScreen<RingMenu> {
     }
     @Override protected void init(){
         super.init();
-        lock=addRenderableWidget(Button.builder(Component.literal("开启试验隔离"),b->send(0))
+        lock=addRenderableWidget(dev.voidaperture.DaylightButton.make(Component.literal("开启试验隔离"),b->send(0))
                 .bounds(leftPos+12,topPos+157,64,20).build());
-        inspect=addRenderableWidget(Button.builder(Component.literal("查看仪器"),b->send(1))
+        inspect=addRenderableWidget(dev.voidaperture.DaylightButton.make(Component.literal("查看仪器"),b->send(1))
                 .bounds(leftPos+77,topPos+157,60,20).build());
-        power=addRenderableWidget(Button.builder(Component.literal("关闭观测"),b->send(2))
+        power=addRenderableWidget(dev.voidaperture.DaylightButton.make(Component.literal("关闭观测"),b->send(2))
                 .bounds(leftPos+139,topPos+157,64,20).build());
         printing=new PrinterPanelWidgets(menu.printer(),2,
                 id -> { if(minecraft.gameMode!=null)minecraft.gameMode.handleInventoryButtonClick(menu.containerId,id); },
                 b -> addRenderableWidget(b),leftPos+194,topPos+3,leftPos+12,topPos+130,254);
-        addRenderableWidget(Button.builder(LayerBlueprintScreen.label("open"),b->{
+        addRenderableWidget(dev.voidaperture.DaylightButton.make(LayerBlueprintScreen.label("open"),b->{
             if(minecraft.gameMode!=null)minecraft.gameMode.handleInventoryButtonClick(menu.containerId,LayerBlueprintMenu.OPEN);
         }).bounds(leftPos+205,topPos+157,63,18).build());
     }
@@ -48,8 +48,8 @@ public final class RingScreen extends AbstractContainerScreen<RingMenu> {
     @Override protected void renderBg(GuiGraphics g,float f,int mx,int my){
         int x=leftPos,y=topPos;
         g.fill(x,y,x+278,y+190,INK);
-        g.fill(x+2,y+2,x+276,y+188,0xff858faa);
-        g.fill(x+3,y+3,x+274,y+186,0xffc5ccda);
+        g.fill(x+2,y+2,x+276,y+188,0xff83a4b6);
+        g.fill(x+3,y+3,x+274,y+186,0xffcde1ea);
         g.fill(x+11,y+24,x+267,y+152,EDGE);
         g.fill(x+12,y+25,x+266,y+151,PANEL);
     }
@@ -77,10 +77,10 @@ public final class RingScreen extends AbstractContainerScreen<RingMenu> {
             if(menu.synced())line(g,22,56,cell+"  "+menu.location(),TEXT);
             line(g,22,79,"底层 5×5 外圈，前中为控制器。",SOFT);
             line(g,22,94,"中央放基础仪器；四角上方各放紫水晶块。",SOFT);
-            line(g,22,117,"修复后重开控制器；拆环不会解除隔离。",VIOLET);
+            line(g,22,117,"修复后重开控制器；拆环不会解除隔离。",BLUE);
             return;
         }
-        int color=menu.load()>=192?WARN:menu.load()>=128?VIOLET:MINT;
+        int color=menu.load()>=192?WARN:menu.load()>=128?BLUE:MINT;
         String band=menu.settled()?"已提交":menu.load()>=192?"临界":menu.load()>=128?"预警":"正常";
         line(g,20,32,"负载 "+menu.load()+"  ·  "+band,color);
         line(g,154,32,"轮次 "+menu.epoch(),SOFT);
@@ -96,7 +96,7 @@ public final class RingScreen extends AbstractContainerScreen<RingMenu> {
         line(g,20,109,"中央 "+menu.location()+"  ·  待领 "+menu.pending(),SOFT);
         line(g,20,129,!menu.actionable()?"仪器状态已变，请重开观测面板":menu.isolated()?
             "回中央仪器结清实物和本轮作业后手动解除":
-            menu.settled()?"请回仪器结清本轮，试验环不产出物品":"试验隔离不重置负载或暂停临界计时。",VIOLET);
+            menu.settled()?"请回仪器结清本轮，试验环不产出物品":"试验隔离不重置负载或暂停临界计时。",BLUE);
     }
     @Override public void render(GuiGraphics g,int mx,int my,float partial){
         printing.sync();

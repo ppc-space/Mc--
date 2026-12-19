@@ -14,9 +14,9 @@ import static dev.voidaperture.projection.ProjectionMenu.*;
 
 final class ProjectionScreen extends AbstractContainerScreen<ProjectionMenu> {
     private static final int W = 308, H = 228;
-    private static final int DARK = 0xff262438, INK = 0xff171720, LIGHT = 0xfff4f6fc,
-            METAL = 0xffc3c9d6, STEEL = 0xff424b60, MID = 0xff66728c,
-            SOFT = 0xffbbc6dd, VIOLET = 0xffc4a5ff, MINT = 0xffa0e4db, GOLD = 0xffffbd76;
+    private static final int PANEL = 0xfff7fcff, INK = 0xff284c60, LIGHT = 0xff19394b,
+            METAL = 0xffcde1ea, STEEL = 0xff3c596b, MID = 0xff83a4b6,
+            SOFT = 0xff3c596b, BLUE = 0xff005d89, MINT = 0xff00695e, GOLD = 0xff994005;
     private static final int[] ACTIONS = {CLEAR, PRECHECK, ACTIVATE, EDIT_AGAIN, CLAIM, UNISOLATE};
     private static final String[] BUTTON_NAMES = {"取消选择", "检查布局", "确认投放", "退回编辑", "领取物品", "解除隔离"};
     private static final int[] AX = {8, 221, 221, 221, 221, 221};
@@ -53,7 +53,7 @@ final class ProjectionScreen extends AbstractContainerScreen<ProjectionMenu> {
         search.setHint(Component.literal("检索"));
         search.setValue(query);
         addRenderableWidget(search);
-        filter = addRenderableWidget(Button.builder(Component.literal(FILTERS[filterIndex]), ignored -> {
+        filter = addRenderableWidget(dev.voidaperture.DaylightButton.make(Component.literal(FILTERS[filterIndex]), ignored -> {
             filterIndex = (filterIndex + 1) % FILTERS.length;
             confirming = -1;
         }).bounds(leftPos + 82, topPos + 43, 44, 17).build());
@@ -62,7 +62,7 @@ final class ProjectionScreen extends AbstractContainerScreen<ProjectionMenu> {
         var list = ProjectionPlan.Kind.values();
         for (int i = 0; i < list.length; i++) {
             final var kind = list[i];
-            rows[i] = addRenderableWidget(Button.builder(Component.literal(kind.label + " · " + capability(kind)),
+            rows[i] = addRenderableWidget(dev.voidaperture.DaylightButton.make(Component.literal(kind.label + " · " + capability(kind)),
                     ignored -> act(kind.ordinal()))
                     .bounds(leftPos + 8, topPos + 62 + i * 14, 118, 13).build());
             rows[i].setTooltip(Tooltip.create(Component.literal(kind.label + "："
@@ -72,15 +72,15 @@ final class ProjectionScreen extends AbstractContainerScreen<ProjectionMenu> {
         }
         for (int i = 0; i < ACTIONS.length; i++) {
             final int action = ACTIONS[i];
-            operations[i] = addRenderableWidget(Button.builder(Component.literal(BUTTON_NAMES[i]), ignored -> act(action==CLEAR && menu.receipt()?ASSEMBLE:action))
+            operations[i] = addRenderableWidget(dev.voidaperture.DaylightButton.make(Component.literal(BUTTON_NAMES[i]), ignored -> act(action==CLEAR && menu.receipt()?ASSEMBLE:action))
                     .bounds(leftPos + AX[i], topPos + AY[i], AW[i], 17).build());
             operations[i].setTooltip(Tooltip.create(Component.literal(BUTTON_TIPS[i])));
             operations[i].setTooltipDelay(260);
         }
-        eject=addRenderableWidget(Button.builder(Component.literal("自动弹出"),ignored->act(EJECT))
+        eject=addRenderableWidget(dev.voidaperture.DaylightButton.make(Component.literal("自动弹出"),ignored->act(EJECT))
             .bounds(leftPos+221,topPos+132,79,17).build());
         eject.setTooltip(Tooltip.create(Component.literal("切换方向。基片从本机弹出，铁锭从各固化熔炉弹出。")));
-        conditioner = addRenderableWidget(Button.builder(
+        conditioner = addRenderableWidget(dev.voidaperture.DaylightButton.make(
                 Component.translatable(ConditionerMenu.KEY+"condition_title"),ignored->act(CONDITION))
                 .bounds(leftPos+145,topPos+5,78,16).build());
         updateControls();
@@ -154,10 +154,10 @@ final class ProjectionScreen extends AbstractContainerScreen<ProjectionMenu> {
     }
 
     private static void pane(GuiGraphics g, int x, int y, int w, int h) {
-        g.fill(x, y, x + w, y + h, LIGHT);
+        g.fill(x, y, x + w, y + h, 0xffffffff);
         g.fill(x, y, x + w - 1, y + h - 1, MID);
         g.fill(x + 1, y + 1, x + w - 1, y + h - 1, INK);
-        g.fill(x + 2, y + 2, x + w - 2, y + h - 2, DARK);
+        g.fill(x + 2, y + 2, x + w - 2, y + h - 2, PANEL);
     }
 
     private void text(GuiGraphics g, String value, int x, int y, int maxWidth, int color) {
@@ -191,10 +191,10 @@ final class ProjectionScreen extends AbstractContainerScreen<ProjectionMenu> {
         g.fill(x + 3, y + 3, x + W + 3, y + H + 3, 0x75000000);
         g.fill(x, y, x + W, y + H, INK);
         g.fill(x + 2, y + 2, x + W - 2, y + H - 2, MID);
-        g.fill(x + 2, y + 2, x + W - 4, y + H - 4, LIGHT);
+        g.fill(x + 2, y + 2, x + W - 4, y + H - 4, 0xffffffff);
         g.fill(x + 4, y + 4, x + W - 4, y + H - 4, METAL);
         g.fill(x + 9, y + 7, x + 22, y + 18, STEEL);
-        g.fill(x + 12, y + 9, x + 19, y + 15, VIOLET);
+        g.fill(x + 12, y + 9, x + 19, y + 15, BLUE);
         g.fill(x + 14, y + 10, x + 17, y + 13, INK);
         pane(g, x + 8, y + 22, 292, 17);
         pane(g, x + 131, y + 52, 84, 124);
@@ -206,7 +206,7 @@ final class ProjectionScreen extends AbstractContainerScreen<ProjectionMenu> {
         text(g, "基础物质投影仪", 28, 9, 118, INK);
         right(g, menu.synced() ? "布局 " + menu.displayRevision() : "同步中", 298, 9, 70, STEEL);
         int modeColor = menu.mode() == ProjectionPlan.Mode.ACTIVE.ordinal() ? MINT :
-                menu.mode() == ProjectionPlan.Mode.SETTLE.ordinal() ? GOLD : VIOLET;
+                menu.mode() == ProjectionPlan.Mode.SETTLE.ordinal() ? GOLD : BLUE;
         text(g, modeLine(), 14, 26, 241, modeColor);
         if (menu.isolated()) right(g, "隔离", 293, 26, 34, GOLD);
 
@@ -221,8 +221,8 @@ final class ProjectionScreen extends AbstractContainerScreen<ProjectionMenu> {
         for (int i = 0; i < 9; i++) {
             int x = 135 + i % 3 * 25, y = 57 + i / 3 * 15;
             boolean loaded = menu.loaded(i);
-            if (i == 4) g.fill(x - 1, y - 1, x + 24, y + 14, VIOLET);
-            g.fill(x, y, x + 23, y + 13, loaded ? 0xff3e6168 : 0xff564052);
+            if (i == 4) g.fill(x - 1, y - 1, x + 24, y + 14, BLUE);
+            g.fill(x, y, x + 23, y + 13, loaded ? 0xffddeadf : 0xffffdfbd);
             String counts = menu.synced() ? loaded ? Integer.toString(menu.cellCount(i)) : "×" : "·";
             text(g, counts, x + 2, y + 2, 21, loaded ? LIGHT : GOLD);
         }
@@ -242,7 +242,7 @@ final class ProjectionScreen extends AbstractContainerScreen<ProjectionMenu> {
         text(g, "待领物品", 226, 170, 69, LIGHT);
         text(g, menu.synced() ? menu.stock() + " 件" : "—", 226, 181, 69, MINT);
 
-        int loadColor = menu.load() >= 192 ? GOLD : menu.load() >= 128 ? VIOLET : MINT;
+        int loadColor = menu.load() >= 192 ? GOLD : menu.load() >= 128 ? BLUE : MINT;
         String tail = confirming == ACTIVATE ? "再次点击：提交本轮固化" :
                 confirming == EDIT_AGAIN ? "再次点击：关闭功能、结清并保留布局" :
                 menu.load() >= 192 ? "临界连续 " + menu.streak() + " / 100 刻" :
@@ -250,7 +250,7 @@ final class ProjectionScreen extends AbstractContainerScreen<ProjectionMenu> {
         text(g, "负载 " + menu.load() + "  ·  " + menu.size() + " 格", 15, 202, 123, loadColor);
         g.fill(15, 214, 13 + 125, 218, MID);
         if (menu.load() > 0) g.fill(15, 214, 15 + Math.min(123, 123 * Math.min(192, menu.load()) / 192), 218, loadColor);
-        g.fill(96, 212, 97, 219, LIGHT);
+        g.fill(96, 212, 97, 219, 0xffffffff);
         text(g, tail, 144, 207, 149, SOFT);
     }
 

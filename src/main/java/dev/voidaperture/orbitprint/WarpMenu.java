@@ -29,7 +29,7 @@ final class WarpMenu extends AbstractContainerMenu {
     WarpMenu(int id,Inventory inv){this(id,inv,null);}
     private WarpMenu(int id,Inventory inv,WarpPreview.Node n){
         super(type,id);viewer=inv.player;node=n;
-        if(n!=null&&station())page=viewer.isShiftKeyDown()?2:n.target!=null?1:0;
+        if(n!=null&&station())page=viewer.isShiftKeyDown()||!viewer.isCreative()&&n.rank==0?2:n.target!=null?1:0;
         if(n!=null)for(int i=0;i<BILL.size();i++)ingredients.put(item(i),i);
         addDataSlots(data);refresh();
     }
@@ -109,7 +109,7 @@ final class WarpMenu extends AbstractContainerMenu {
             if(node.busy())return false;
             if(action==6){
                 if(page!=2||node.rank>=5||WarpUpgrade.complete(WarpUpgrade.filled(world,node,p))<=node.rank)return false;
-                node.rank++;WarpPreview.say(p,"已升至 "+node.rank+" 级，解锁"+WarpKind.fromIndex(node.rank-1).title+"。");
+                node.rank++;WarpPreview.say(p,node.rank==1?"一级折跃站组装完成，已解锁折距货栈。":"已升至 "+node.rank+" 级，解锁"+WarpKind.fromIndex(node.rank-1).title+"。");
             }else if(page!=1)return false;
             else if(action==9){
                 if(node.stage==WarpPreview.Stage.STILL){node.stage=WarpPreview.Stage.OUT;node.started=world.getGameTime();}
@@ -118,6 +118,7 @@ final class WarpMenu extends AbstractContainerMenu {
                 node.turns=(node.turns+1)&3;
                 if(node.stage==WarpPreview.Stage.PLAN){node.coverage();node.stage=WarpPreview.Stage.PROJECT;node.started=world.getGameTime();}
             }else if(action==17){
+                if(!p.isCreative()&&(node.rank<1||WarpUpgrade.complete(WarpUpgrade.filled(world,node,p))<1))return false;
                 if(node.follow()){node.clearTarget();node.sync();broadcastChanges();return false;}
                 node.clearTarget();node.stage=WarpPreview.Stage.AIM;node.started=world.getGameTime();
                 node.sync();p.closeContainer();

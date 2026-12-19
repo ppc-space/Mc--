@@ -26,18 +26,18 @@ functions["warp_kit"] = [
     ("void_aperture:fold_fuel_chip", 29),
     ("void_aperture:warp_station", 1),
     ("void_aperture:field_crystal", 2),
-    ("minecraft:iron_block", 4),
-    ("minecraft:copper_block", 4),
-    ("minecraft:amethyst_block", 4),
-    ("minecraft:tinted_glass", 4),
-    ("minecraft:crying_obsidian", 4),
-    ("minecraft:gold_block", 4),
+    ("void_aperture:warp_foot", 4),
+    ("void_aperture:warp_conduit", 4),
+    ("void_aperture:warp_repeater", 4),
+    ("void_aperture:warp_prism", 4),
+    ("void_aperture:warp_focus", 4),
+    ("void_aperture:warp_crown", 4),
 ]
-out = root / "build/warp-network-release/warp-test-kit-5.7.zip"
+out = root / "build/daylight-release/warp-test-kit-5.8.zip"
 out.parent.mkdir(parents=True, exist_ok=True)
 with ZipFile(out, "w", ZIP_DEFLATED) as pack:
     pack.writestr("pack.mcmeta", json.dumps({"pack": {
-        "pack_format": 15, "description": "Dev.5.7 | /function va_test:warp_kit"
+        "pack_format": 15, "description": "Dev.5.8 | /function va_test:warp_kit"
     }}))
     for name, items in functions.items():
         pack.writestr(f"data/va_test/functions/{name}.mcfunction",

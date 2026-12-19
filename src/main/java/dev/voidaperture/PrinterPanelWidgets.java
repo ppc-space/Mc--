@@ -18,12 +18,12 @@ final class PrinterPanelWidgets {
     PrinterPanelWidgets(PrinterPanelData data, int kind, IntConsumer send, Consumer<Button> add,
                          int tabX,int tabY,int x,int y,int width) {
         this.data=data;this.kind=kind;
-        tab=Button.builder(Component.literal("施工蓝图"),b->selected=!selected).bounds(tabX,tabY,70,18).build();
+        tab=dev.voidaperture.DaylightButton.make(Component.literal("施工蓝图"),b->selected=!selected).bounds(tabX,tabY,70,18).build();
         add.accept(tab);
         for(int i=0;i<actions.length;i++){
             int id=PrinterPanelData.PREVIEW+i;
             int spacing=width/3;
-            actions[i]=Button.builder(Component.empty(),b->{if(data.suggests(id))send.accept(id);})
+            actions[i]=dev.voidaperture.DaylightButton.make(Component.empty(),b->{if(data.suggests(id))send.accept(id);})
                     .bounds(x+i*spacing,y,spacing-3,18).build();
             add.accept(actions[i]);
         }

@@ -13,7 +13,7 @@ import static dev.voidaperture.SingularityMenu.*;
 
 final class SingularityScreen extends AbstractContainerScreen<SingularityMenu> {
     private static final String KEY="screen.void_aperture.singularity.";
-    private static final int WIDTH=286,HEIGHT=199, TEXT=0xffe8e6ff, SOFT=0xffc1bfda, ACTIVE=0xff9bf1da, WARN=0xffffc48e;
+    private static final int WIDTH=286,HEIGHT=199, TEXT=0xff19394b, SOFT=0xff3c596b, ACTIVE=0xff00695e, WARN=0xff994005;
     private static final String[] ACTIONS={"form","gate","white","pause","sample","collect","preview","print","print.cancel"};
     private final Button[] buttons=new Button[ACTIONS.length];
     SingularityScreen(SingularityMenu m,Inventory inv,Component title){
@@ -24,14 +24,14 @@ final class SingularityScreen extends AbstractContainerScreen<SingularityMenu> {
         super.init();
         for(int i=0;i<buttons.length;i++){
             final int action=i;
-            var b=Button.builder(c(ACTIONS[i]), ignored->{
+            var b=dev.voidaperture.DaylightButton.make(c(ACTIONS[i]), ignored->{
                 if(menu.suggests(action)&&minecraft.gameMode!=null)
                     minecraft.gameMode.handleInventoryButtonClick(menu.containerId,action);
             }).bounds(leftPos+8+(i%3)*91,topPos+119+(i/3)*21,88,18).build();
             b.setTooltip(Tooltip.create(c(ACTIONS[i]+".tip")));
             b.active=menu.suggests(i);buttons[i]=addRenderableWidget(b);
         }
-        addRenderableWidget(Button.builder(LayerBlueprintScreen.label("open"),b->{
+        addRenderableWidget(dev.voidaperture.DaylightButton.make(LayerBlueprintScreen.label("open"),b->{
             if(minecraft.gameMode!=null)minecraft.gameMode.handleInventoryButtonClick(menu.containerId,LayerBlueprintMenu.OPEN);
         }).bounds(leftPos+201,topPos+3,76,18).build());
     }
@@ -43,9 +43,9 @@ final class SingularityScreen extends AbstractContainerScreen<SingularityMenu> {
         g.drawString(font,font.plainSubstrByWidth(c.getString(),WIDTH-18),leftPos+9,topPos+y,color,false);
     }
     @Override protected void renderBg(GuiGraphics g,float delta,int mx,int my){
-        g.fill(leftPos,topPos,leftPos+WIDTH,topPos+HEIGHT,0xff554878);
-        g.fill(leftPos+1,topPos+1,leftPos+WIDTH-1,topPos+HEIGHT-1,0xff211b30);
-        g.fill(leftPos+6,topPos+20,leftPos+WIDTH-6,topPos+108,0xff30263f);
+        g.fill(leftPos,topPos,leftPos+WIDTH,topPos+HEIGHT,0xff284c60);
+        g.fill(leftPos+1,topPos+1,leftPos+WIDTH-1,topPos+HEIGHT-1,0xffedf6f9);
+        g.fill(leftPos+6,topPos+20,leftPos+WIDTH-6,topPos+108,0xffcde1ea);
         g.drawString(font,font.plainSubstrByWidth(title.getString(),183),leftPos+9,topPos+7,TEXT,false);
         if(!menu.has(SYNC)){line(g,27,c("waiting"),SOFT);return;}
         line(g,27,c("core",menu.core()),SOFT);
@@ -56,7 +56,7 @@ final class SingularityScreen extends AbstractContainerScreen<SingularityMenu> {
         }else if(menu.phase()==CALCULATING){
             line(g,55,c("progress",menu.elapsed(),menu.goal()),TEXT);
             int bar=menu.goal()<=0?0:(int)(258L*menu.elapsed()/menu.goal());
-            g.fill(leftPos+9,topPos+68,leftPos+267,topPos+73,0xff4f4567);
+            g.fill(leftPos+9,topPos+68,leftPos+267,topPos+73,0xff83a4b6);
             g.fill(leftPos+9,topPos+68,leftPos+9+Math.min(258,bar),topPos+73,ACTIVE);
         }else if(menu.phase()==OPEN){
             line(g,55,c("entry.1"),TEXT);line(g,69,c("entry.2"),TEXT);

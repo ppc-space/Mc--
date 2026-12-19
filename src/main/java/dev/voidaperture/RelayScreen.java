@@ -12,9 +12,9 @@ import static dev.voidaperture.RelayMenu.*;
 
 final class RelayScreen extends AbstractContainerScreen<RelayMenu> {
     private static final int W = 308, H = 226;
-    private static final int EDGE = 0xff151522, DARK = 0xff2b283a, METAL = 0xffc3c9d5,
-            BEVEL = 0xff68718a, WHITE = 0xfff5f6fc, STEEL = 0xff424b60, SOFT = 0xffbcc6dd,
-            COPPER = 0xffb78160, MINT = 0xff9fe3da, VIOLET = 0xffc7a7ff, ALERT = 0xffffbd74;
+    private static final int EDGE = 0xff284c60, PANEL = 0xfff7fcff, METAL = 0xffcde1ea,
+            BEVEL = 0xff83a4b6, TEXT = 0xff19394b, STEEL = 0xff3c596b, SOFT = 0xff3c596b,
+            COPPER = 0xffeb973b, MINT = 0xff00695e, BLUE = 0xff005d89, ALERT = 0xff994005;
     private static final ResourceLocation ICON = ResourceLocation.fromNamespaceAndPath(
             VoidAperture.ID, "textures/aperture/anchor_idle.png");
     private static final int[] BX = {9, 68, 127, 13, 160, 186, 80, 227, 13, 160};
@@ -45,7 +45,7 @@ final class RelayScreen extends AbstractContainerScreen<RelayMenu> {
         super.init();
         for (int i = 0; i < controls.length; i++) {
             int action = i;
-            Button b = Button.builder(Component.literal(label(i)), ignored -> {
+            Button b = dev.voidaperture.DaylightButton.make(Component.literal(label(i)), ignored -> {
                 if (menu.suggests(action) && minecraft.gameMode != null)
                     minecraft.gameMode.handleInventoryButtonClick(menu.containerId, action);
             }).bounds(leftPos + BX[i], topPos + BY[i], BW[i], 18).build();
@@ -57,7 +57,7 @@ final class RelayScreen extends AbstractContainerScreen<RelayMenu> {
         printing = new PrinterPanelWidgets(menu.printer(), 3,
                 action -> { if (minecraft.gameMode != null) minecraft.gameMode.handleInventoryButtonClick(menu.containerId, action); },
                 b -> addRenderableWidget(b), leftPos+112, topPos+4, leftPos+13, topPos+123, 282);
-        addRenderableWidget(Button.builder(LayerBlueprintScreen.label("open"),b->{
+        addRenderableWidget(dev.voidaperture.DaylightButton.make(LayerBlueprintScreen.label("open"),b->{
             if(minecraft.gameMode!=null)minecraft.gameMode.handleInventoryButtonClick(menu.containerId,LayerBlueprintMenu.OPEN);
         }).bounds(leftPos+245,topPos+200,54,18).build());
     }
@@ -131,10 +131,10 @@ final class RelayScreen extends AbstractContainerScreen<RelayMenu> {
     }
 
     private static void inset(GuiGraphics g, int x, int y, int w, int h) {
-        g.fill(x, y, x + w, y + h, WHITE);
+        g.fill(x, y, x + w, y + h, 0xffffffff);
         g.fill(x, y, x + w - 1, y + h - 1, BEVEL);
         g.fill(x + 1, y + 1, x + w - 1, y + h - 1, EDGE);
-        g.fill(x + 2, y + 2, x + w - 2, y + h - 2, DARK);
+        g.fill(x + 2, y + 2, x + w - 2, y + h - 2, PANEL);
     }
 
     private void text(GuiGraphics g, String value, int x, int y, int width, int color) {
@@ -151,7 +151,7 @@ final class RelayScreen extends AbstractContainerScreen<RelayMenu> {
         g.fill(x + 3, y + 4, x + W + 3, y + H + 4, 0x77000000);
         g.fill(x, y, x + W, y + H, EDGE);
         g.fill(x + 2, y + 2, x + W - 2, y + H - 2, BEVEL);
-        g.fill(x + 2, y + 2, x + W - 4, y + H - 4, WHITE);
+        g.fill(x + 2, y + 2, x + W - 4, y + H - 4, 0xffffffff);
         g.fill(x + 4, y + 4, x + W - 4, y + H - 4, METAL);
         g.fill(x + 1, y + 17, x + 4, y + 23, COPPER);
         g.fill(x + W - 4, y + 17, x + W - 1, y + 23, COPPER);
@@ -170,8 +170,8 @@ final class RelayScreen extends AbstractContainerScreen<RelayMenu> {
         boolean stop = role != OFF && menu.has(fluid ? FLUID_STOP : ITEM_STOP);
         boolean filter = menu.has(rightPort ? FILTER_RIGHT : FILTER_LEFT);
         boolean push = menu.has(rightPort ? PUSH_RIGHT : PUSH_LEFT);
-        int c = stop ? ALERT : role == OFF ? SOFT : fluid ? VIOLET : MINT;
-        text(g, rightPort ? "右外侧口" : "左外侧口", x + 6, 54, 58, WHITE);
+        int c = stop ? ALERT : role == OFF ? SOFT : fluid ? BLUE : MINT;
+        text(g, rightPort ? "右外侧口" : "左外侧口", x + 6, 54, 58, TEXT);
         right(g, role(role), x + 134, 54, 65, c);
         g.fill(x + 7, 66, x + 135, 67, BEVEL);
         String direction = role == OFF ? "无路线" : source ? "本端 → 同侧对端" : "本端 ← 同侧对端";
@@ -181,31 +181,31 @@ final class RelayScreen extends AbstractContainerScreen<RelayMenu> {
         String mechanism = role == OFF ? "授权后按端口设置存取" : role == ITEMS_OUT
                 ? (push ? "输出 · 主动推送相邻木桶" : "输出 · 相邻设备抽取")
                 : role == FLUID_OUT ? "输出 · 相邻设备抽取" : "输入 · 相邻设备送入";
-        text(g, mechanism, x + 7, 103, 128, WHITE);
+        text(g, mechanism, x + 7, 103, 128, TEXT);
     }
 
     @Override protected void renderLabels(GuiGraphics g, int mouseX, int mouseY) {
         text(g, "界流中继阵", 29, 10, 83, EDGE);
         String facing = switch (menu.facing()) { case 2 -> "北"; case 3 -> "南"; case 4 -> "西"; case 5 -> "东"; default -> "—"; };
         if (menu.synced() && !menu.printer().available()) text(g, "正面朝" + facing, 106, 10, 64, STEEL);
-        if (printing.draw(g,font,16,73,276,WHITE,SOFT)) return;
-        int c = menu.status() == 12 ? MINT : menu.status() >= 0 && menu.status() != 0 ? ALERT : VIOLET;
+        if (printing.draw(g,font,16,73,276,TEXT,SOFT)) return;
+        int c = menu.status() == 12 ? MINT : menu.status() >= 0 && menu.status() != 0 ? ALERT : BLUE;
         String title = status();
         int width = Math.min(font.width(title), 101);
-        g.fill(291 - width - 14, 8, 299, 21, DARK);
+        g.fill(291 - width - 14, 8, 299, 21, PANEL);
         g.fill(291 - width - 9, 12, 291 - width - 5, 16, c);
         right(g, title, 291, 10, 101, c);
         text(g, nextStep(), 14, 28, 280, c);
         drawPort(g, 8, false);
         drawPort(g, 155, true);
         if (menu.has(OWNER_ANCHOR)) {
-            text(g, "本端共享  " + menu.count() + " 件  /  " + menu.amount() + " mB", 14, 175, 172, WHITE);
+            text(g, "本端共享  " + menu.count() + " 件  /  " + menu.amount() + " mB", 14, 175, 172, TEXT);
             right(g, "余" + menu.free() + "格 / " + Math.max(0, 4000 - menu.amount()) + " mB", 292, 175, 102, SOFT);
             text(g, "20刻上限 8件 / 1000 mB", 14, 185, 149, SOFT);
             right(g, "实收 " + menu.lastItems() + "件 / " + menu.lastFluid() + " mB", 292, 185, 125, MINT);
         } else {
             text(g, "库存归背面虫洞，本机无另一份库存。", 14, 175, 279, SOFT);
-            text(g, "外侧即接口；上、下、内侧与前后面不承接物流。", 14, 185, 279, WHITE);
+            text(g, "外侧即接口；上、下、内侧与前后面不承接物流。", 14, 185, 279, TEXT);
         }
     }
 

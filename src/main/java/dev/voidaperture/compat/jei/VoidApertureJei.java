@@ -156,14 +156,14 @@ public final class VoidApertureJei implements IModPlugin {
             g.drawString(font,tr("materials"),98,25,INK,false);
             int step=panel.step;
             g.fill(StructureGuidePanel.MAP_X,StructureGuidePanel.MAP_Y,
-                StructureGuidePanel.MAP_X+StructureGuidePanel.MAP_SIZE,StructureGuidePanel.MAP_Y+StructureGuidePanel.MAP_SIZE,0xff25303d);
+                StructureGuidePanel.MAP_X+StructureGuidePanel.MAP_SIZE,StructureGuidePanel.MAP_Y+StructureGuidePanel.MAP_SIZE,0xffd3e3eb);
             for(var cell:layer.cells()){
                 int x=x(cell), y=y(cell), edge=step>=6?1:0;
                 if(cell.role()==Role.CLEAR){
                     g.fill(x,y,x+step-edge,y+step-edge,cell.role().color);
-                    if(step>=4)g.fill(x+1,y+1,x+step-1,y+step-1,0xff25303d);
-                    else if(step==2)g.fill(x,y,x+1,y+1,0xffd7c9ee);
-                    if(step>=12)g.drawString(font,"×",x+(step-6)/2,y+(step-7)/2,0xffefdbff,false);
+                    if(step>=4)g.fill(x+1,y+1,x+step-1,y+step-1,0xffd3e3eb);
+                    else if(step==2)g.fill(x,y,x+1,y+1,0xff427787);
+                    if(step>=12)g.drawString(font,"×",x+(step-6)/2,y+(step-7)/2,0xff284c60,false);
                 } else {
                     g.fill(x,y,x+step-edge,y+step-edge,cell.role().color);
                     if(step>=12){
@@ -179,7 +179,7 @@ public final class VoidApertureJei implements IModPlugin {
                 i++;
             }
             g.drawString(font,tr("legend_compact"),2,107,INK,false);
-            if(layer.cells().isEmpty())g.drawCenteredString(font,tr("empty_compact"),44,60,0xffe5eaf8);
+            if(layer.cells().isEmpty())g.drawCenteredString(font,tr("empty_compact"),44,60,0xff19394b);
         }
 
         @Override public void getTooltip(ITooltipBuilder tooltip,Layer layer,IRecipeSlotsView views,double mx,double my) {

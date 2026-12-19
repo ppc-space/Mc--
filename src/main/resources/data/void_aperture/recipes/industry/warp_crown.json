@@ -1,0 +1,26 @@
+{
+  "type": "void_aperture:workshop_shaped",
+  "pattern": [
+    "ABA",
+    "CDC",
+    "ABA"
+  ],
+  "key": {
+    "A": {
+      "item": "void_aperture:phase_alloy_plate"
+    },
+    "B": {
+      "item": "void_aperture:spatial_board"
+    },
+    "C": {
+      "item": "void_aperture:optic_module"
+    },
+    "D": {
+      "item": "void_aperture:gravity_coil"
+    }
+  },
+  "result": {
+    "item": "void_aperture:warp_crown",
+    "count": 4
+  }
+}

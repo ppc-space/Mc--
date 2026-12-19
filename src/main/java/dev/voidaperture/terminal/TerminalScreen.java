@@ -13,13 +13,13 @@ import static dev.voidaperture.terminal.TerminalMenu.*;
 import static dev.voidaperture.terminal.TerminalPlan.Material;
 
 final class TerminalScreen extends AbstractContainerScreen<TerminalMenu>{
-    private static final int W=316,H=234,EDGE=0xff151522,INSET=0xff1e2034,LIP=0xff76809b,SOFT=0xffb9c3df,
-            COPPER=0xffba825b,MINT=0xffa1e4da,WHITE=0xfff4f5ff,VIOLET=0xffcab0ff,ALERT=0xffffbf7c;
+    private static final int W=316,H=234,EDGE=0xff284c60,INSET=0xfff7fcff,LIP=0xff83a4b6,SOFT=0xff3c596b,
+            COPPER=0xffeb973b,MINT=0xff00695e,TEXT=0xff19394b,BLUE=0xff005d89,ALERT=0xff994005;
     private final Map<Integer,Button> buttons=new LinkedHashMap<>();
     TerminalScreen(TerminalMenu m,Inventory inv,Component t){super(m,inv,t);imageWidth=W;imageHeight=H;}
     private static Component k(String s,Object...args){return Component.translatable("terminal.void_aperture.ui."+s,args);}
     private void add(int action,int x,int y,int w,int h,Component label,Component tip){
-        var button=Button.builder(label,ignored->{
+        var button=dev.voidaperture.DaylightButton.make(label,ignored->{
             if(menu.suggests(action)&&minecraft!=null&&minecraft.gameMode!=null)minecraft.gameMode.handleInventoryButtonClick(menu.containerId,action);
         }).bounds(leftPos+x,topPos+y,w,h).build();
         if(tip!=null)button.setTooltip(Tooltip.create(tip));
@@ -65,30 +65,30 @@ final class TerminalScreen extends AbstractContainerScreen<TerminalMenu>{
     @Override protected void renderBg(GuiGraphics g,float partial,int mouseX,int mouseY){
         int x=leftPos,y=topPos;
         g.fill(x+3,y+3,x+W+3,y+H+3,0x77000000);g.fill(x,y,x+W,y+H,EDGE);
-        g.fill(x+2,y+2,x+W-2,y+H-2,LIP);g.fill(x+4,y+4,x+W-4,y+H-4,EDGE);
+        g.fill(x+2,y+2,x+W-2,y+H-2,LIP);g.fill(x+4,y+4,x+W-4,y+H-4,0xffcde1ea);
         g.fill(x+6,y+25,x+W-6,y+43,INSET);g.fill(x+7,y+47,x+151,y+168,INSET);g.fill(x+157,y+47,x+W-7,y+168,INSET);
         g.fill(x+7,y+193,x+W-7,y+205,INSET);
-        g.fill(x+9,y+31,x+15,y+37,menu.active()?MINT:VIOLET);
+        g.fill(x+9,y+31,x+15,y+37,menu.active()?MINT:BLUE);
         g.fill(x+8,y+18,x+W-8,y+19,COPPER);
     }
     private void text(GuiGraphics g,Component text,int x,int y,int width,int tint){
         g.drawString(font,font.plainSubstrByWidth(text.getString(),width),x,y,tint,false);
     }
     @Override protected void renderLabels(GuiGraphics g,int px,int py){
-        text(g,title,12,8,195,WHITE);text(g,k("area"),213,8,93,VIOLET);
+        text(g,title,12,8,195,TEXT);text(g,k("area"),213,8,93,BLUE);
         text(g,!menu.ready()?k("sync"):menu.active()?k("active"):menu.remote()?(menu.target()?k("linked"):k("waiting")):k("local"),
-                18,30,232,menu.active()?MINT:menu.target()?VIOLET:ALERT);
+                18,30,232,menu.active()?MINT:menu.target()?BLUE:ALERT);
         text(g,k("count",menu.count()),257,30,57,SOFT);
-        text(g,k("cursor"),14,51,128,WHITE);
+        text(g,k("cursor"),14,51,128,TEXT);
         int[] xyz={menu.x(),menu.y(),menu.z()};
         for(int i=0;i<3;i++){
             text(g,Component.literal("XYZ".substring(i,i+1)),13,67+i*20,12,COPPER);
-            text(g,Component.literal(Integer.toString(xyz[i])),56,67+i*20,55,WHITE);
+            text(g,Component.literal(Integer.toString(xyz[i])),56,67+i*20,55,TEXT);
         }
         var c=menu.cell()==null?k("empty"):TerminalModule.material(menu.cell()).getDescription();
         text(g,k("cell",c),14,145,128,SOFT);
         text(g,k("relative"),14,156,132,SOFT);
-        text(g,k("palette"),164,51,140,WHITE);
+        text(g,k("palette"),164,51,140,TEXT);
         text(g,k("selected",TerminalModule.material(menu.selection()).getDescription(),menu.supply()),162,138,143,MINT);
         text(g,k("unsupported"),162,151,144,ALERT);
 

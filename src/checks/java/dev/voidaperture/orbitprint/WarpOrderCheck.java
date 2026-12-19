@@ -118,6 +118,16 @@ public final class WarpOrderCheck {
         reject(()->new WarpBook.Key(link,WarpKind.RING,-1));
         reject(()->new WarpBook.Key(link,WarpKind.RING,WarpBook.MAX_SLOT+1));
         require(WarpUpgrade.PLAN.size()==24&&WarpUpgrade.complete(0)==0);
+        int[] counts=new int[6];
+        var occupied=new java.util.HashSet<String>();
+        for(var c:WarpUpgrade.PLAN){
+            require(occupied.add(c.x()+","+c.y()+","+c.z()));
+            require(Math.max(Math.abs(c.x()),Math.abs(c.z()))==1&&c.tier()==c.y()+1);
+            require(c.tier()==1?c.part()==(c.x()*c.z()==0?1:0):c.x()*c.z()!=0&&c.part()==c.tier());
+            counts[c.part()]++;
+        }
+        require(java.util.Set.of(WarpUpgrade.PARTS).size()==6);
+        for(int count:counts)require(count==4);
         int mask=0;
         for(int i=0;i<24;i++){
             var cell=WarpUpgrade.PLAN.get(i);

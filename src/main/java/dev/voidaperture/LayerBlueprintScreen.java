@@ -28,7 +28,7 @@ final class LayerBlueprintScreen extends AbstractContainerScreen<LayerBlueprintM
         refreshButtons();
     }
     private void button(int id,Component text,int x,int y,int width){
-        buttons[id]=addRenderableWidget(Button.builder(text,b->{
+        buttons[id]=addRenderableWidget(dev.voidaperture.DaylightButton.make(text,b->{
             if(minecraft.gameMode!=null&&menu.permits(id))minecraft.gameMode.handleInventoryButtonClick(menu.containerId,id);
         }).bounds(leftPos+x,topPos+y,width,18).build());
     }
@@ -40,9 +40,9 @@ final class LayerBlueprintScreen extends AbstractContainerScreen<LayerBlueprintM
     private static String key(Enum<?> v){return v.name().toLowerCase(Locale.ROOT);}
     private static int color(Health h){
         return switch(h){
-            case MATCH->0xff24634f;case MISSING->0xff594b8e;case WRONG->0xff975844;
+            case MATCH->0xff24634f;case MISSING->0xff156e89;case WRONG->0xff975844;
             case CLEAR->0xff244763;case OBSTRUCTED->0xff8c374e;case MANUAL->0xff8c6730;
-            case UNLOADED->0xff3e4454;case PROTECTED->0xff715749;case EMPTY->0xff202337;
+            case UNLOADED->0xff526e7d;case PROTECTED->0xff715749;case EMPTY->0xffd6e5ed;
         };
     }
     private static String glyph(int word){
@@ -57,9 +57,9 @@ final class LayerBlueprintScreen extends AbstractContainerScreen<LayerBlueprintM
     }
     @Override protected void renderBg(GuiGraphics g,float f,int mx,int my){
         int l=leftPos,t=topPos;
-        g.fill(l,t,l+WIDTH,t+HEIGHT,0xffb6bfdd);
-        g.fill(l+1,t+1,l+WIDTH-1,t+HEIGHT-1,0xff191d2b);
-        g.fill(l+X-1,t+Y-1,l+X+SIZE*CELL+1,t+Y+SIZE*CELL+1,0xff727c9c);
+        g.fill(l,t,l+WIDTH,t+HEIGHT,0xff284c60);
+        g.fill(l+1,t+1,l+WIDTH-1,t+HEIGHT-1,0xffedf6f9);
+        g.fill(l+X-1,t+Y-1,l+X+SIZE*CELL+1,t+Y+SIZE*CELL+1,0xff83a4b6);
         for(int i=0;i<SIZE*SIZE;i++){
             int x=l+X+i%SIZE*CELL,z=t+Y+i/SIZE*CELL;
             int word=menu.cell(i);
@@ -83,15 +83,15 @@ final class LayerBlueprintScreen extends AbstractContainerScreen<LayerBlueprintM
         }
     }
     @Override protected void renderLabels(GuiGraphics g,int mx,int my){
-        text(g,title,12,5,220,0xffd9d9ff);
-        if(!menu.shown()){text(g,label("unavailable"),81,21,151,0xffeea288);return;}
-        text(g,label("layer",menu.level(),menu.total(),menu.y()),81,16,149,0xffd3edff);
-        text(g,label("scope",label("kind."+menu.kind()),label("face."+menu.front())),81,27,151,0xffbabacf);
-        text(g,label("key"),KEY,39,96,0xffeae8ff);
+        text(g,title,12,5,220,0xff19394b);
+        if(!menu.shown()){text(g,label("unavailable"),81,21,151,0xff994005);return;}
+        text(g,label("layer",menu.level(),menu.total(),menu.y()),81,16,149,0xff005d89);
+        text(g,label("scope",label("kind."+menu.kind()),label("face."+menu.front())),81,27,151,0xff3c596b);
+        text(g,label("key"),KEY,39,96,0xff19394b);
         for(int i=0;i<LEGEND.length;i++){
             int y=51+i*12;
             g.fill(KEY,y,KEY+8,y+8,color(LEGEND[i]));
-            text(g,label("health."+key(LEGEND[i])),KEY+12,y,87,0xffd7dcf6);
+            text(g,label("health."+key(LEGEND[i])),KEY+12,y,87,0xff19394b);
         }
     }
     @Override public void render(GuiGraphics g,int mx,int my,float time){

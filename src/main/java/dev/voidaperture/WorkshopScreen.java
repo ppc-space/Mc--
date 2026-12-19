@@ -23,7 +23,7 @@ public final class WorkshopScreen extends AbstractContainerScreen<WorkshopMenu> 
         e.enqueueWork(()->MenuScreens.register(Industry.MENU.get(),WorkshopScreen::new));
     }
     private void button(int id,int x,int y,int width,String label){
-        buttons[id]=addRenderableWidget(Button.builder(Component.literal(label),b->{
+        buttons[id]=addRenderableWidget(dev.voidaperture.DaylightButton.make(Component.literal(label),b->{
             if(minecraft.gameMode!=null)minecraft.gameMode.handleInventoryButtonClick(menu.containerId,id);
         }).bounds(leftPos+x,topPos+y,width,17).build());
     }
@@ -59,14 +59,14 @@ public final class WorkshopScreen extends AbstractContainerScreen<WorkshopMenu> 
         g.fill(leftPos+x,topPos+y,leftPos+x+w,topPos+y+h,c);
     }
     @Override protected void renderBg(GuiGraphics g,float t,int mx,int my){
-        rect(g,-1,-1,imageWidth+2,imageHeight+2,0xff68babc);
-        rect(g,0,0,imageWidth,imageHeight,0xff112532);
-        rect(g,9,21,218,19,0xff203e4d);
-        rect(g,9,134,218,1,0xff345363);
+        rect(g,-1,-1,imageWidth+2,imageHeight+2,0xff107e93);
+        rect(g,0,0,imageWidth,imageHeight,0xffedf6f9);
+        rect(g,9,21,218,19,0xffcde1ea);
+        rect(g,9,134,218,1,0xff83a4b6);
         var parts=menu.inputs();
         for(var slot:menu.slots){
-            int color=slot.index==6?0xff65d8c5:slot.index<6&&slot.index>=parts.size()?0xff182d38:0xff597281;
-            rect(g,slot.x-1,slot.y-1,18,18,color);rect(g,slot.x,slot.y,16,16,0xff0b1823);
+            int color=slot.index==6?0xff107e93:slot.index<6&&slot.index>=parts.size()?0xffb7cdd9:0xff83a4b6;
+            rect(g,slot.x-1,slot.y-1,18,18,color);rect(g,slot.x,slot.y,16,16,0xffb7cdd9);
         }
         for(int i=0;i<parts.size();i++){
             var s=parts.get(i).stack();int x=leftPos+13+i*25,y=topPos+45;
@@ -77,25 +77,25 @@ public final class WorkshopScreen extends AbstractContainerScreen<WorkshopMenu> 
         }
         int total=menu.generator()?400:Math.max(1,menu.value(4));
         int current=menu.generator()?menu.value(8):menu.value(3);
-        rect(g,10,88,216,4,0xff091b27);
-        rect(g,10,88,216*current/total,4,0xff68e2c6);
+        rect(g,10,88,216,4,0xff83a4b6);
+        rect(g,10,88,216*current/total,4,0xff107e93);
     }
     @Override protected void renderLabels(GuiGraphics g,int mx,int my){
-        g.drawString(font,title,10,7,0xffffff,false);
+        g.drawString(font,title,10,7,0xff19394b,false);
         String right=menu.generator()?"输出上限 8 / 刻":"可用折能 "+(menu.value(7)&65535);
-        g.drawString(font,right,226-font.width(right),7,0x95e3d4,false);
+        g.drawString(font,right,226-font.width(right),7,0xff00695e,false);
         String name=menu.generator()?"折能燃料芯片  ·  每片 400 点":menu.job().output().stack().getHoverName().getString()+" ×"+menu.job().output().count()
             +"   "+(menu.value(1)+1)+"/"+menu.recipes().size();
-        g.drawCenteredString(font,name,118,27,0xf3d596);
-        g.drawString(font,menu.generator()?"储能":"→",166,70,0x9adaca,false);
-        if(menu.generator())g.drawString(font,""+menu.value(8),199,70,0xffffff,false);
-        g.drawCenteredString(font,(menu.value(11)&64)!=0?"开启":"关闭",217,145,(menu.value(11)&64)!=0?0x86f5c1:0xa5adbd);
+        g.drawCenteredString(font,name,118,27,0xff994005);
+        g.drawString(font,menu.generator()?"储能":"→",166,70,0xff00695e,false);
+        if(menu.generator())g.drawString(font,""+menu.value(8),199,70,0xff19394b,false);
+        g.drawCenteredString(font,(menu.value(11)&64)!=0?"开启":"关闭",217,145,(menu.value(11)&64)!=0?0xff00695e:0xff3c596b);
         int count=menu.value(2);
         String state=STATE[Math.min(STATE.length-1,menu.value(6))]+(count<0?" · 连续":count>0?" ×"+count:"");
         String details=menu.generator()?"余燃 "+menu.value(3)+"  缓存 "+menu.value(8)+"/400":
             menu.value(3)+"/"+menu.value(4)+" 刻   "+menu.value(5)+" 折能";
-        g.drawString(font,state,10,98,0xffe1b2,false);
-        g.drawString(font,details,226-font.width(details),98,0xa7dcec,false);
+        g.drawString(font,state,10,98,0xff994005,false);
+        g.drawString(font,details,226-font.width(details),98,0xff005d89,false);
     }
     @Override public void render(GuiGraphics g,int x,int y,float partial){
         update();renderBackground(g);super.render(g,x,y,partial);renderTooltip(g,x,y);

@@ -30,6 +30,7 @@ public final class WarpPreview {
     static BlockEntityType<Node> type;
     private static final String SELECT="void_aperture:warp_preview";
     @SubscribeEvent public static void register(RegisterEvent event){
+        WarpPart.register(event);
         event.register(ForgeRegistries.Keys.MENU_TYPES,OrbitPrint.id("warp_supply"),
             ()->WarpMenu.type=new net.minecraft.world.inventory.MenuType<>(WarpMenu::new,net.minecraft.world.flag.FeatureFlags.DEFAULT_FLAGS));
         for(int i=0;i<3;i++){
@@ -39,7 +40,7 @@ public final class WarpPreview {
             event.register(ForgeRegistries.Keys.ITEMS,key,()->new BlockItem(DEVICES[id],new Item.Properties()){
                 @Override public void appendHoverText(ItemStack stack,Level world,List<Component> lines,TooltipFlag flag){
                     lines.add(Component.literal(switch(id){
-                        case 0->"右击选型与选址 · 潜行右击查看升级图";
+                        case 0->"一级核心 · 四角折跃基座，四边折能导轨";
                         case 1->"右击选择机型和交料 · 潜行空手右击绑定";
                         default->"在距站 24 至 32 格处放置，空手右击绑定";}));
                 }
@@ -49,6 +50,7 @@ public final class WarpPreview {
             ()->type=BlockEntityType.Builder.of(Node::new,DEVICES).build(null));
     }
     @SubscribeEvent public static void tab(BuildCreativeModeTabContentsEvent event){
+        WarpPart.tab(event);
         if(event.getTabKey()==CreativeModeTabs.FUNCTIONAL_BLOCKS)for(var b:DEVICES)event.accept(b);
     }
     static BlockPos aim(Player p,float partial){
@@ -68,10 +70,12 @@ public final class WarpPreview {
                 n.owner=p.getUUID();
                 n.turns=switch(p.getDirection()){case EAST->1;case SOUTH->2;case WEST->3;default->0;};
                 n.sync();
-                if(id==0)say(p,"朝"+n.forward().getName()+"放置。潜行空手右击查看升级图，普通右击打开机型目录。");
+                if(id==0)say(p,"朝"+n.forward().getName()+"放置。潜行空手右击查看一级组装图，四角摆放折跃基座，四边摆放折能导轨。");
             }
         }
         @Override public InteractionResult use(BlockState s,Level w,BlockPos at,Player who,InteractionHand hand,BlockHitResult hit){
+            if(id==0&&who.getMainHandItem().getItem() instanceof BlockItem held&&held.getBlock() instanceof WarpPart)
+                return InteractionResult.PASS;
             if(hand!=InteractionHand.MAIN_HAND||!who.getMainHandItem().isEmpty()&&(who.isShiftKeyDown()||id==2))return InteractionResult.PASS;
             if(who instanceof ServerPlayer p&&w.getBlockEntity(at) instanceof Node n){
                 if(!n.allowed(p)||!p.isCreative()&&!WarpSurvival.survival(p)){say(p,"仅设备机主可操作。");return InteractionResult.FAIL;}
