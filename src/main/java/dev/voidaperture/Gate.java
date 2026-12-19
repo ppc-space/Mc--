@@ -80,14 +80,14 @@ final class Gate {
         return true;
     }
 
-    /** Coordinates normal to the wall. The plane is just before the player's collision radius. */
+    /** A missing wall no longer stops a sprint at 0.3. Test the segment at the trigger plane. */
     static boolean crossed(Surface s, Vec3 last, Vec3 now) {
         Vec3 forward = Vec3.atLowerCornerOf(s.face().getNormal());
         Vec3 center = Vec3.atBottomCenterOf(s.pos()).add(forward.scale(0.5));
-        Vec3 v = now.subtract(center);
-        double d = v.dot(forward);
-        return last.subtract(center).dot(forward) > 0.42 && d <= 0.42 && d >= 0.15 &&
-                Math.abs(v.y) < 0.55 && Math.abs(v.x * forward.z - v.z * forward.x) < 0.49;
+        double from = last.subtract(center).dot(forward), to = now.subtract(center).dot(forward);
+        if (from <= 0.42 || to > 0.42) return false;
+        Vec3 v = last.lerp(now, (from - 0.42) / (from - to)).subtract(center);
+        return Math.abs(v.y) < 0.55 && Math.abs(v.x * forward.z - v.z * forward.x) < 0.49;
     }
 
     void tick(ServerPlayer p, ApertureManager data) {
@@ -116,7 +116,7 @@ final class Gate {
                         !l.mayInteract(p, b.wall.pos()) || !l.mayInteract(p, b.wall.pos().above())) {
                     note(p, "有一端受保护，不能崩解"); return;
                 }
-                if (b.wall.loaded(l) && !data.ready(l, b)) { note(p, "另一端宿主已失效"); return; }
+                if (b.wall.loaded(l) && !data.ready(l, b)) { note(p, "另一端暂不可用"); return; }
                 if (data.consume(a)) {
                     traces.put(p, new Trace(now, time, time + Rules.COOLDOWN, null));
                     collapse(l, p, a);

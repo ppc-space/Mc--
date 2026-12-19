@@ -7,6 +7,20 @@ public final class SingularityChecks {
     private static int n;
     private static void check(boolean b){if(!b)throw new AssertionError("check "+n);n++;}
     public static void main(String... args) {
+        // At 60 display frames/s every PixelFX frame must appear twice in four seconds.
+        for(int i=0;i<240;i++){
+            long tick=i/3;
+            float partial=(i%3)/3f;
+            int slot=HorizonAnimation.frame(tick,partial);
+            check(slot==i/2);
+            check(slot==HorizonAnimation.frame(tick+8000000000L,partial));
+            var uv=HorizonAnimation.FRAMES[slot];
+            check((int)(uv.left()*10)==slot%10&&(int)(uv.right()*10)==slot%10);
+            check((int)(uv.top()*12)==slot/10&&(int)(uv.bottom()*12)==slot/10);
+        }
+        check(HorizonAnimation.frame(79,1)==0);
+        check(HorizonAnimation.visibility(0)==0&&HorizonAnimation.visibility(2)==1);
+        check(HorizonAnimation.visibility(44)==.5f&&HorizonAnimation.visibility(48)==0);
         for(int f=0;f<4;f++) {
             var cells=rotated(f);
             check(cells.size()==53);
@@ -23,6 +37,8 @@ public final class SingularityChecks {
             for(var e:Map.of('F',41,'L',4,'+',5,'C',1,'I',1,'O',1).entrySet())
                 check(cells.stream().filter(c->c.type()==e.getKey()).count()==e.getValue());
             check(cells.stream().filter(Cell::center).count()==1);
+            var center=cells.stream().filter(Cell::center).findFirst().orElseThrow();
+            check(center.x()==-2*DX[f]&&center.z()==-2*DZ[f]&&center.y()==2);
             for(Cell missing:cells){
                 check(firstFailure(cells,x->x!=missing).equals(missing));
             }

@@ -470,9 +470,9 @@ public final class Singularity extends SavedData {
                 whiteStep=a.specimen!=null&&whiteWork(l,a,PERIOD.get());
                 if(whiteStep)setDirty();
             }else if(a.phase==Phase.GATE&&!ENTRY.get()){change(l,a,Phase.IDLE);continue;}
-            if(a.phase!=Phase.IDLE && (a.phase!=Phase.WHITE || !FoldEnergy.enabled(l)&&!FoldWorldProfile.forbidUnmetered(l) || whiteStep)
+            if((a.phase==Phase.CALCULATING || a.phase==Phase.WHITE && (!FoldEnergy.enabled(l)&&!FoldWorldProfile.forbidUnmetered(l) || whiteStep))
                     && l.getGameTime()%5==0)
-                l.sendParticles(a.phase==Phase.WHITE?ParticleTypes.END_ROD:a.phase==Phase.GATE?ParticleTypes.REVERSE_PORTAL:ParticleTypes.PORTAL,
+                l.sendParticles(a.phase==Phase.WHITE?ParticleTypes.END_ROD:ParticleTypes.PORTAL,
                     a.mouth.getX()+.5,a.mouth.getY()+.5,a.mouth.getZ()+.5,10,.35,.35,.35,.025);
         }
     }

@@ -9,6 +9,8 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.*;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 
 /** No special exemption in Gate: base toughness itself keeps this helmet below the threshold. */
 final class GogglesItem extends ArmorItem {
@@ -28,15 +30,36 @@ final class GogglesItem extends ArmorItem {
         lines.add(Component.translatable("hint.void_aperture.goggles"));
     }
 
-    /** Inspect only the first, permitted ray hit. Never resolve a destination by loading a chunk. */
+    private static Anchor target(ServerPlayer p, ApertureManager data) {
+        var level = p.serverLevel();
+        var hit = p.pick(Math.min(5, p.getBlockReach()), 1, false);
+        var eye = p.getEyePosition();
+        class Selection {
+            double distance = Double.POSITIVE_INFINITY;
+            Anchor best;
+            void visit(Anchor a) {
+                if (!a.natural() || !a.wall.loaded(level)) return;
+                double t = a.wall.naturalHit(eye, hit.getLocation());
+                if (t < distance) { distance = t; best = a; }
+            }
+        }
+        if (level.dimension() == Level.OVERWORLD) {
+            var selection = new Selection();
+            data.near(p.blockPosition(), 1, selection::visit);
+            if (selection.best != null) return selection.best;
+        }
+        if (!(hit instanceof BlockHitResult b) || b.getType() != HitResult.Type.BLOCK
+                || !level.mayInteract(p,b.getBlockPos())) return null;
+        return data.at(new Surface(b.getBlockPos(), b.getDirection()));
+    }
+
+    /** Inspect the nearest visible aperture without loading its destination. */
     static void inspect(ServerPlayer p, ApertureManager data) {
         if (!p.isAlive() || p.isSpectator() || p.containerMenu != p.inventoryMenu || data.locked()) return;
         boolean wearing = p.getItemBySlot(EquipmentSlot.HEAD).is(VoidAperture.GOGGLES.get());
         if (!wearing && p.level().dimension() != Level.OVERWORLD) return;
-        Surface face = Surface.aim(p);
-        if (face == null) return;
         var l = p.serverLevel();
-        Anchor a = data.at(face);
+        Anchor a = target(p,data);
         if (a == null || !data.ready(l, a)) return;
         if (!a.natural()) {
             if (wearing && p.getUUID().equals(a.owner))

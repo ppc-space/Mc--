@@ -140,14 +140,13 @@ final class ApertureManager extends SavedData {
     }
 
     void detach(Anchor a) {
-        if (locked() || !live(a)) return;
+        // Only an authorized collapse in Gate may consume a natural pair.
+        if (locked() || !live(a) || a.natural()) return;
         if (a.worm()) {
             relay.removedAnchor(a);
             network.remove(a);
             erase(a);
             if (a.stocked()) recovery.put(a.id, a);
-        } else if (a.natural()) {
-            if (!consume(a)) erase(a);
         } else {
             disconnect(a, true);
             erase(a);
@@ -160,7 +159,7 @@ final class ApertureManager extends SavedData {
     boolean ready(ServerLevel level, Anchor a) {
         if (locked() || !live(a) || !a.wall.loaded(level)) return false;
         if (!a.valid(level)) {
-            detach(a);
+            if (!a.natural()) detach(a);
             return false;
         }
         return true;
@@ -169,7 +168,7 @@ final class ApertureManager extends SavedData {
         if (!chunks.containsKey(net.minecraft.world.level.ChunkPos.asLong(pos))) return;
         for (Direction facing : Direction.values()) {
             Anchor a = at(new Surface(pos, facing));
-            if (a != null) ready(level, a);
+            if (a != null && !a.natural()) ready(level, a);
         }
     }
 

@@ -1,6 +1,7 @@
 package dev.voidaperture;
 
 import java.util.*;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
@@ -11,10 +12,10 @@ import net.minecraftforge.fml.DistExecutor;
 import net.minecraftforge.network.*;
 import net.minecraftforge.network.simple.SimpleChannel;
 
-/** S2C-only decals: no owner, inventory, other endpoint or action parameters. */
+/** S2C-only visible geometry: no owner, inventory, other endpoint or action parameters. */
 final class Visuals {
     record Decal(Surface wall, int style) {}
-    record Snapshot(ResourceLocation dimension, List<Decal> faces) {
+    record Snapshot(ResourceLocation dimension, List<Decal> faces, List<BlockPos> gates) {
         void encode(FriendlyByteBuf out) {
             out.writeResourceLocation(dimension);
             out.writeVarInt(faces.size());
@@ -23,6 +24,8 @@ final class Visuals {
                 out.writeEnum(d.wall.face());
                 out.writeByte(d.style);
             }
+            out.writeVarInt(gates.size());
+            for(var gate:gates)out.writeBlockPos(gate);
         }
         static Snapshot decode(FriendlyByteBuf in) {
             ResourceLocation dimension = in.readResourceLocation();
@@ -35,11 +38,16 @@ final class Visuals {
                 if (style > 8) throw new IllegalArgumentException("Snapshot style");
                 faces.add(new Decal(wall, style));
             }
-            return new Snapshot(dimension, faces);
+            int size=in.readVarInt();
+            if(size<0||size>MAX_GATES)throw new IllegalArgumentException("Gate snapshot size");
+            List<BlockPos> gates=new ArrayList<>(size);
+            for(int i=0;i<size;i++)gates.add(in.readBlockPos());
+            return new Snapshot(dimension, faces, gates);
         }
     }
     private static final int MAX = 512;
-    private static final String VERSION = "v2.i1";
+    private static final int MAX_GATES = 32;
+    private static final String VERSION = "v2.i2";
     private static final SimpleChannel NET = NetworkRegistry.ChannelBuilder
             .named(ResourceLocation.fromNamespaceAndPath(VoidAperture.ID, "decals"))
             .networkProtocolVersion(() -> VERSION).clientAcceptedVersions(VERSION::equals)
@@ -56,6 +64,14 @@ final class Visuals {
         var players = level.players();
         if (players.isEmpty()) return;
         Map<Long, List<ServerPlayer>> watching = new HashMap<>();
+        var machines=Singularity.get(level);
+        var open=new ArrayList<Singularity.Station>();
+        if(!machines.locked&&SingularityBlocks.ENTRY.get()){
+            for(var s:machines.cores.values()){
+                if(s.live&&s.formed&&s.phase==SingularityBlocks.Phase.GATE&&s.stable()
+                    &&Singularity.loaded(level,s.pos)&&Singularity.loaded(level,s.mouth))open.add(s);
+            }
+        }
         for (ServerPlayer p : players) {
             List<Decal> faces = new ArrayList<>();
             data.near(p.blockPosition(), 3, a -> {
@@ -71,8 +87,18 @@ final class Visuals {
                 faces.add(new Decal(a.wall, a.worm() ? style + 4 : style));
             });
             faces.sort(Comparator.comparingDouble(a -> p.distanceToSqr(net.minecraft.world.phys.Vec3.atCenterOf(a.wall.pos()))));
-            Snapshot snap = new Snapshot(level.dimension().location(), List.copyOf(faces.subList(0, Math.min(MAX, faces.size()))));
-            if (!snap.equals(last.put(p, snap)) || level.getGameTime() % 100 == 0 && !faces.isEmpty())
+            var gates=new ArrayList<BlockPos>();
+            for(var s:open){
+                if(s.mouth.distToCenterSqr(p.position())>HorizonAnimation.RANGE*HorizonAnimation.RANGE)continue;
+                if(watching.computeIfAbsent(ChunkPos.asLong(s.pos), k->level.getChunkSource().chunkMap.getPlayers(new ChunkPos(k),false)).contains(p)
+                    &&watching.computeIfAbsent(ChunkPos.asLong(s.mouth), k->level.getChunkSource().chunkMap.getPlayers(new ChunkPos(k),false)).contains(p))
+                    gates.add(s.pos);
+            }
+            gates.sort(Comparator.comparingDouble(pos->machines.cores.get(pos).mouth.distToCenterSqr(p.position())));
+            if(gates.size()>MAX_GATES)gates.subList(MAX_GATES,gates.size()).clear();
+            Collections.reverse(gates);
+            Snapshot snap = new Snapshot(level.dimension().location(), List.copyOf(faces.subList(0, Math.min(MAX, faces.size()))),List.copyOf(gates));
+            if (!snap.equals(last.put(p, snap)) || level.getGameTime() % 100 == 0 && (!faces.isEmpty()||!gates.isEmpty()))
                 NET.send(PacketDistributor.PLAYER.with(() -> p), snap);
         }
     }

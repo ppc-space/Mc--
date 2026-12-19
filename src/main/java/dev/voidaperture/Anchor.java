@@ -52,8 +52,16 @@ final class Anchor {
 
     boolean natural() { return owner == null; }
     boolean valid(ServerLevel level) {
-        return wall.complete(level) && host.equals(block(level, wall)) &&
-                (!natural() || wall.upper().complete(level) && upper.equals(block(level, wall.upper())));
+        // The saved host IDs of a natural pair describe the generation site only.
+        if (natural()) {
+            var lower = wall.pos();
+            return level.dimension() == net.minecraft.world.level.Level.OVERWORLD
+                    && wall.face().getAxis().isHorizontal() && wall.loaded(level)
+                    && !level.isOutsideBuildHeight(lower) && !level.isOutsideBuildHeight(lower.above())
+                    && level.getWorldBorder().isWithinBounds(lower)
+                    && MachineBoundary.permits(level, lower) && MachineBoundary.permits(level, lower.above());
+        }
+        return wall.complete(level) && host.equals(block(level, wall));
     }
 
     CompoundTag save() {

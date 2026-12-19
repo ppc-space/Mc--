@@ -7,10 +7,22 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 
 record Surface(BlockPos pos, Direction face) {
     Surface { pos = pos.immutable(); }
     Surface upper() { return new Surface(pos.above(), face); }
+    /** Front only. The segment stops at the player's first block hit, even when the wall is gone. */
+    double naturalHit(Vec3 eye, Vec3 end) {
+        Vec3 n = Vec3.atLowerCornerOf(face.getNormal());
+        Vec3 center = Vec3.atBottomCenterOf(pos).add(n.scale(.5));
+        double from = eye.subtract(center).dot(n), to = end.subtract(center).dot(n);
+        if (from <= 0 || to > 1e-6 || from <= to) return Double.POSITIVE_INFINITY;
+        double t = from / (from - to);
+        Vec3 hit = eye.lerp(end, t).subtract(center);
+        return hit.y >= 0 && hit.y < 2 && Math.abs(hit.x * n.z - hit.z * n.x) < .5
+                ? t : Double.POSITIVE_INFINITY;
+    }
     long chunk() { return ChunkPos.asLong(pos); }
     boolean loaded(ServerLevel level) {
         return level.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4) != null;

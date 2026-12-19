@@ -53,11 +53,37 @@ public final class RuleChecks {
             Vec3 before = wall.add(forward.scale(.7));
             Vec3 after = wall.add(forward.scale(.3));
             check(Gate.crossed(surface, before, after), "walk towards");
+            Vec3 through = wall.subtract(forward.scale(.2));
+            check(Gate.crossed(surface, before, through), "sprint through a removed wall");
+            check(!Gate.crossed(surface, through, before), "no reverse transit");
+            check(!Gate.crossed(surface, before.add(right), through), "outside opening at crossing");
+            Vec3 eye = before.add(0,1.62,0);
+            check(Double.isFinite(surface.naturalHit(eye, through.add(0,1.62,0))), "floating upper half");
+            check(Double.isFinite(surface.naturalHit(before, wall)), "solid wall");
+            check(!Double.isFinite(surface.naturalHit(through, before)), "no reverse inspection");
+            check(!Double.isFinite(surface.naturalHit(before, after)), "occluded before surface");
+            check(!Double.isFinite(surface.naturalHit(before.add(right), through.add(right))), "beside portal");
             check(!Gate.crossed(surface, after, before), "walk away");
             check(!Gate.crossed(surface, after, after), "stand still");
             check(!Gate.crossed(surface, before.add(right), after.add(right)), "outside opening");
             check(!Gate.crossed(surface, before.add(0, 2, 0), after.add(0, 2, 0)), "above opening");
         }
+        for (int f=0; f<144; f++) {
+            double time=f*2./3;
+            check(NaturalVortex.frame(time)==f%72,"portal playback");
+            var uv=NaturalVortex.UV[f%72];
+            check(uv.left()>=0 && uv.right()<=1 && uv.top()>=0 && uv.bottom()<=1
+                    && uv.left()<uv.right() && uv.top()<uv.bottom(), "atlas bounds");
+            for (int i=0;i<NaturalVortex.COUNT;i++) for(int k=0;k<NaturalVortex.TAIL;k++){
+                var p=NaturalVortex.spark(time,i,k);
+                var q=NaturalVortex.spark(time+NaturalVortex.PERIOD,i,k);
+                check(Math.abs(p.x())<.86 && Math.abs(p.y())<1 && p.depth()>0 && p.depth()<.32
+                        && p.radius()>0 && p.radius()<.22,"orbit bounds");
+                check(Math.abs(p.x()-q.x())<1e-5 && Math.abs(p.y()-q.y())<1e-5
+                        && Math.abs(p.depth()-q.depth())<1e-5 && Math.abs(p.blue()-q.blue())<=1,"orbit loop");
+            }
+        }
+        check(NaturalVortex.time(95,1,0)==NaturalVortex.time(96,0,0),"loop boundary");
         System.out.println("V0 offline rules and geometry: " + cases + " checks passed");
     }
 }

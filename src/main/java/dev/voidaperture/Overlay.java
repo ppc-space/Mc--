@@ -47,16 +47,23 @@ public final class Overlay {
         Vec3 camera = e.getCamera().getPosition();
         for (var d : current.faces()) {
             Surface s = d.wall();
-            if (!mc.level.hasChunkAt(s.pos()) || !mc.level.getBlockState(s.pos()).isCollisionShapeFullBlock(mc.level, s.pos())) continue;
+            if (!mc.level.hasChunkAt(s.pos())) continue;
+            boolean natural = d.style() == 0;
+            if (!natural && !mc.level.getBlockState(s.pos()).isCollisionShapeFullBlock(mc.level, s.pos())) continue;
             Vec3 n = Vec3.atLowerCornerOf(s.face().getNormal());
             Vec3 center = Vec3.atCenterOf(s.pos()).add(n.scale(0.502));
-            if (d.style() == 0) center = center.add(0, 0.5, 0);
-            if (camera.subtract(center).dot(n) <= 0 || camera.distanceToSqr(center) > 48 * 48) continue;
+            if (natural) center = center.add(0, 0.5, 0);
+            boolean back = camera.subtract(center).dot(n) <= 0;
+            if (camera.distanceToSqr(center) > 48 * 48 || back && !natural) continue;
             Vec3 up = n.y == 0 ? new Vec3(0, 1, 0) : new Vec3(0, 0, -n.y);
             Vec3 right = up.cross(n).scale(0.5);
-            up = up.scale(d.style() == 0 ? 1 : 0.5);
+            up = up.scale(natural ? 1 : 0.5);
             AABB bounds = new AABB(center.subtract(right).subtract(up), center.add(right).add(up)).inflate(.005);
-            if (!e.getFrustum().isVisible(bounds) || !visible(mc, camera, center, right, up)) continue;
+            if (!e.getFrustum().isVisible(natural ? bounds.inflate(.65) : bounds) || !visible(mc, camera, center, right, up)) continue;
+            if (natural) {
+                PixelFxRenderer.drawNatural(mc,e,s,center.subtract(camera),back);
+                continue;
+            }
             var texture = ResourceLocation.fromNamespaceAndPath(VoidAperture.ID, "textures/aperture/" + MAP[d.style() > 4 ? d.style() - 4 : d.style()] + ".png");
             var buf = BUFFERS.getBuffer(RenderType.entityTranslucentCull(texture));
             var pose = e.getPoseStack().last();
@@ -67,6 +74,7 @@ public final class Overlay {
             vertex(buf, pose, c.subtract(right).add(up), n, 0, 0);
         }
         BUFFERS.endBatch();
+        if(!current.gates().isEmpty())PixelFxRenderer.draw(mc.level,e,current.gates());
     }
 
     private static boolean visible(Minecraft mc, Vec3 camera, Vec3 center, Vec3 right, Vec3 up) {
