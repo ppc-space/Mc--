@@ -48,7 +48,7 @@ final class Workshop extends BlockEntity {
             if(hand!=InteractionHand.MAIN_HAND)return InteractionResult.PASS;
             if(player instanceof ServerPlayer p&&l.getBlockEntity(pos) instanceof Workshop m){
                 if(!active(l))p.displayClientMessage(Component.literal("当前为旧配方。管理员可用 /va energy industry 预览升级。"),false);
-                else if(!m.canUse(p))p.displayClientMessage(Component.literal("仅放置者可操作此设备"),true);
+                else if(!m.canUse(p))p.displayClientMessage(Component.literal("当前无法操作此设备"),true);
                 else if(FoldEnergy.drainMachine(p.serverLevel(),p,m,p.getMainHandItem()))return InteractionResult.CONSUME;
                 else p.openMenu(new SimpleMenuProvider((i,inv,user)->new WorkshopMenu(i,inv,m),getName()));
             }
@@ -84,7 +84,7 @@ final class Workshop extends BlockEntity {
     Job job(){return generator()?null:device.recipes.get(selected);}
     boolean canUse(Player p){
         return !retired&&!isRemoved()&&p.isAlive()&&!p.isSpectator()&&p.mayBuild()&&level==p.level()&&active(level)
-            &&p.getUUID().equals(owner)&&worldPosition.distToCenterSqr(p.position())<=64&&level.hasChunkAt(worldPosition)
+            &&worldPosition.distToCenterSqr(p.position())<=64&&level.hasChunkAt(worldPosition)
             &&level.getBlockEntity(worldPosition)==this&&level.mayInteract(p,worldPosition)&&MachineBoundary.permits(level,worldPosition);
     }
     boolean accepts(int i,ItemStack s){

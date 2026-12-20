@@ -13,8 +13,8 @@ import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
 
 @Mod.EventBusSubscriber(modid=VoidAperture.ID,value=Dist.CLIENT,bus=Mod.EventBusSubscriber.Bus.MOD)
 public final class RingScreen extends AbstractContainerScreen<RingMenu> {
-    private static final int INK=0xff273b48, PANEL=0xfff6f7f6, EDGE=0xff273b48, TEXT=0xff192833,
-            SOFT=0xff415561, MINT=0xff00695e, BLUE=0xff005d89, WARN=0xff994005;
+    private static final int INK=ConsolePalette.EDGE, PANEL=ConsolePalette.CARD, EDGE=ConsolePalette.EDGE, TEXT=ConsolePalette.TEXT,
+            SOFT=ConsolePalette.MUTED, MINT=ConsolePalette.CYAN, BLUE=ConsolePalette.BLUE, WARN=ConsolePalette.ALERT;
     private Button lock,inspect,power;
     private PrinterPanelWidgets printing;
     private RingScreen(RingMenu menu, Inventory inv,Component title){
@@ -48,21 +48,21 @@ public final class RingScreen extends AbstractContainerScreen<RingMenu> {
     @Override protected void renderBg(GuiGraphics g,float f,int mx,int my){
         int x=leftPos,y=topPos;
         g.fill(x,y,x+278,y+190,INK);
-        g.fill(x+2,y+2,x+276,y+188,0xff95a5ac);
-        g.fill(x+3,y+3,x+274,y+186,0xffd6dfe1);
+        g.fill(x+2,y+2,x+276,y+188,ConsolePalette.LINE);
+        g.fill(x+3,y+3,x+274,y+186,ConsolePalette.HEADER);
         g.fill(x+11,y+24,x+267,y+152,EDGE);
         g.fill(x+12,y+25,x+266,y+151,PANEL);
     }
     @Override protected void renderLabels(GuiGraphics g,int mx,int my){
-        line(g,13,10,"临界试验环",INK);
+        line(g,13,10,"临界试验环",ConsolePalette.TEXT);
         if(printing.draw(g,font,19,35,239,TEXT,SOFT))return;
-        line(g,86,10,menu.actionable()?"连接 · 21/21":menu.powered()?"结构预检":"观测已关闭",EDGE);
+        line(g,86,10,menu.actionable()?"连接 · 21/21":menu.powered()?"结构预检":"观测已关闭",ConsolePalette.TEXT);
         if(menu.fault()!=CriticalRing.Fault.NONE || !menu.synced()){
             String issue=switch(menu.fault()){
                 case UNLOADED -> "区块未加载";
                 case CONFLICT -> "结构格位冲突";
                 case MISSING -> "缺少或朝向不符";
-                case OWNER -> "仪器与控制器所有者不同或仪器离线";
+                case OWNER -> "仪器未连接或离线";
                 case PERMISSION -> "无此格的建造权限";
                 case STALE -> "仪器或轮次已变化";
                 default -> "等待同步";

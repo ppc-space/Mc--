@@ -56,7 +56,7 @@ final class AnchorMenu extends AbstractContainerMenu {
     }
     @Override public boolean stillValid(Player p) {
         if (level == null) return true;
-        return p.level() == level && p.isAlive() && !p.isSpectator() && anchor.owner.equals(p.getUUID())
+        return p.level() == level && p.isAlive() && !p.isSpectator()
                 && revision == anchor.revision && p.distanceToSqr(net.minecraft.world.phys.Vec3.atCenterOf(anchor.wall.pos())) <= 36
                 && level.mayInteract(p, anchor.wall.pos()) && ApertureManager.get(level).ready(level, anchor);
     }

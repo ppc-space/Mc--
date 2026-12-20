@@ -182,7 +182,7 @@ public final class CriticalRing extends SavedData {
     boolean warpVacant(BlockPos core){return !locked&&!stations.containsKey(core);}
     boolean warpForm(ServerLevel l,BlockPos core,ServerPlayer p){
         Station s=stations.get(core);
-        return !locked&&s!=null&&s.owner.equals(p.getUUID())&&bind(l,s,p).ok()&&s.bound();
+        return !locked&&s!=null&&bind(l,s,p).ok()&&s.bound();
     }
     boolean warpIdle(ServerLevel l,BlockPos core,UUID owner){
         Station s=stations.get(core);
@@ -214,6 +214,7 @@ public final class CriticalRing extends SavedData {
     private Check bind(ServerLevel l, Station s, ServerPlayer who){
         Check c=check(l,s,who);
         if(c.ok() && !s.bound() && !s.observationPaused){
+            FormationFx.flash(l,s.center,0xbf94ff);
             s.projector=c.reading.id();s.epoch=c.reading.epoch();s.generation++;
             for(BlockPos p:s.footprint.keySet())claims.put(p,s);
             setDirty();
@@ -252,7 +253,7 @@ public final class CriticalRing extends SavedData {
 
     static boolean accessible(ServerPlayer p,ServerLevel l,Station s){
         return s!=null && p.serverLevel()==l && l.getServer().isSameThread() && p.isAlive() && p.mayBuild()
-                && !p.isSpectator() && p.getUUID().equals(s.owner) && l.mayInteract(p,s.pos)
+                && !p.isSpectator()  && l.mayInteract(p,s.pos)
                 && l.getWorldBorder().isWithinBounds(s.pos) && loaded(l,s.pos)
                 && matches(l.getBlockState(s.pos),Role.CONTROL,s.front) && new AABB(s.pos).distanceToSqr(p.getEyePosition())<=25;
     }
@@ -330,6 +331,9 @@ public final class CriticalRing extends SavedData {
     }
 
     private static final class Controller extends Block {
+        @Override public void animateTick(net.minecraft.world.level.block.state.BlockState state,net.minecraft.world.level.Level level,BlockPos pos,net.minecraft.util.RandomSource random){
+            if(state.getValue(SIGNAL)!=0)FormationFx.face(level,pos,state.getValue(FRONT),0xbf94ff);
+        }
         Controller(){
             super(Properties.of().strength(3.5F,6F).sound(SoundType.METAL).requiresCorrectToolForDrops().pushReaction(PushReaction.BLOCK));
             registerDefaultState(defaultBlockState().setValue(FRONT,Direction.NORTH).setValue(SIGNAL,0));
@@ -355,7 +359,7 @@ public final class CriticalRing extends SavedData {
             if(who instanceof ServerPlayer p){
                 if(dev.voidaperture.orbitprint.WarpConstruction.interact(p,pos))return InteractionResult.CONSUME;
                 var session=open(p,pos);
-                if(session==null)p.displayClientMessage(Component.literal("仅放置者可操作，请确认权限和距离"),true);
+                if(session==null)p.displayClientMessage(Component.literal("请确认建造权限和距离"),true);
                 else p.openMenu(new SimpleMenuProvider((n,inv,actor)->new RingMenu(n,inv,session),Component.literal("临界试验环")));
             }
             return InteractionResult.sidedSuccess(l.isClientSide);

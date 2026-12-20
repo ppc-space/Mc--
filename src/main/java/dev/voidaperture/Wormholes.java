@@ -96,7 +96,7 @@ final class Wormholes extends SavedData {
         if (n == null || n.anchor != a || n.recovery) throw new IllegalStateException("Stale wormhole");
         var route = byAnchor.get(a.id);
         if (route != null) unlink(route);
-        selected.remove(a.owner, a.id);
+        selected.values().removeIf(a.id::equals);
         if (a.stocked()) nodes.put(a.id, new Node(n.dim, a, true));
         else nodes.remove(a.id);
         setDirty();
@@ -160,7 +160,7 @@ final class Wormholes extends SavedData {
 
     private boolean usable(MinecraftServer server, Anchor a, ServerPlayer owner) {
         Node n = nodes.get(a.id);
-        if (n == null || n.recovery || n.anchor != a || owner == null || !a.owner.equals(owner.getUUID())
+        if (n == null || n.recovery || n.anchor != a || owner == null
                 || !owner.isAlive() || owner.isSpectator() || !owner.mayBuild() || owner.getServer() != server) return false;
         ServerLevel level = server.getLevel(n.dim);
         if (level == null || !a.wall.loaded(level) || !level.shouldTickBlocksAt(a.wall.chunk())
@@ -179,6 +179,13 @@ final class Wormholes extends SavedData {
             for (ServerPlayer candidate : level.players()) if (candidate.getUUID().equals(id)) return candidate;
         return null;
     }
+    ServerPlayer operator(MinecraftServer server,WormRoute route){
+        if(route==null||locked)return null;
+        for(var p:server.getPlayerList().getPlayers()){
+            if((p.serverLevel()==level(server,route.first)||p.serverLevel()==level(server,route.second))&&check(server,route,p))return p;
+        }
+        return null;
+    }
     boolean check(MinecraftServer server, WormRoute route, ServerPlayer p) {
         return !locked && usable(server, route.first, p) && usable(server, route.second, p)
                 && !locked && routes.get(route.id) == route;
@@ -188,7 +195,7 @@ final class Wormholes extends SavedData {
         if (!server.isSameThread() || locked || !player.isAlive() || player.isSpectator() || !player.mayBuild()) return null;
         TerminalRoutes.Target found = null;
         for (WormRoute route : List.copyOf(routes.values())) {
-            if (preferred != null && !preferred.equals(route.id) || route.pending || !route.first.owner.equals(player.getUUID())) continue;
+            if (preferred != null && !preferred.equals(route.id) || route.pending) continue;
             // A local pair has no remote dimension for the terminal.
             if(level(server,route.first)==level(server,route.second))continue;
             Anchor local = level(server,route.first) == player.serverLevel() ? route.first
@@ -210,7 +217,9 @@ final class Wormholes extends SavedData {
         for (var route : List.copyOf(routes.values())) {
             if (routes.get(route.id) != route) continue;
             var owner = players.apply(route.first.owner);
-            route.runnable = check(server, route, owner);
+            if(owner==null)owner=players.apply(route.second.owner);
+            if(!check(server,route,owner))owner=operator(server,route);
+            route.runnable = owner!=null;
             if (!route.runnable) continue;
             if (route.pending) {
                 route.pending = false;
@@ -227,7 +236,7 @@ final class Wormholes extends SavedData {
     }
 
     record View(int flags, int amount, int fluidId, int lastItems, int lastFluid, int capacity, int effectiveLimit) {}
-    static View view(ServerLevel level, Anchor a) {
+    static View view(ServerLevel level, Anchor a,UUID actor) {
         var n = get(level.getServer());
         var route = n.byAnchor.get(a.id);
         boolean linked = route != null && !route.pending;
@@ -238,7 +247,7 @@ final class Wormholes extends SavedData {
                 | (linked && first == route.liquid.forward ? 64 : 0)
                 | (!linked || route.items.paused ? 128 : 0)
                 | (!linked || route.liquid.paused ? 256 : 0)
-                | (a.id.equals(n.selected.get(a.owner)) ? 512 : n.selected.containsKey(a.owner) && route==null ? 4096 : 0);
+                | (a.id.equals(n.selected.get(actor)) ? 512 : n.selected.containsKey(actor) && route==null ? 4096 : 0);
         return new View(flags, a.tank.amount(), a.tank.amount() == 0 ? 0 :
                 BuiltInRegistries.FLUID.getId(a.tank.contents().getFluid()),
                 linked ? route.items.last : 0, linked ? route.liquid.last : 0, a.tier().slots,
@@ -254,7 +263,7 @@ final class Wormholes extends SavedData {
 
     static boolean valid(ServerPlayer p, ServerLevel level, Anchor a, long revision) {
         if (a == null || !a.worm() || level == null || !level.getServer().isSameThread() || p.serverLevel() != level
-                || !p.isAlive() || p.isSpectator() || !p.mayBuild() || !p.getUUID().equals(a.owner) || a.revision != revision)
+                || !p.isAlive() || p.isSpectator() || !p.mayBuild() || a.revision != revision)
             return false;
         var center = Vec3.atCenterOf(a.wall.pos()).add(Vec3.atLowerCornerOf(a.wall.face().getNormal()).scale(.5));
         return p.distanceToSqr(center) <= 25 && level.mayInteract(p, a.wall.pos())
@@ -266,8 +275,8 @@ final class Wormholes extends SavedData {
         var data = ApertureManager.get(level);
         var hand = p.getMainHandItem();
         if (data.locked() || a == null || !hand.is(WORM_UPGRADE.get()) || !p.mayBuild() || p.isSpectator()
-                || !p.isAlive() || !p.getUUID().equals(a.owner) || !data.ready(level,a)
-                || !a.wall.equals(Surface.aim(p))) { note(p,"请对准自己的人工锚面"); return; }
+                || !p.isAlive() || !data.ready(level,a)
+                || !a.wall.equals(Surface.aim(p))) { note(p,"请对准人工锚面"); return; }
         if (a.worm()) { note(p,"已升级，不重复消耗"); return; }
         if (!a.wall.complete(level)) { note(p,"升级虫洞需要完整方块表面"); return; }
         var s = data.warehouse.station(a.wall.pos());
@@ -275,7 +284,7 @@ final class Wormholes extends SavedData {
             note(p,"先暂停、解除原链接及货栈绑定，原物品保留"); return;
         }
         create(level, data, a, false);
-        data.selected.remove(a.owner, a.id);
+        data.selected.values().removeIf(a.id::equals);
         if (!p.isCreative()) hand.shrink(1);
         note(p,"原锚已升级 · 空手右击管理，两端分别登记，可跨维");
     }
@@ -312,7 +321,7 @@ final class Wormholes extends SavedData {
             note(p,"高阶升级需先暂停两路；原有货物、液体和连线可保留"); return;
         }
         if (next == WormTier.WIDE && !WormUpgradeCost.whiteReady(p)) {
-            note(p,"需本维度有本人运行中的白洞"); return;
+            note(p,"需本维度有运行中的白洞"); return;
         }
         var inventory = p.getInventory();
         var cost = WormUpgradeCost.forTier(next);
@@ -390,21 +399,21 @@ final class Wormholes extends SavedData {
     }
     private void link(ServerPlayer p, Anchor a) {
         if (byAnchor.containsKey(a.id)) { note(p,"端点已有连接或意向"); return; }
-        var start = selected.get(a.owner);
+        var start = selected.get(p.getUUID());
         if (start == null) {
-            selected.put(a.owner, a.id);
-            note(p,"首端已选 · 默认物出液入。再选另一只自有虫洞（可跨维），/va cancel 取消");
+            selected.put(p.getUUID(), a.id);
+            note(p,"首端已选 · 默认物出液入。再选另一只虫洞（可跨维），/va cancel 取消");
             return;
         }
-        if (start.equals(a.id)) { selected.remove(a.owner); note(p,"已取消首端登记"); return; }
+        if (start.equals(a.id)) { selected.remove(p.getUUID()); note(p,"已取消首端登记"); return; }
         var n = nodes.get(start);
-        if (n == null || n.recovery || !a.owner.equals(n.anchor.owner)
-                || byAnchor.containsKey(n.anchor.id)) { selected.remove(a.owner,start); note(p,"首端已失效，请重新登记自有空闲虫洞"); return; }
+        if (n == null || n.recovery
+                || byAnchor.containsKey(n.anchor.id)) { selected.remove(p.getUUID(),start); note(p,"首端已失效，请重新登记空闲虫洞"); return; }
         var route = new WormRoute(UUID.randomUUID(), n.anchor, a);
         index(route);
         route.runnable = check(p.getServer(), route, p);
         if (!routes.containsKey(route.id)) { note(p,"端点失效，请检查宿主"); return; }
-        selected.remove(a.owner,start);
+        selected.remove(p.getUUID(),start);
         route.pending = !route.runnable;
         route.changed();
         setDirty();
@@ -433,7 +442,7 @@ final class Wormholes extends SavedData {
             }
             case "status" -> note(p, "虫洞 " + a.id + " · 本机 " + Freight.quantity(a.buffer) + " 件 / " +
                     a.tank.amount() + " mB · " + (route == null ? "未配对" : route.pending ? "意向等待" :
-                    !route.runnable ? "等待两端运行及所有者在线" : route.stopped() ? "已暂停" : "运行中"));
+                    !route.runnable ? "等待两端加载及可操作玩家在线" : route.stopped() ? "已暂停" : "运行中"));
             case "remove" -> {
                 if (route != null || a.stocked() || !p.isCreative() && p.getInventory().getFreeSlot() < 0) {
                     note(p,"先暂停解链、清空本机仓与罐，并留一个背包空位"); return 0;
@@ -458,7 +467,7 @@ final class Wormholes extends SavedData {
     private int issue(ServerPlayer p, Anchor a) {
         UUID receipt;
         do { receipt=UUID.randomUUID(); } while (receipts.containsKey(receipt));
-        int n=WormVial.claim(p,a.owner,a.tank,WORM_VIAL.get(),receipt);
+        int n=WormVial.claim(p,p.getUUID(),a.tank,WORM_VIAL.get(),receipt);
         if (n>0) {
             receipts.put(receipt,p.getMainHandItem().getTag().copy());
             setDirty();
@@ -473,18 +482,18 @@ final class Wormholes extends SavedData {
         else {
             var sample=WormVial.inspect(item,WORM_VIAL.get());
             if (sample!=null) {
-                n=WormVial.deposit(p,a.owner,a.tank,WORM_VIAL.get(),decode(receipts.get(sample.receipt())));
+                n=WormVial.deposit(p,p.getUUID(),a.tank,WORM_VIAL.get(),decode(receipts.get(sample.receipt())));
                 if (n>0) {
                     receipts.remove(sample.receipt());
                     setDirty();
                 }
             }
         }
-        note(p,n>0?"折相量筒已整笔转移 "+n+" mB":"仅凭本人有效量筒整笔收付，检查容量、流体和凭证");
+        note(p,n>0?"折相量筒已整笔转移 "+n+" mB":"仅凭有效量筒整笔收付，检查容量、流体和凭证");
     }
     int recover(ServerPlayer p, ApertureManager data, Anchor a) {
         var node = nodes.get(a.id);
-        if (locked || node == null || node.anchor != a || !node.recovery || !a.owner.equals(p.getUUID())
+        if (locked || node == null || node.anchor != a || !node.recovery || p.isSpectator() || !p.isAlive() || !p.mayBuild()
                 || p.serverLevel().dimension() != node.dim || data.recovery.get(a.id) != a) return 0;
         int items = 0;
         for (int i = 0; i < a.buffer.getContainerSize(); i++) {

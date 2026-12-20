@@ -1,5 +1,6 @@
 package dev.voidaperture.projection;
 
+import dev.voidaperture.ConsolePalette;
 import java.util.Locale;
 import net.minecraft.Util;
 import net.minecraft.client.gui.GuiGraphics;
@@ -14,9 +15,9 @@ import static dev.voidaperture.projection.ProjectionMenu.*;
 
 final class ProjectionScreen extends AbstractContainerScreen<ProjectionMenu> {
     private static final int W = 308, H = 228;
-    private static final int PANEL = 0xfff6f7f6, INK = 0xff273b48, LIGHT = 0xff192833,
-            METAL = 0xffd6dfe1, STEEL = 0xff415561, MID = 0xff95a5ac,
-            SOFT = 0xff415561, BLUE = 0xff005d89, MINT = 0xff00695e, GOLD = 0xff994005;
+    private static final int PANEL = ConsolePalette.CARD, INK = ConsolePalette.EDGE, LIGHT = ConsolePalette.TEXT,
+            METAL = ConsolePalette.HEADER, STEEL = ConsolePalette.MUTED, MID = ConsolePalette.LINE,
+            SOFT = ConsolePalette.MUTED, BLUE = ConsolePalette.BLUE, MINT = ConsolePalette.CYAN, GOLD = ConsolePalette.ALERT;
     private static final int[] ACTIONS = {CLEAR, PRECHECK, ACTIVATE, EDIT_AGAIN, CLAIM, UNISOLATE};
     private static final String[] BUTTON_NAMES = {"取消选择", "检查布局", "确认投放", "退回编辑", "领取物品", "解除隔离"};
     private static final int[] AX = {8, 221, 221, 221, 221, 221};
@@ -154,7 +155,7 @@ final class ProjectionScreen extends AbstractContainerScreen<ProjectionMenu> {
     }
 
     private static void pane(GuiGraphics g, int x, int y, int w, int h) {
-        g.fill(x, y, x + w, y + h, 0xffffffff);
+        g.fill(x, y, x + w, y + h, ConsolePalette.LINE);
         g.fill(x, y, x + w - 1, y + h - 1, MID);
         g.fill(x + 1, y + 1, x + w - 1, y + h - 1, INK);
         g.fill(x + 2, y + 2, x + w - 2, y + h - 2, PANEL);
@@ -191,7 +192,7 @@ final class ProjectionScreen extends AbstractContainerScreen<ProjectionMenu> {
         g.fill(x + 3, y + 3, x + W + 3, y + H + 3, 0x75000000);
         g.fill(x, y, x + W, y + H, INK);
         g.fill(x + 2, y + 2, x + W - 2, y + H - 2, MID);
-        g.fill(x + 2, y + 2, x + W - 4, y + H - 4, 0xffffffff);
+        g.fill(x + 2, y + 2, x + W - 4, y + H - 4, ConsolePalette.LINE);
         g.fill(x + 4, y + 4, x + W - 4, y + H - 4, METAL);
         g.fill(x + 9, y + 7, x + 22, y + 18, STEEL);
         g.fill(x + 12, y + 9, x + 19, y + 15, BLUE);
@@ -203,7 +204,7 @@ final class ProjectionScreen extends AbstractContainerScreen<ProjectionMenu> {
     }
 
     @Override protected void renderLabels(GuiGraphics g, int mouseX, int mouseY) {
-        text(g, "基础物质投影仪", 28, 9, 118, INK);
+        text(g, "基础物质投影仪", 28, 9, 118, ConsolePalette.TEXT);
         right(g, menu.synced() ? "布局 " + menu.displayRevision() : "同步中", 298, 9, 70, STEEL);
         int modeColor = menu.mode() == ProjectionPlan.Mode.ACTIVE.ordinal() ? MINT :
                 menu.mode() == ProjectionPlan.Mode.SETTLE.ordinal() ? GOLD : BLUE;
@@ -216,13 +217,13 @@ final class ProjectionScreen extends AbstractContainerScreen<ProjectionMenu> {
         for (Button row : rows) if (row.visible) any = true;
         if (!any) text(g, "未找到目录条目", 10, 71, 114, STEEL);
 
-        text(g, "投影范围", 132, 42, 82, INK);
-        text(g, "布局操作", 221, 42, 79, INK);
+        text(g, "投影范围", 132, 42, 82, ConsolePalette.TEXT);
+        text(g, "布局操作", 221, 42, 79, ConsolePalette.TEXT);
         for (int i = 0; i < 9; i++) {
             int x = 135 + i % 3 * 25, y = 57 + i / 3 * 15;
             boolean loaded = menu.loaded(i);
             if (i == 4) g.fill(x - 1, y - 1, x + 24, y + 14, BLUE);
-            g.fill(x, y, x + 23, y + 13, loaded ? 0xffddeadf : 0xffffdfbd);
+            g.fill(x, y, x + 23, y + 13, loaded ? ConsolePalette.HIGHLIGHT : ConsolePalette.SLOT);
             String counts = menu.synced() ? loaded ? Integer.toString(menu.cellCount(i)) : "×" : "·";
             text(g, counts, x + 2, y + 2, 21, loaded ? LIGHT : GOLD);
         }
@@ -250,7 +251,7 @@ final class ProjectionScreen extends AbstractContainerScreen<ProjectionMenu> {
         text(g, "负载 " + menu.load() + "  ·  " + menu.size() + " 格", 15, 202, 123, loadColor);
         g.fill(15, 214, 13 + 125, 218, MID);
         if (menu.load() > 0) g.fill(15, 214, 15 + Math.min(123, 123 * Math.min(192, menu.load()) / 192), 218, loadColor);
-        g.fill(96, 212, 97, 219, 0xffffffff);
+        g.fill(96, 212, 97, 219, ConsolePalette.LINE);
         text(g, tail, 144, 207, 149, SOFT);
     }
 

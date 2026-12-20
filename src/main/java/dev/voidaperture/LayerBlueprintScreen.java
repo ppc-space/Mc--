@@ -40,9 +40,9 @@ final class LayerBlueprintScreen extends AbstractContainerScreen<LayerBlueprintM
     private static String key(Enum<?> v){return v.name().toLowerCase(Locale.ROOT);}
     private static int color(Health h){
         return switch(h){
-            case MATCH->0xff24634f;case MISSING->0xff156e89;case WRONG->0xff975844;
-            case CLEAR->0xff244763;case OBSTRUCTED->0xff8c374e;case MANUAL->0xff8c6730;
-            case UNLOADED->0xff526e7d;case PROTECTED->0xff715749;case EMPTY->0xffd6e5ed;
+            case MATCH->0xff24634f;case MISSING->0xff156e89;case WRONG->0xff943d55;
+            case CLEAR->0xff244763;case OBSTRUCTED->0xff8c374e;case MANUAL->0xff594682;
+            case UNLOADED->0xff526e7d;case PROTECTED->0xff534473;case EMPTY->ConsolePalette.SLOT;
         };
     }
     private static String glyph(int word){
@@ -57,9 +57,9 @@ final class LayerBlueprintScreen extends AbstractContainerScreen<LayerBlueprintM
     }
     @Override protected void renderBg(GuiGraphics g,float f,int mx,int my){
         int l=leftPos,t=topPos;
-        g.fill(l,t,l+WIDTH,t+HEIGHT,0xff273b48);
-        g.fill(l+1,t+1,l+WIDTH-1,t+HEIGHT-1,0xffedf0ef);
-        g.fill(l+X-1,t+Y-1,l+X+SIZE*CELL+1,t+Y+SIZE*CELL+1,0xff95a5ac);
+        g.fill(l,t,l+WIDTH,t+HEIGHT,ConsolePalette.EDGE);
+        g.fill(l+1,t+1,l+WIDTH-1,t+HEIGHT-1,ConsolePalette.PANEL);
+        g.fill(l+X-1,t+Y-1,l+X+SIZE*CELL+1,t+Y+SIZE*CELL+1,ConsolePalette.LINE);
         for(int i=0;i<SIZE*SIZE;i++){
             int x=l+X+i%SIZE*CELL,z=t+Y+i/SIZE*CELL;
             int word=menu.cell(i);
@@ -70,7 +70,7 @@ final class LayerBlueprintScreen extends AbstractContainerScreen<LayerBlueprintM
                 int face=orientation(word);
                 if(health(word)!=Health.UNLOADED&&health(word)!=Health.PROTECTED){
                     // On a top-down diagram north is negative Z, east positive X.
-                    int c=0xfff7d389;
+                    int c=0xff90efff;
                     switch(face){
                         case 1 -> g.fill(x+3,z,x+6,z+1,c);
                         case 2 -> g.fill(x+8,z+3,x+9,z+6,c);
@@ -83,15 +83,15 @@ final class LayerBlueprintScreen extends AbstractContainerScreen<LayerBlueprintM
         }
     }
     @Override protected void renderLabels(GuiGraphics g,int mx,int my){
-        text(g,title,12,5,220,0xff192833);
-        if(!menu.shown()){text(g,label("unavailable"),81,21,151,0xff994005);return;}
-        text(g,label("layer",menu.level(),menu.total(),menu.y()),81,16,149,0xff005d89);
-        text(g,label("scope",label("kind."+menu.kind()),label("face."+menu.front())),81,27,151,0xff415561);
-        text(g,label("key"),KEY,39,96,0xff192833);
+        text(g,title,12,5,220,ConsolePalette.TEXT);
+        if(!menu.shown()){text(g,label("unavailable"),81,21,151,ConsolePalette.ALERT);return;}
+        text(g,label("layer",menu.level(),menu.total(),menu.y()),81,16,149,ConsolePalette.BLUE);
+        text(g,label("scope",label("kind."+menu.kind()),label("face."+menu.front())),81,27,151,ConsolePalette.MUTED);
+        text(g,label("key"),KEY,39,96,ConsolePalette.TEXT);
         for(int i=0;i<LEGEND.length;i++){
             int y=51+i*12;
             g.fill(KEY,y,KEY+8,y+8,color(LEGEND[i]));
-            text(g,label("health."+key(LEGEND[i])),KEY+12,y,87,0xff192833);
+            text(g,label("health."+key(LEGEND[i])),KEY+12,y,87,ConsolePalette.TEXT);
         }
     }
     @Override public void render(GuiGraphics g,int mx,int my,float time){

@@ -43,7 +43,7 @@ final class BasicProjector extends Block {
         if(hand!=InteractionHand.MAIN_HAND || !actor.getMainHandItem().isEmpty())return InteractionResult.PASS;
         if(actor instanceof ServerPlayer p) {
             var plan=ProjectionBridge.open(p,pos);
-            if(plan==null)ProjectionBridge.note(p,"确认所有权、权限、存档及距离");
+            if(plan==null)ProjectionBridge.note(p,"确认建造权限、存档及距离");
             else if(p.isShiftKeyDown())ProjectionBridge.menu(p,pos,plan.id,plan.revision(),plan.mode()==Mode.ACTIVE?10:9);
             else p.openMenu(new SimpleMenuProvider((id,inv,ignored)->new ProjectionMenu(id,inv,p.serverLevel(),pos.immutable()),Component.literal("基础物质投影仪")));
         }

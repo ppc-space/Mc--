@@ -4,7 +4,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
-/** A stack carries only a handle. All copies spend from the same owner-authenticated account. */
+/** A stack carries only a handle. All copies spend from the same shared account. */
 final class FoldCellAccounts {
     static final int CAP=800, MAX_ACCOUNTS=65536;
     private final Map<UUID,Account> accounts=new HashMap<>();
@@ -36,7 +36,7 @@ final class FoldCellAccounts {
             return new Transfer(id,n,n,false);
         }
         var account=accounts.get(handle);
-        if(account==null||!account.owner.equals(owner))return new Transfer(handle,0,0,true);
+        if(account==null)return new Transfer(handle,0,0,true);
         var cell=account.energy;
         int amount=fromCell?cell.transferTo(bank,CAP):bank.transferTo(cell,CAP);
         if(cell.amount()==0){accounts.remove(handle);return new Transfer(null,0,amount,false);}

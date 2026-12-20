@@ -28,7 +28,7 @@ public final class ProjectionBridge {
     public static ProjectionPlan open(ServerPlayer p,BlockPos pos){
         var level=p.serverLevel();var data=ProjectionData.get(level);
         var a=data.at(pos);
-        return a!=null && p.getUUID().equals(a.owner) && data.online(level,a) && close(p,pos)?a:null;
+        return a!=null  && data.online(level,a) && close(p,pos)?a:null;
     }
     private static String text(Result r){
         return switch(r){
@@ -53,21 +53,21 @@ public final class ProjectionBridge {
     public static boolean menu(ServerPlayer p,BlockPos pos,UUID observedId,long expectedRevision,int action){
         var l=p.serverLevel();var data=ProjectionData.get(l);var plan=open(p,pos);
         if(plan==null || !plan.id.equals(observedId)||plan.revision()!=expectedRevision)return false;
-        var owner=p.getUUID();var world=new ProjectionWorld(p,plan);Result r;
+        var actor=p.getUUID();var world=new ProjectionWorld(p,plan);Result r;
         if(action>=0 && action<Kind.values().length){
             if(plan.mode()!=Mode.EDIT)return false;
             Kind kind=Kind.values()[action];
-            data.select(plan,kind);data.display(l,plan);
+            data.select(plan,kind,p.getUUID());data.display(l,plan);
             note(p,kind.label+" ×64 · "+(kind.placeable()?"空手右击表面放置，左键移除整组":"仅蓝图，不能摆放或加工"));
             return true;
         }
         switch(action){
-            case 7 -> {data.forget(owner);r=Result.OK;}
-            case 8 -> {r=plan.preview(owner,expectedRevision,world);
+            case 7 -> {data.forget(p.getUUID());r=Result.OK;}
+            case 8 -> {r=plan.preview(actor,expectedRevision,world);
                 if(r==Result.OK)note(p,"当前预检通过 · "+plan.size()+" 格；投放时会重新核验");
                 else result(p,r,world);return r==Result.OK;}
-            case 9 -> {r=plan.activate(owner,expectedRevision,world);if(r==Result.OK)data.forget(owner);}
-            case 10 -> r=plan.edit(owner,expectedRevision,world);
+            case 9 -> {r=plan.activate(actor,expectedRevision,world);if(r==Result.OK)data.forget(p.getUUID());}
+            case 10 -> r=plan.edit(actor,expectedRevision,world);
             case 11 -> {return recover(p,plan);}
             case 13 -> {
                 if(!dev.voidaperture.Singularity.assemble(p,plan)){
@@ -77,7 +77,7 @@ public final class ProjectionBridge {
                 data.setDirty();data.display(l,plan);
                 note(p,"已装配 1 个拟似黑洞控制核心，本轮坍缩已核销。");return true;
             }
-            case 12 -> r=plan.isolate(owner,false)?Result.OK:Result.LOCKED;
+            case 12 -> r=plan.isolate(actor,false)?Result.OK:Result.LOCKED;
             default -> {return false;}
         }
         data.setDirty();data.display(l,plan);result(p,r,world);return r==Result.OK;
@@ -105,7 +105,7 @@ public final class ProjectionBridge {
     }
     public static void useImage(ServerPlayer p,BlockPos target){
         var l=p.serverLevel();var data=ProjectionData.get(l);var a=data.claim(target);
-        if(a==null || !a.owner.equals(p.getUUID()) || !data.online(l,a)||!close(p,target)
+        if(a==null || !data.online(l,a)||!close(p,target)
                 || !l.mayInteract(p,pos(a.origin)) || !ProjectionRules.isImage(l.getBlockState(target)))return;
         Cell cell=cell(target); Group g=a.at(cell);if(g==null)return;
         if(a.mode()!=Mode.ACTIVE){note(p,g.kind.label+" · 编辑态无实际功能");return;}
@@ -123,7 +123,7 @@ public final class ProjectionBridge {
             +(furnace?"\n进度 "+g.store.progress()+"/200 · 余热 "+g.store.heat():"   石头 "+g.store.count(Goods.STONE))
             +"\n"+(deposit?"选择存入数量":"选择要取出的物品");
         dev.voidaperture.DeviceOptions.open(p,target,g.kind.label,Component.literal(state),id->{
-            if(data.claim(target)!=a||a.at(cell)!=g||!a.owner.equals(p.getUUID())||!data.online(l,a)||!close(p,target)
+            if(data.claim(target)!=a||a.at(cell)!=g||!data.online(l,a)||!close(p,target)
                 ||!l.mayInteract(p,pos(a.origin))||a.mode()!=Mode.ACTIVE||!ProjectionRules.isImage(l.getBlockState(target)))return;
             var current=p.getMainHandItem();
             if(deposit){
@@ -193,8 +193,8 @@ public final class ProjectionBridge {
         if(ProjectionRules.isImage(e.getState())){e.setCanceled(true);return;}
         if(!e.getState().is(ProjectionModule.MACHINE.get()))return;
         var a=ProjectionData.get(l).at(e.getPos());
-        if(a==null|| !a.owner.equals(e.getPlayer().getUUID()) || !a.removable() || ProjectionData.get(l).conditioning(a)!=null){
-            e.setCanceled(true);if(e.getPlayer() instanceof ServerPlayer p)note(p,"仅所有者可拆卸已清空、无待结算记录的仪器");
+        if(a==null|| !a.removable() || ProjectionData.get(l).conditioning(a)!=null){
+            e.setCanceled(true);if(e.getPlayer() instanceof ServerPlayer p)note(p,"只能拆卸已清空、无待结算记录的仪器");
         }
     }
     @SubscribeEvent public static void tick(TickEvent.LevelTickEvent e){

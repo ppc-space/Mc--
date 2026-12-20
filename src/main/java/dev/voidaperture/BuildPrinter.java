@@ -101,7 +101,7 @@ public final class BuildPrinter {
 
     private record Key(String dimension, BlockPos core) {}
     private static final class Job {
-        final Blueprint plan;
+        Blueprint plan;
         final Path journal;
         Status status = Status.RUNNING;
         int placed;
@@ -127,7 +127,7 @@ public final class BuildPrinter {
     }
 
     private static boolean allowed(Blueprint b, ServerPlayer p) {
-        return p != null && p.getUUID().equals(b.owner) && p.serverLevel() == b.level
+        return p != null && p.serverLevel() == b.level
                 && b.level.getServer().isSameThread() && p.isAlive() && !p.isSpectator() && !(p instanceof net.minecraftforge.common.util.FakePlayer) && p.mayBuild()
                 && b.actorAllowed.test(p, b.core);
     }
@@ -262,15 +262,14 @@ public final class BuildPrinter {
                     ||j.status==Status.NEED_MATERIALS)&&ready(j,report)){s=Status.PAUSED;}
             else{s=j.status;}
         }else if(sealed!=null){
-            if(!sealed.forPlayer(p)){s=Status.FROZEN;}
-            else if(sealed.kind()!=b.kind||sealed.template()!=b.template){s=Status.BUSY;}
+            if(sealed.kind()!=b.kind||sealed.template()!=b.template){s=Status.BUSY;}
             else if(!observedClean(r,b,sealed)||report.status==Status.DONE){s=Status.FROZEN;}
             else if(report.status==Status.READY){s=matches(sealed,b,p)?Status.PAUSED:Status.FROZEN;}
             else{s=report.status;}
-        }else if(!Files.notExists(path(b))&&!p.getUUID().equals(r.beganHere.get(b.key()))){s=Status.FROZEN;}
+        }else if(!Files.notExists(path(b))&&!r.beganHere.containsKey(b.key())){s=Status.FROZEN;}
         else{s=r.owners.containsKey(p.getUUID())?Status.BUSY:report.status;}
         Item frame = WarehouseBlocks.FRAME.get().asItem(), port = WarehouseBlocks.PORT.get().asItem();
-        return new View(s,report.missing.size(),report.matched,j == null ? (sealed!=null&&sealed.forPlayer(p)?sealed.placed():0) : j.placed,r.preview.get(p.getUUID())!=null && r.preview.get(p.getUUID()).key().equals(b.key()) && r.preview.get(p.getUUID()).template==b.template,
+        return new View(s,report.missing.size(),report.matched,j == null ? (sealed!=null?sealed.placed():0) : j.placed,r.preview.get(p.getUUID())!=null && r.preview.get(p.getUUID()).key().equals(b.key()) && r.preview.get(p.getUUID()).template==b.template,
                 report.count(frame,false),report.count(frame,true),report.count(port,false),report.count(port,true));
     }
 
@@ -287,32 +286,46 @@ public final class BuildPrinter {
     }
 
     private static void show(Blueprint b, ServerPlayer p, Bill bill) {
-        // Target-only transient effects, never fake blocks, drops, entities, collision or block writes.
+        // Shared transient effects, never fake blocks, drops, entities, collision or block writes.
         for (Cell c : bill.missing.stream().limit(24).toList()) {
             for (int x : new int[]{0,1}) for (int y : new int[]{0,1}) for (int z : new int[]{0,1})
-                b.level.sendParticles(p, ParticleTypes.END_ROD,false,c.pos.getX()+x,c.pos.getY()+y,
+                b.level.sendParticles(ParticleTypes.END_ROD,c.pos.getX()+x,c.pos.getY()+y,
                         c.pos.getZ()+z,1,0,0,0,0);
         }
         if (bill.status == Status.BLOCKED && loaded(b.level,bill.location))
-            b.level.sendParticles(p,ParticleTypes.ANGRY_VILLAGER,false,bill.location.getX()+.5,bill.location.getY()+1.1,
+            b.level.sendParticles(ParticleTypes.ANGRY_VILLAGER,bill.location.getX()+.5,bill.location.getY()+1.1,
                     bill.location.getZ()+.5,2,.15,.15,.15,0);
     }
 
     static boolean startOrPause(Blueprint b, ServerPlayer p) {
         if (!AVAILABLE || !allowed(b,p)) return false;
+        // Only the player starting or resuming a job supplies the next blocks.
+        b=new Blueprint(b.kind,b.template,b.level,b.core,p.getUUID(),b.actorAllowed,b.cells,b.foreignClaim);
         var runtime = runtime(b.level);
         Key key = b.key();
         Job old = runtime.jobs.get(key);
         if (old != null) {
-            if (!old.plan.owner.equals(p.getUUID()) || old.plan.kind!=b.kind || old.plan.template!=b.template
+            if (old.plan.kind!=b.kind || old.plan.template!=b.template
                     || old.status == Status.FROZEN || old.status == Status.DONE) return false;
             if (old.status == Status.RUNNING) {
                 old.status=Status.PAUSED;
-                Bill paused=audit(old.plan,p);
-                if(ready(old,paused)) old.seal=PrinterRecovery.get(b.level).pause(old.plan,p,old.placed);
+                Bill paused=audit(b,p);
+                if(ready(old,paused)) old.seal=PrinterRecovery.get(b.level).pause(b,p,old.placed);
                 return true;
             }
-            if(!ready(old,audit(old.plan,p)))return false;
+            if(old.plan.cells.size()!=b.cells.size()||!ready(old,audit(b,p)))return false;
+            // Predicates are rebuilt per menu. Compare physical reservations instead.
+            var previous=new HashMap<BlockPos,Cell>();
+            for(var cell:old.plan.cells)previous.put(cell.pos,cell);
+            for(var cell:b.cells){
+                var prior=previous.get(cell.pos);
+                if(prior==null||prior.policy!=cell.policy||prior.expected!=cell.expected)return false;
+            }
+            var assigned=runtime.owners.get(p.getUUID());
+            if(assigned!=null&&!assigned.equals(key))return false;
+            runtime.owners.remove(old.plan.owner,key);
+            old.plan=b;
+            runtime.owners.put(p.getUUID(),key);
             old.seal=null;
             PrinterRecovery.get(b.level).revoke(b.core);
             old.status = Status.RUNNING;
@@ -333,7 +346,7 @@ public final class BuildPrinter {
                 write(journal,"RESUME2 "+sealed.token(),false);
                 placed=sealed.placed();recover.revoke(b.core);
             }else{
-                boolean known=p.getUUID().equals(runtime.beganHere.get(key));
+                boolean known=runtime.beganHere.containsKey(key);
                 write(journal,"BEGIN "+b.kind+" "+b.template+" "+key.dimension+" "+b.core.toShortString()+" "+b.owner,!known);
             }
             Job next=new Job(b,journal);
@@ -357,9 +370,14 @@ public final class BuildPrinter {
         r.seenClean.put(b.key(),s.token());return true;
     }
     private static boolean matches(PrinterRecovery.Seal s,Blueprint b,ServerPlayer p) {
-        if(s.kind()!=b.kind||s.template()!=b.template||!s.forPlayer(p))return false;
+        if(s.kind()!=b.kind||s.template()!=b.template)return false;
         String proof=b.kind==Kind.ORBIT?OrbitMachine.get(b.level).constructionWitness(b.core,p):"-";
-        return s.proof().equals(proof)&&s.fingerprint().equals(PrinterRecovery.fingerprint(b,p));
+        if(!s.proof().equals(proof)||s.core()!=b.core.asLong())return false;
+        if(s.fingerprint().startsWith("P"))return s.fingerprint().equals(PrinterRecovery.fingerprint(b));
+        // Legacy receipts included personal inventory. Recount real blocks instead.
+        // Callers also require an intact journal. No refund or free placement is granted.
+        var bill=audit(b,p);
+        return bill.status==Status.READY&&bill.matched>=s.placed()&&PrinterRecovery.endsIn(path(b),s);
     }
     private static boolean ready(Job j,Bill bill) {
         return bill.status==Status.READY&&bill.missing.stream().noneMatch(c->j.credited.contains(c.pos));
@@ -376,7 +394,7 @@ public final class BuildPrinter {
         if(!AVAILABLE||serial==null||runtime(l).jobs.containsKey(new Key(l.dimension().location().toString(),core)))return false;
         var r=PrinterRecovery.get(l);
         var s=r.at(core);
-        return r.valid()&&s!=null&&s.kind()==Kind.ORBIT&&s.template()==template&&s.forPlayer(p)&&s.proof().equals("C"+serial)
+        return r.valid()&&s!=null&&s.kind()==Kind.ORBIT&&s.template()==template&&s.proof().equals("C"+serial)
                 &&PrinterRecovery.endsIn(PrinterRecovery.path(l,core),s);
     }
 
@@ -392,7 +410,7 @@ public final class BuildPrinter {
                 recover.revoke(b.core);r.beganHere.put(b.key(),p.getUUID());return true;
             }catch(IOException failure){return false;}
         }
-        if (job.status==Status.FROZEN||job.plan.kind!=b.kind||job.plan.template!=b.template||!job.plan.owner.equals(p.getUUID()))return false;
+        if (job.status==Status.FROZEN||job.plan.kind!=b.kind||job.plan.template!=b.template)return false;
         finish(r,job,"STOPPED");
         return job.status != Status.FROZEN;
     }

@@ -55,7 +55,7 @@ public final class OrbitMachine extends SavedData {
     public static void openCommand(ServerLevel level,ServerPlayer player,BlockPos pos){
         if(!may(level,player,pos)||!loaded(level,pos))return;
         if(command(level,pos,player.getUUID())==null){
-            player.displayClientMessage(Component.literal("仅机主可操作，请确认整机已成型并加载"),true);return;
+            player.displayClientMessage(Component.literal("请确认整机已成型并加载"),true);return;
         }
         OrbitMenu.open(level,player,pos);
     }
@@ -106,6 +106,12 @@ public final class OrbitMachine extends SavedData {
     final Map<BlockPos,Station> claims=new HashMap<>();
     final Map<BlockPos,PortKey> ports=new HashMap<>();
     // Unformed construction is deliberately session-only; no production station or saved claim.
+    static ServerPlayer operator(ServerLevel l,Station s){
+        var original=l.getServer().getPlayerList().getPlayer(s.owner);
+        if(original!=null&&original.serverLevel()==l&&original.isAlive()&&!original.isSpectator()&&original.mayBuild()&&l.mayInteract(original,s.origin))return original;
+        return l.players().stream().filter(p->p.isAlive()&&!p.isSpectator()&&p.mayBuild()&&l.mayInteract(p,s.origin))
+            .min(java.util.Comparator.comparingDouble(p->s.origin.distToCenterSqr(p.position()))).orElse(null);
+    }
     final Map<BlockPos,UUID> constructionOwners=new HashMap<>();
     record ConstructionPermit(UUID owner,UUID serial) {}
     final Map<BlockPos,ConstructionPermit> constructionPermits=new HashMap<>();
@@ -159,11 +165,11 @@ public final class OrbitMachine extends SavedData {
     }
     private boolean permittedConstruction(ServerLevel l,ServerPlayer p,BlockPos origin){
         var permit=constructionPermits.get(origin);
-        return permit!=null&&permit.owner.equals(p.getUUID())&&carries(l,p,permit.serial);
+        return permit!=null&&carries(l,p,permit.serial);
     }
     String constructionWitness(BlockPos core,ServerPlayer player){
         var station=stations.get(core);
-        if(station!=null)return station.owner.equals(player.getUUID())?"S"+station.id:null;
+        if(station!=null)return "S"+station.id;
         var level=player.serverLevel();
         if(!permittedConstruction(level,player,core))return null;
         return "C"+constructionPermits.get(core).serial;
@@ -173,7 +179,7 @@ public final class OrbitMachine extends SavedData {
     }
     private boolean freshRegistration(ServerLevel level,BlockPos core,ServerPlayer player){
         return !BuildPrinter.activeAt(level,core)&&!BuildPrinter.hasCheckpointOrJournal(level,core)
-                &&Objects.equals(constructionOwners.get(core),player.getUUID());
+                &&constructionOwners.containsKey(core);
     }
     boolean canRegisterConstruction(ServerLevel level,ServerPlayer player,BlockPos core){
         if(invalid!=null||stations.containsKey(core)||player.isCreative())return false;
@@ -203,7 +209,7 @@ public final class OrbitMachine extends SavedData {
         if(!layout.aligned(pt(origin)))return null;
         UUID actor=p.getUUID();
         if(station==null && (arm!=Arm.E||!permittedConstruction(l,p,origin))
-            ||station!=null && (!station.owner.equals(actor)||station.arms.containsKey(arm)))return null;
+            ||station!=null && (station.arms.containsKey(arm)))return null;
         return constructionPlan(l,p,origin,station,layout,arm,false);
     }
     BuildPrinter.Blueprint layerPlan(ServerLevel l,ServerPlayer p,BlockPos origin){
@@ -212,7 +218,7 @@ public final class OrbitMachine extends SavedData {
         if(station!=null&&station.printed)return null;
         // An unformed site gets only its authorized starter. The read-only tool cannot register a permit.
         if(station==null)return printPlan(l,p,origin,Arm.E);
-        if(!station.owner.equals(p.getUUID())||!station.layout.aligned(pt(origin)))return null;
+        if(!station.layout.aligned(pt(origin)))return null;
         return constructionPlan(l,p,origin,station,station.layout,Arm.E,true);
     }
     private BuildPrinter.Blueprint constructionPlan(ServerLevel l,ServerPlayer p,BlockPos origin,Station station,
@@ -250,8 +256,8 @@ public final class OrbitMachine extends SavedData {
         boolean printed=dev.voidaperture.orbitprint.OrbitPrint.isConsole(l.getBlockState(origin));
         if(!initial&&s.printed!=printed||printed&&command(l,origin,p.getUUID())==null)return false;
         var permit=constructionPermits.get(origin);
-        if(initial&&permit!=null&&(!p.getUUID().equals(permit.owner)||!permit.serial.equals(serial(l,proof))))return false;
-        if(initial && arm!=Arm.E || !initial && (!s.owner.equals(p.getUUID()) || s.arms.containsKey(arm)))return false;
+        if(initial&&permit!=null&&(!permit.serial.equals(serial(l,proof))))return false;
+        if(initial && arm!=Arm.E || !initial && (s.arms.containsKey(arm)))return false;
         if(initial){
             s=new Station(UUID.randomUUID(),p.getUUID(),origin.immutable());
             s.printed=printed;
@@ -279,6 +285,18 @@ public final class OrbitMachine extends SavedData {
         constructionPermits.remove(origin); constructionOwners.remove(origin); expansionAppearance.remove(origin);
         installClaims(s); s.epoch++; dirty=true; setDirty();return true;
     }
+    public static boolean commissionCreative(ServerLevel w,ServerPlayer p,BlockPos pos,
+            dev.voidaperture.orbitprint.Printer printer){
+        var data=get(w);
+        if(!p.isCreative()||p.serverLevel()!=w||data.invalid!=null||data.stations.containsKey(pos)
+                ||data.claims.containsKey(pos)||command(w,pos,p.getUUID())!=printer||!w.mayInteract(p,pos))return false;
+        var s=new Station(UUID.randomUUID(),p.getUUID(),pos.immutable());
+        s.printed=true;
+        s.arms.put(Arm.E,new ArmState(Ledger.fresh(new Identity(s.id,Arm.E,0)),true));
+        initPrintedProgram(w,s);
+        data.stations.put(pos,s);data.installClaims(s);data.rosterDirty=true;data.dirty=true;data.setDirty();
+        return true;
+    }
     /** Reattach the original commission without minting a portable core or using a second proof. */
     public static boolean restoreWarp(ServerLevel w,ServerPlayer p,BlockPos pos,
             dev.voidaperture.orbitprint.Printer printer,ItemStack seal){
@@ -303,7 +321,7 @@ public final class OrbitMachine extends SavedData {
         if(data.invalid!=null)return false;
         var s=data.stations.get(console);
         if(s==null)return Boolean.TRUE.equals(dismantle.apply(new ItemStack(dev.voidaperture.orbitprint.OrbitPrint.printerItem())));
-        if(!s.printed||!s.owner.equals(player.getUUID())||data.claims.get(console)!=s
+        if(!s.printed||data.claims.get(console)!=s
            ||s.outputMask!=0||s.program.substrates()!=0||!OrbitMoving.active(level,s))return false;
         for(var arm:Arm.values()){
             var a=s.arms.get(arm);
@@ -387,7 +405,7 @@ public final class OrbitMachine extends SavedData {
     }
     boolean gate(ServerLevel l,PortKey k) {
         if(invalid!=null||stations.get(k.station.origin)!=k.station||!OrbitMoving.active(l,k.station))return false;
-        var s=k.station;var owner=l.getServer().getPlayerList().getPlayer(s.owner);
+        var s=k.station;var owner=operator(l,s);
         return owner!=null&&owner.isAlive()&&!owner.isSpectator()&&owner.getAbilities().mayBuild
             && l.mayInteract(owner,s.origin) && l.mayInteract(owner,portPos(s,k.arm))
             &&audit(l,s,Set.of(k.arm)).permits(k.arm);
@@ -462,7 +480,7 @@ public final class OrbitMachine extends SavedData {
         if(sample==null||sample.capacity()-a.ledger.buffer()<sample.batch())return false;
         if(s.printed&&!attached.computeIfAbsent(s,v->command(l,v.origin,v.owner)!=null))return false;
         if(sample.medium()==Medium.ITEM?!itemAllowed(item(sample,1)):!fluidAllowed(fluid(sample,1)))return false;
-        var owner=l.getServer().getPlayerList().getPlayer(s.owner);
+        var owner=operator(l,s);
         if(owner==null||!owner.isAlive()||owner.isSpectator()||!owner.getAbilities().mayBuild||
             metered&&owner.serverLevel()!=l||!l.mayInteract(owner,s.origin)||!l.mayInteract(owner,portPos(s,arm)))return false;
         var k=new PortKey(s,arm);
@@ -500,7 +518,7 @@ public final class OrbitMachine extends SavedData {
         final var data=get(level);
         if(data.invalid!=null)return null;
         var s=data.stations.get(console);
-        if(s==null||!s.printed||!s.owner.equals(owner)||(s.outputMask&(1<<arm.ordinal()))==0)return null;
+        if(s==null||!s.printed||(s.outputMask&(1<<arm.ordinal()))==0)return null;
         var a=s.arms.get(arm);
         if(a==null||a.ledger.sample()==null)return null;
         long version=a.ledger.port().version(),epoch=s.epoch;
@@ -521,7 +539,7 @@ public final class OrbitMachine extends SavedData {
         var guarded=memberOutput(level,console,arm,owner,live);return guarded==null?null:outputFluids(guarded,level);
     }
     boolean commandAction(ServerLevel l,ServerPlayer p,Station station,Arm arm,int op){
-        if(!station.printed||!station.owner.equals(p.getUUID())||!station.arms.containsKey(arm)
+        if(!station.printed||!station.arms.containsKey(arm)
             ||command(l,station.origin,p.getUUID())==null)return false;
         var at=station.origin;var key=new PortKey(station,arm);var hand=p.getMainHandItem();
         return switch(op){
@@ -535,7 +553,7 @@ public final class OrbitMachine extends SavedData {
         var d=get(l);return sample(l,p,at,face,hand,d.ports.get(at));
     }
     private static boolean sample(ServerLevel l,ServerPlayer p,BlockPos at,Direction face,ItemStack hand,PortKey k){
-        var d=get(l); if(face!=Direction.UP||k==null||!may(l,p,at)||!p.getUUID().equals(k.station.owner)||!d.gate(l,k))return false;
+        var d=get(l); if(face!=Direction.UP||k==null||!may(l,p,at)||!d.gate(l,k))return false;
         var arm=k.station.arms.get(k.arm); if(arm.ledger.sample()!=null||hand.isEmpty()||arm.ledger.port().version()==Long.MAX_VALUE)return false;
         Sample s=OrbitForgeBoundary.item(hand,stack->k.station.program.enabled()?programSampleAllowed(stack):itemAllowed(stack));
         ItemStack returned=ItemStack.EMPTY;
@@ -553,7 +571,7 @@ public final class OrbitMachine extends SavedData {
     }
     private static boolean withdrawManual(ServerLevel l,ServerPlayer p,BlockPos at,Direction face,ItemStack hand,PortKey k){
         var d=get(l);
-        if(k==null||face!=OrbitForgeWorld.direction(k.arm)||!may(l,p,at)||!p.getUUID().equals(k.station.owner)||!d.gate(l,k))return false;
+        if(k==null||face!=OrbitForgeWorld.direction(k.arm)||!may(l,p,at)||!d.gate(l,k))return false;
         var arm=k.station.arms.get(k.arm);var s=arm.ledger.sample();if(s==null)return false;
         if(s.medium()==Medium.FLUID && hand.is(Items.BUCKET)&&hand.getCount()==1&&!hand.hasTag()&&arm.ledger.buffer()>=1000){
             var f=fluid(s,1000);if(f.isEmpty())return false;
@@ -573,7 +591,7 @@ public final class OrbitMachine extends SavedData {
     }
     private static boolean retire(ServerLevel l,ServerPlayer p,BlockPos at,Direction face,ItemStack hand,PortKey k){
         var d=get(l);
-        if(k==null||face!=Direction.UP||!may(l,p,at)||!p.getUUID().equals(k.station.owner)||!d.gate(l,k)
+        if(k==null||face!=Direction.UP||!may(l,p,at)||!d.gate(l,k)
            ||k.station.program.enabled()&&k.station.program.armBusy(k.arm))return false;
         var arm=k.station.arms.get(k.arm);var s=arm.ledger.sample();
         if(s==null||arm.enabled||arm.ledger.buffer()!=0)return false;
@@ -639,7 +657,7 @@ public final class OrbitMachine extends SavedData {
             if(hand!=InteractionHand.MAIN_HAND)return InteractionResult.PASS;
             if(l instanceof ServerLevel server&&pl instanceof ServerPlayer sp){
                 var side=hit.getDirection();var key=get(server).ports.get(p);
-                if(key==null||!may(server,sp,p)||!sp.getUUID().equals(key.station.owner))return InteractionResult.FAIL;
+                if(key==null||!may(server,sp,p))return InteractionResult.FAIL;
                 boolean top=side==Direction.UP;
                 if(!top&&side!=OrbitForgeWorld.direction(key.arm)){
                     sp.displayClientMessage(Component.literal("顶部管理样本，外侧领取产物。"),true);return InteractionResult.CONSUME;

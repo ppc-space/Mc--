@@ -35,7 +35,7 @@ public final class WarpRenderer implements BlockEntityRenderer<Node> {
         @SubscribeEvent public static void right(net.minecraftforge.client.event.InputEvent.InteractionKeyMappingTriggered e){
             var mc=Minecraft.getInstance();var n=aiming;
             if(!e.isUseItem()||n==null||mc.screen!=null||mc.player==null||n.isRemoved()
-                ||mc.level!=n.getLevel()||n.stage!=Stage.AIM||!mc.player.getUUID().equals(n.owner))return;
+                ||mc.level!=n.getLevel()||n.stage!=Stage.AIM||!mc.player.getUUID().equals(n.operator))return;
             e.setCanceled(true);e.setSwingHand(false);
             if(e.getHand()!=net.minecraft.world.InteractionHand.MAIN_HAND)return;
             if(mc.player.isShiftKeyDown())WarpReturn.lock(n.getBlockPos(),n.getBlockPos(),true);
@@ -45,15 +45,15 @@ public final class WarpRenderer implements BlockEntityRenderer<Node> {
             var mc=Minecraft.getInstance();var n=aiming;
             if(n==null)return;
             if(mc.player==null||n.isRemoved()||mc.level!=n.getLevel()||n.stage!=Stage.AIM
-                ||!mc.player.getUUID().equals(n.owner)){aiming=null;return;}
+                ||!mc.player.getUUID().equals(n.operator)){aiming=null;return;}
             if(mc.screen!=null||mc.options.hideGui||n.target==null)return;
             var g=event.getGuiGraphics();int mid=g.guiWidth()/2,y=g.guiHeight()-81;
             int outside=n.outside.cardinality();
             String label=n.kind.title+"  ·  地基中心 "+n.target.toShortString();
             g.fill(mid-123,y-4,mid+123,y+24,0xc3102030);
-            g.drawCenteredString(mc.font,label,mid,y,0xfff9d16d);
+            g.drawCenteredString(mc.font,label,mid,y,0xffbdeeff);
             g.drawCenteredString(mc.font,(outside>0?"越界 "+outside+" 格  ·  ":"")+"右键锁定  /  潜行右键取消",
-                mid,y+12,outside>0?0xffff9767:0xff94f3ef);
+                mid,y+12,outside>0?0xffff919b:0xff94f3ef);
         }
         static void add(WarpReturn shape){
             var w=Minecraft.getInstance().level;
@@ -80,7 +80,7 @@ public final class WarpRenderer implements BlockEntityRenderer<Node> {
             buffers.endBatch();
         }
     }
-    @Override public boolean shouldRenderOffScreen(Node n){return n.stage!=Stage.OFF;}
+    @Override public boolean shouldRenderOffScreen(Node n){return n.lift!=null||n.stage!=Stage.OFF;}
     @Override public int getViewDistance(){return 128;}
     private static void vertex(VertexConsumer b,Matrix4f m,float x,float y,float z,float u,float v,int c){
         b.vertex(m,x,y,z).color(c,c,c,255).uv(u,v).overlayCoords(OverlayTexture.NO_OVERLAY)
@@ -177,11 +177,13 @@ public final class WarpRenderer implements BlockEntityRenderer<Node> {
         pose.popPose();
     }
     @Override public void render(Node n,float partial,PoseStack pose,MultiBufferSource buffers,int light,int overlay){
-        if(n.getLevel()==null||n.stage==Stage.OFF||!n.getBlockState().is(DEVICES[0]))return;
+        if(n.getLevel()==null||!n.getBlockState().is(DEVICES[0]))return;
+        if(n.lift!=null||n.rank>0)StationRenderer.draw(n,partial,pose,buffers);
+        if(n.stage==Stage.OFF||n.lift!=null)return;
         if(n.stage==Stage.AIM){
-            var viewer=Minecraft.getInstance().player;
-            if(viewer==null||!viewer.getUUID().equals(n.owner))return;
-            Returns.aiming=n;
+            var viewer=n.operator==null?null:n.getLevel().getPlayerByUUID(n.operator);
+            if(viewer==null)return;
+            if(viewer==Minecraft.getInstance().player)Returns.aiming=n;
             var at=WarpPreview.aim(viewer,partial);
             if(at==null){n.target=null;return;}
             if(!at.equals(n.target)){n.target=at;n.coverage();}

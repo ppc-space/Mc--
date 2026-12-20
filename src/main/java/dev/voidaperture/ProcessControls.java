@@ -70,8 +70,7 @@ final class ProcessControls {
             if (direction == facing) continue;
             Anchor possible = manager.at(new Surface(wall,direction));
             if (possible == null || !possible.worm() || !manager.live(possible) || !possible.valid(level)) continue;
-            // An observer never reveals whether a different owner has a private endpoint here.
-            if (!player.getUUID().equals(possible.owner)) continue;
+            if (!level.mayInteract(player,wall)) continue;
             if (target != null) return null;
             target = possible;
         }
@@ -125,8 +124,7 @@ final class ProcessControls {
         var r = link.route();
         if (r == null) return "unpaired";
         if (r.pending || !Wormholes.valid(player,level,link.local(),link.local().revision)
-                || link.net().route(link.local()) != r || !player.getUUID().equals(r.first.owner)
-                || !player.getUUID().equals(r.second.owner)) return "unavailable";
+                || link.net().route(link.local()) != r) return "unavailable";
         if (r.items.paused) return "already";
         r.items.paused = true;
         r.changed();

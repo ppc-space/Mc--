@@ -17,16 +17,16 @@ import static dev.voidaperture.WormMenu.*;
 
 final class WormScreen extends AbstractContainerScreen<WormMenu> {
     private static final int WIDTH = 308, HEIGHT = 224;
-    private static final int EDGE = 0xff273b48, PANEL = 0xfff6f7f6, METAL = 0xffd6dfe1,
-            STEEL = 0xff415561, BEVEL = 0xff95a5ac, TEXT = 0xff192833, COPPER = 0xffa87842,
-            MILD = 0xff415561, MINT = 0xff00695e, BLUE = 0xff005d89, ALERT = 0xff994005;
+    private static final int EDGE = ConsolePalette.EDGE, PANEL = ConsolePalette.CARD, METAL = ConsolePalette.HEADER,
+            STEEL = ConsolePalette.MUTED, BEVEL = ConsolePalette.LINE, TEXT = ConsolePalette.TEXT, ACCENT = ConsolePalette.ACCENT,
+            MILD = ConsolePalette.MUTED, MINT = ConsolePalette.CYAN, BLUE = ConsolePalette.BLUE, ALERT = ConsolePalette.ALERT;
     private static final ResourceLocation ICON = ResourceLocation.fromNamespaceAndPath(
             VoidAperture.ID, "textures/aperture/anchor_idle.png");
     private static final int[] BX = {9,184,184,242,242,92,184,242,184,9,35,9,92,184};
     private static final int[] BY = {191,67,139,67,139,191,164,164,191,89,89,211,211,211};
     private static final int[] BW = {79,54,54,54,54,79,54,54,112,22,22,79,79,112};
     private static final String[] TIPS = {
-        "登记后，去自己的另一只虫洞配对。支持同维和跨维。重复按本端会取消登记。对端未加载只保存意向。",
+        "登记后，去另一只虫洞配对。支持同维和跨维。重复按本端会取消登记。对端未加载只保存意向。",
         "仅暂停或恢复物品通道，不改变流体通道。",
         "仅暂停或恢复流体通道，不改变物品通道。",
         "暂停物品并结清在途后，才能改物品方向。",
@@ -37,7 +37,7 @@ final class WormScreen extends AbstractContainerScreen<WormMenu> {
         "双停、清空本地物品与罐后，扣空木箱和稳定碎片各 1，扩到 18 格；不加速。",
         "上一页。","下一页。","左键勾选多个背包堆。",
         "按本端可容纳数量收料，余量留在原槽。入仓不等于送达。",
-        "实验高阶须双停；原货物和连线保留。集流需2同化碎片/4框架/1比较器，广域需4同化组件/8框架/2末影之眼并运行自有白洞。"
+        "实验高阶须双停；原货物和连线保留。集流需2同化碎片/4框架/1比较器，广域需4同化组件/8框架/2末影之眼并运行白洞。"
     };
     private final Inventory inventory;
     private final Button[] buttons = new Button[BW.length];
@@ -113,16 +113,16 @@ final class WormScreen extends AbstractContainerScreen<WormMenu> {
     }
 
     private static void inset(GuiGraphics g, int x, int y, int w, int h) {
-        g.fill(x, y, x + w, y + h, 0xffffffff);
+        g.fill(x, y, x + w, y + h, ConsolePalette.LINE);
         g.fill(x, y, x + w - 1, y + h - 1, BEVEL);
         g.fill(x + 1, y + 1, x + w - 1, y + h - 1, EDGE);
         g.fill(x + 2, y + 2, x + w - 2, y + h - 2, PANEL);
     }
 
     private void slotWell(GuiGraphics g, int x, int y, boolean active) {
-        g.fill(x - 1, y - 1, x + 17, y + 17, 0xffffffff);
+        g.fill(x - 1, y - 1, x + 17, y + 17, ConsolePalette.LINE);
         g.fill(x - 1, y - 1, x + 16, y + 16, STEEL);
-        g.fill(x, y, x + 16, y + 16, active ? BEVEL : 0xff95a5ac);
+        g.fill(x, y, x + 16, y + 16, active ? BEVEL : ConsolePalette.LINE);
         if (!active) {
             g.fill(x + 5, y + 7, x + 11, y + 12, PANEL);
             g.fill(x + 6, y + 5, x + 10, y + 7, MILD);
@@ -134,10 +134,10 @@ final class WormScreen extends AbstractContainerScreen<WormMenu> {
         g.fill(x + 3, y + 4, x + WIDTH + 3, y + HEIGHT + 4, 0x77000000);
         g.fill(x, y, x + WIDTH, y + HEIGHT, EDGE);
         g.fill(x + 2, y + 2, x + WIDTH - 2, y + HEIGHT - 2, BEVEL);
-        g.fill(x + 2, y + 2, x + WIDTH - 4, y + HEIGHT - 4, 0xffffffff);
+        g.fill(x + 2, y + 2, x + WIDTH - 4, y + HEIGHT - 4, ConsolePalette.LINE);
         g.fill(x + 4, y + 4, x + WIDTH - 4, y + HEIGHT - 4, METAL);
-        g.fill(x + 1, y + 19, x + 4, y + 25, COPPER);
-        g.fill(x + WIDTH - 4, y + 19, x + WIDTH - 1, y + 25, COPPER);
+        g.fill(x + 1, y + 19, x + 4, y + 25, ACCENT);
+        g.fill(x + WIDTH - 4, y + 19, x + WIDTH - 1, y + 25, ACCENT);
         g.blit(ICON, x + 9, y + 6, 0, 0, 16, 16, 16, 16);
         inset(g, x + 8, y + 22, 292, 16);
         inset(g, x + 179, y + 40, 122, 49);
@@ -150,10 +150,10 @@ final class WormScreen extends AbstractContainerScreen<WormMenu> {
             slotWell(g, x + STORE_X + i * 18, y + HOTBAR_Y, true);
         if (menu.selecting()) for (int i=0;i<36;i++) if (menu.selected(i)) {
             int sx=x+STORE_X+i%9*18-1, sy=y+(i<9?HOTBAR_Y:INV_Y+(i/9-1)*18)-1;
-            g.renderOutline(sx,sy,18,18,0xff226584);
+            g.renderOutline(sx,sy,18,18,ConsolePalette.ACCENT);
         }
         if (inventory.selected >= 0 && inventory.selected < 9)
-            g.renderOutline(x + STORE_X - 1 + inventory.selected * 18, y + HOTBAR_Y - 1, 18, 18, 0xff226584);
+            g.renderOutline(x + STORE_X - 1 + inventory.selected * 18, y + HOTBAR_Y - 1, 18, 18, ConsolePalette.ACCENT);
     }
 
     private void channelHeader(GuiGraphics g, int y, boolean liquids) {
@@ -169,14 +169,14 @@ final class WormScreen extends AbstractContainerScreen<WormMenu> {
     }
 
     @Override protected void renderLabels(GuiGraphics g, int mouseX, int mouseY) {
-        text(g, "虫洞 · 物流端点", 30, 10, 121, EDGE);
+        text(g, "虫洞 · 物流端点", 30, 10, 121, ConsolePalette.TEXT);
         right(g, "仅运介质 · 不传送玩家", 298, 10, 129, STEEL);
         boolean wait = menu.has(INTENT) || (menu.has(CONNECTED) && !menu.has(READY));
         int statusColor = wait ? ALERT : menu.has(CONNECTED) ? MINT : BLUE;
         g.fill(13, 28, 17, 32, statusColor);
         text(g, lineStatus(), 23, 26, 270, statusColor);
 
-        text(g, "本端物品  " + menu.occupied() + " / " + menu.visibleSize() + " 格", 10, 41, 159, EDGE);
+        text(g, "本端物品  " + menu.occupied() + " / " + menu.visibleSize() + " 格", 10, 41, 159, ConsolePalette.TEXT);
         text(g, "仓页 "+(menu.page()+1)+"/"+menu.pages()+" · 下方背包",61,92,117,STEEL);
         channelHeader(g, 45, false);
         text(g,(menu.rate()==0?"未配对":menu.rate()+"件/20刻")+" · 实收 "+menu.lastItems(),185,56,111,MILD);

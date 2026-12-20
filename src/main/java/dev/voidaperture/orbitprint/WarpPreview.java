@@ -28,7 +28,7 @@ public final class WarpPreview {
     static final String[] NAMES={"折跃站","链接站","能量水晶"};
     static final Device[] DEVICES=new Device[3];
     static BlockEntityType<Node> type;
-    private static final String SELECT="void_aperture:warp_preview";
+    static final String SELECT="void_aperture:warp_preview";
     @SubscribeEvent public static void register(RegisterEvent event){
         WarpPart.register(event);
         event.register(ForgeRegistries.Keys.MENU_TYPES,OrbitPrint.id("warp_supply"),
@@ -40,7 +40,7 @@ public final class WarpPreview {
             event.register(ForgeRegistries.Keys.ITEMS,key,()->new BlockItem(DEVICES[id],new Item.Properties()){
                 @Override public void appendHoverText(ItemStack stack,Level world,List<Component> lines,TooltipFlag flag){
                     lines.add(Component.literal(switch(id){
-                        case 0->"一级核心 · 四角折跃基座，四边折能导轨";
+                        case 0->"背包备料 · 在升级页自动展开";
                         case 1->"右击选择机型和交料 · 潜行空手右击绑定";
                         default->"底座灯带表示链接 · 晶体升起表示激活";}));
                 }
@@ -71,15 +71,13 @@ public final class WarpPreview {
                 n.turns=switch(p.getDirection()){case EAST->1;case SOUTH->2;case WEST->3;default->0;};
                 n.sync();
                 if(id==0&&p instanceof ServerPlayer sp)WarpPart.align(sp.serverLevel(),n,sp);
-                if(id==0)say(p,"朝"+n.forward().getName()+"放置。潜行空手右击查看一级组装图，四角摆放折跃基座，四边摆放折能导轨。");
+                if(id==0)say(p,"朝"+n.forward().getName()+"放置。潜行空手右击升级，自动从背包装配。");
             }
         }
         @Override public InteractionResult use(BlockState s,Level w,BlockPos at,Player who,InteractionHand hand,BlockHitResult hit){
-            if(id==0&&who.getMainHandItem().getItem() instanceof BlockItem held&&held.getBlock() instanceof WarpPart)
-                return InteractionResult.PASS;
             if(hand!=InteractionHand.MAIN_HAND||!who.getMainHandItem().isEmpty()&&(who.isShiftKeyDown()||id==2))return InteractionResult.PASS;
             if(who instanceof ServerPlayer p&&w.getBlockEntity(at) instanceof Node n){
-                if(!n.allowed(p)||!p.isCreative()&&!WarpSurvival.survival(p)){say(p,"仅设备机主可操作。");return InteractionResult.FAIL;}
+                if(!n.allowed(p)||!p.isCreative()&&!WarpSurvival.survival(p)){say(p,"当前无法操作此设备。");return InteractionResult.FAIL;}
                 if(id==1&&!p.isShiftKeyDown()){
                     WarpMenu.open(p,n);return InteractionResult.CONSUME;
                 }
@@ -87,8 +85,8 @@ public final class WarpPreview {
                     var key=new CompoundTag();key.putString("Dim",w.dimension().location().toString());key.putLong("Pos",at.asLong());
                     p.getPersistentData().put(SELECT,key);
                     WarpPart.align(p.serverLevel(),n,p);
-                    if(n.stage==Stage.AIM)n.clearTarget();
-                    if(!n.busy()&&n.stage!=Stage.STILL&&n.follow())n.clearTarget();
+                    if(n.stage==Stage.AIM&&p.getUUID().equals(n.operator))n.clearTarget();
+                    if(!n.busy()&&n.stage!=Stage.AIM&&n.stage!=Stage.STILL&&n.follow())n.clearTarget();
                     n.sync();WarpMenu.open(p,n);
                 }else{
                     var key=p.getPersistentData().getCompound(SELECT);BlockPos pos=BlockPos.of(key.getLong("Pos"));
@@ -96,7 +94,7 @@ public final class WarpPreview {
                             ||!w.hasChunkAt(pos)||!(w.getBlockEntity(pos) instanceof Node master)
                             ||!master.getBlockState().is(DEVICES[0])||!master.allowed(p)){
                         if(id==2)FieldCrystal.panel(p,n,null);
-                        else say(p,"请先空手右击附近自己的折跃站。");
+                        else say(p,"请先空手右击附近的折跃站。");
                         return InteractionResult.CONSUME;
                     }
                     if(id==1)master.bind(p,at,id);
@@ -107,6 +105,7 @@ public final class WarpPreview {
         }
         @Override public void onRemove(BlockState state,Level w,BlockPos at,BlockState next,boolean moving){
             if(!w.isClientSide&&!next.is(this)&&w.getBlockEntity(at) instanceof Node node){
+                if(id==0)StationLift.removed(node);
                 if(id==0)for(var pos:node.crystals)FieldCrystal.forget(node,pos);
                 if(id==2)FieldCrystal.removed(node);
             }
@@ -122,10 +121,19 @@ public final class WarpPreview {
     }
     enum Stage { OFF, PLAN, IN, STILL, OUT, AIM, PROJECT }
     static final class Node extends BlockEntity {
-        UUID owner;
+        UUID owner,operator;
+        boolean rangeVisible;
+        StationLift.Job lift;
+        int visualTier=-1;
+        long lastVisualTick;
+        static final java.util.Set<Node> clientStations=java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
+        @Override public void onLoad(){
+            super.onLoad();
+            if(level!=null&&level.isClientSide&&getBlockState().is(DEVICES[0]))clientStations.add(this);
+        }
         int turns,rank,slot;
         BlockPos target;
-        void clearTarget(){stage=Stage.OFF;target=null;outside.clear();}
+        void clearTarget(){operator=null;stage=Stage.OFF;target=null;outside.clear();}
         WarpKind kind=WarpKind.WAREHOUSE;
         boolean follow(){
             if(!valid(link,1)||!(level.getBlockEntity(link) instanceof Node store)
@@ -142,6 +150,7 @@ public final class WarpPreview {
         }
         @Override public void setRemoved(){
             WarpSurvival.cancel(this);
+            if(level!=null&&level.isClientSide)clientStations.remove(this);
             super.setRemoved();
         }
         final List<BlockPos> crystals=new ArrayList<>();
@@ -149,23 +158,23 @@ public final class WarpPreview {
         private List<BlockPos> lastRanges=List.of();
         final BitSet outside=new BitSet();
         Node(BlockPos p,BlockState s){super(type,p,s);}
-        boolean allowed(Player p){return p.getUUID().equals(owner)&&p.mayBuild()&&level.mayInteract(p,worldPosition);}
+        boolean allowed(Player p){return p.isAlive()&&!p.isSpectator()&&p.mayBuild()&&level.mayInteract(p,worldPosition);}
         Direction forward(){return Direction.from2DDataValue((turns+2)&3);}
         BlockPos center(){return target==null?worldPosition:target;}
-        boolean busy(){return stage==Stage.IN||stage==Stage.OUT||stage==Stage.PROJECT;}
+        boolean busy(){return lift!=null||stage==Stage.IN||stage==Stage.OUT||stage==Stage.PROJECT;}
         boolean valid(BlockPos pos,int id){
             return pos!=null&&level.hasChunkAt(pos)&&level.getBlockState(pos).is(DEVICES[id])
-                &&level.getBlockEntity(pos) instanceof Node n&&owner!=null&&owner.equals(n.owner);
+                &&level.getBlockEntity(pos) instanceof Node;
         }
         void bind(Player p,BlockPos at,int id){
-            if(busy()){say(p,"演出进行中。");return;}
+            if(busy()||stage==Stage.AIM){say(p,"正在选址或施工，请稍后再试。");return;}
             if(id==1){
                 if(at.distSqr(worldPosition)>256*256){say(p,"链接站超过 256 格。");return;}
                 link=at.equals(link)?null:at;
                 if(link!=null&&stage==Stage.PLAN&&target!=null&&level.getBlockEntity(link) instanceof Node store){
                     store.kind=kind;store.slot=slot;store.sync();
                 }else if(follow())clearTarget();
-                say(p,link==null?"已解除链接。":p.isCreative()?"链接站已配对，模拟整套原料就绪。":"已配对 · 普通右击链接站交料，折能由相邻同主蓄能设备提供。");
+                say(p,link==null?"已解除链接。":p.isCreative()?"链接站已配对，创造模式可直接建造。":"已配对 · 普通右击链接站交料，折能由相邻蓄能设备提供。");
             }else if(crystals.remove(at)){
                 FieldCrystal.forget(this,at);say(p,"已解除水晶链接。");
             }
@@ -197,16 +206,18 @@ public final class WarpPreview {
             }
         }
         void step(){
+            if(lift!=null){StationLift.tick(this);return;}
             long now=level.getGameTime();
             if((now+worldPosition.asLong())%20==0){
                 for(var pos:crystals)FieldCrystal.remember(this,pos);
                 if(!lastRanges.equals(FieldCrystal.ranges(this)))sync();
             }
-            if(stage==Stage.AIM&&(now<started||now-started>2400)){clearTarget();sync();return;}
+            if(stage==Stage.AIM&&(now<started||now-started>2400||operator==null||level.getPlayerByUUID(operator)==null)){clearTarget();sync();return;}
             if(busy()&&(now<started||now-started>=44)){
                 if(pending!=null){WarpSurvival.complete(this);return;}
                 if(stage==Stage.OUT)clearTarget();
-                else stage=stage==Stage.PROJECT?Stage.PLAN:Stage.STILL;
+                else if(stage==Stage.PROJECT)stage=Stage.PLAN;
+                else clearTarget();
                 sync();
             }else if(stage==Stage.PLAN&&now%20==0){
                 if(follow()){clearTarget();sync();return;}
@@ -223,14 +234,16 @@ public final class WarpPreview {
         @Override public boolean onlyOpCanSetNbt(){return true;}
         @Override public CompoundTag getUpdateTag(){
             var t=new CompoundTag();t.putInt("Dir",turns);if(target!=null)t.putLong("Target",target.asLong());
-            if(stage==Stage.AIM&&owner!=null)t.putUUID("AimOwner",owner);
+            if(lift!=null)lift.write(t,false);
+            t.putBoolean("ShowRange",rangeVisible);
+            if(stage==Stage.AIM&&operator!=null)t.putUUID("AimOwner",operator);
             if(!lastRanges.isEmpty())t.putLongArray("Ranges",lastRanges.stream().mapToLong(BlockPos::asLong).toArray());
             t.putString("WarpKind",kind.name());t.putInt("Slot",slot);t.putInt("Rank",rank);
             t.putInt("Stage",stage.ordinal());t.putLong("Start",started);t.putLongArray("Outside",outside.toLongArray());return t;
         }
         @Override public ClientboundBlockEntityDataPacket getUpdatePacket(){return ClientboundBlockEntityDataPacket.create(this);}
         @Override protected void saveAdditional(CompoundTag t){
-            super.saveAdditional(t);t.merge(getUpdateTag());t.remove("Ranges");
+            super.saveAdditional(t);t.merge(getUpdateTag());if(lift!=null)lift.write(t,true);t.remove("Ranges");
             // Never resume an unpaid animation or turn it into a creative display on reload.
             if(stage==Stage.AIM)t.putInt("Stage",Stage.OFF.ordinal());
             if(pending!=null)t.putInt("Stage",Stage.PLAN.ordinal());
@@ -246,8 +259,12 @@ public final class WarpPreview {
             turns=t.getInt("Dir")&3;target=t.contains("Target")?BlockPos.of(t.getLong("Target")):null;
             int phase=t.getInt("Stage");stage=phase>=0&&phase<Stage.values().length?Stage.values()[phase]:Stage.OFF;
             started=t.getLong("Start");outside.clear();outside.or(BitSet.valueOf(t.getLongArray("Outside")));
+            if(stage==Stage.STILL)clearTarget();
             if(target==null&&stage!=Stage.AIM)stage=Stage.OFF;
-            owner=t.hasUUID("Owner")?t.getUUID("Owner"):t.hasUUID("AimOwner")?t.getUUID("AimOwner"):null;link=t.contains("Link")?BlockPos.of(t.getLong("Link")):null;
+            visualTier=-1;lift=StationLift.read(t);
+            rangeVisible=t.getBoolean("ShowRange");
+            operator=t.hasUUID("AimOwner")&&stage==Stage.AIM?t.getUUID("AimOwner"):null;
+            owner=t.hasUUID("Owner")?t.getUUID("Owner"):null;link=t.contains("Link")?BlockPos.of(t.getLong("Link")):null;
             parents.clear();
             for(long packed:t.getLongArray("CrystalStations")){
                 var at=BlockPos.of(packed);

@@ -136,7 +136,7 @@ final class OrbitProgram {
 
     private void prepareTick(ServerLevel level,OrbitMachine.Station station,long now,OrbitMachine machine){
         lastTick=now;progressedMask=0;tickStocks=null;
-        var owner=level.getServer().getPlayerList().getPlayer(station.owner);
+        var owner=OrbitMachine.operator(level,station);
         if(owner==null||owner.serverLevel()!=level||!machine.gate(level,new OrbitMachine.PortKey(station,Arm.E)))return;
         Stock[] stocks=new Stock[4];
         for(int i=0;i<4;i++){

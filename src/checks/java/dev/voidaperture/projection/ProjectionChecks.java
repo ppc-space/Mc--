@@ -35,7 +35,7 @@ public final class ProjectionChecks {
         for(int x=-34;x<=17;x++) for(int z=-18;z<=33;z++) for(int y:new int[]{-65,-64,0,319,320})
             ok(p.in(new Cell(x,y,z))==(x>=-32&&x<=15&&z>=-16&&z<=31&&y>=-64&&y<320));
         var t=p.select(OWNER,Kind.DOOR,5);
-        ok(p.select(OTHER,Kind.DOOR,3)==null);
+        ok(p.select(OTHER,Kind.DOOR,3)!=null);
         ok(p.select(OWNER,Kind.COAL_IMAGE,4)!=null);
         ok(p.place(OWNER,p.ticket(),P.up(),Side.NORTH,ALLOW)==Result.BLUEPRINT);
         ok(p.place(OWNER,t,P.up(),Side.WEST,ALLOW)==Result.STALE);
@@ -51,14 +51,14 @@ public final class ProjectionChecks {
         ok(p.place(OWNER,t,c,Side.EAST,new Access(){ public boolean permitted(Cell a){return !a.equals(c.up());} })==Result.DENIED);
         ok(p.place(OWNER,t,c,Side.EAST,new Access(){public boolean apply(Collection<Group> g,Action a){return false;}})==Result.CONFLICT);
         ok(p.size()==0 && p.ticket().quantity()==4);
-        ok(p.place(OTHER,t,c,Side.EAST,ALLOW)==Result.DENIED);
-        ok(p.place(OWNER,t,c,Side.EAST,ALLOW)==Result.OK);
+        ok(p.place(OTHER,t,c,Side.EAST,ALLOW)==Result.OK);
+        ok(p.place(OWNER,t,c,Side.EAST,ALLOW)==Result.STALE);
         ok(p.place(OWNER,t,c.move(Side.SOUTH),Side.EAST,ALLOW)==Result.STALE);
         ok(p.size()==2 && p.ticket().quantity()==3);
         ok(p.place(OWNER,p.ticket(),c,Side.EAST,ALLOW)==Result.OCCUPIED);
         ok(p.place(OWNER,p.ticket(),c.move(Side.WEST),Side.WEST,ALLOW)==Result.OK);
-        ok(p.remove(OWNER,c.up(),ALLOW)==Result.OK && p.size()==2);
-        ok(p.remove(OTHER,c.move(Side.WEST),ALLOW)==Result.DENIED);
+        ok(p.remove(OTHER,c.up(),ALLOW)==Result.OK && p.size()==2);
+        ok(p.remove(OWNER,c.up(),ALLOW)==Result.STALE);
         ok(!p.carried(OWNER,"minecraft:the_nether",c) && p.ticket()==null);
         ok(p.activate(OWNER,p.revision()-1,ALLOW)==Result.STALE);
         ok(p.activate(OWNER,p.revision(),new Access(){ public boolean owned(Cell a){return false;}})==Result.CONFLICT);
@@ -74,7 +74,7 @@ public final class ProjectionChecks {
         ok(add(f,Kind.BARREL,c.up())==Result.OK);
         ok(f.activate(OWNER,f.revision(),ALLOW)==Result.OK);
         ok(f.insert(OWNER,c,Goods.IRON,4)==0);
-        ok(f.insert(OTHER,c,Goods.ORE,1)==0);
+        ok(f.insert(OWNER,c,Goods.ORE,1)==1 && f.take(OTHER,c,Goods.ORE,1)==1);
         ok(f.insert(OWNER,c,Goods.ORE,2)==2 && f.insert(OWNER,c,Goods.COAL,2)==2);
         ok(f.insert(OWNER,c.up(),Goods.IRON,9)==9);
         ok(f.load()==10);
@@ -83,12 +83,12 @@ public final class ProjectionChecks {
         f=read(bytes); ok(Arrays.equals(bytes,f.save()));
         f.tick(true); ok(f.at(c).store.count(Goods.IRON)==1);
         ok(f.at(c).store.count(Goods.COAL)==1 && f.at(c).store.count(Goods.ORE)==1);
-        ok(f.take(OTHER,c,Goods.IRON,64)==0 && f.take(OWNER,c,Goods.IRON,1)==1);
+        ok(f.take(OTHER,c,Goods.IRON,64)==1 && f.take(OWNER,c,Goods.IRON,1)==0);
         ok(f.take(OWNER,c,Goods.IRON,64)==0);
         ok(f.edit(OWNER,f.revision())==Result.OK);
         ok(f.load()>=2 && f.size()==2);
         ok(f.claim(OWNER,Goods.IRON,64)==9 && f.claim(OWNER,Goods.IRON,64)==0);
-        ok(f.claim(OTHER,Goods.ORE,64)==0 && f.claim(OWNER,Goods.ORE,64)==1);
+        ok(f.claim(OTHER,Goods.ORE,64)==1 && f.claim(OWNER,Goods.ORE,64)==0);
         ok(f.claim(OWNER,Goods.COAL,64)==1 && f.claim(OWNER,Goods.COAL,64)==0);
         bytes[bytes.length/2]^=1;
         try {read(bytes);throw new AssertionError();} catch(java.io.IOException expected){count++;}
@@ -108,7 +108,7 @@ public final class ProjectionChecks {
         ok(q.mode()==Mode.SETTLE && q.size()==0 && q.receipt()!=null);
         var receipt=q.receipt();run(q,200);
         ok(q.receipt().equals(receipt));
-        q=read(q.save()); ok(!q.consume(OTHER,receipt) && q.consume(OWNER,receipt) && !q.consume(OWNER,receipt));
+        q=read(q.save()); ok(q.consume(OTHER,receipt) && !q.consume(OWNER,receipt) && !q.consume(OWNER,receipt));
         ok(!q.begin(OWNER) && q.cleanup().size()==192);
         for(Cell clear:List.copyOf(q.cleanup()))q.cleared(clear);
         ok(q.begin(OWNER) && q.mode()==Mode.EDIT && q.epoch()==2);

@@ -28,7 +28,7 @@ final class OrbitPresets {
     }
     private OrbitPresets(){}
     private static boolean available(ServerLevel l,ServerPlayer p,OrbitMachine.Station s){
-        return l.getServer().isSameThread()&&s!=null&&s.printed&&s.owner.equals(p.getUUID())
+        return l.getServer().isSameThread()&&s!=null&&s.printed
             &&OrbitMachine.may(l,p,s.origin)&&OrbitMachine.get(l).stations.get(s.origin)==s
             &&OrbitMachine.command(l,s.origin,p.getUUID())!=null;
     }

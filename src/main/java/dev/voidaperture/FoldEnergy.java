@@ -93,7 +93,7 @@ public final class FoldEnergy {
                 && MachineBoundary.permits(level,pos) && level.getWorldBorder().isWithinBounds(pos) && chunk(level,pos) != null;
     }
     private static boolean validSupply(ServerLevel level, BlockPos pos, Bank bank, UUID owner) {
-        return bank != null && !bank.frozen && owner.equals(bank.owner) && MachineBoundary.permits(level,pos)
+        return bank != null && !bank.frozen && bank.owner!=null && MachineBoundary.permits(level,pos)
                 && level.getWorldBorder().isWithinBounds(pos)
                 && (bank.getBlockState().is(PEDESTAL.get()) || processingEnabled(level));
     }
@@ -196,7 +196,7 @@ public final class FoldEnergy {
         if (!(e.getState().getBlock() instanceof Device)) return;
         var node = bankAt(level,e.getPos());
         if (node != null && (node.frozen || node.owner == null ||
-                !node.owner.equals(e.getPlayer().getUUID()) || node.balance.amount() != 0)) {
+                node.balance.amount() != 0)) {
             e.setCanceled(true);
             if (e.getPlayer() instanceof ServerPlayer p) note(p,"break_lock");
         }
@@ -259,7 +259,7 @@ public final class FoldEnergy {
             if (level instanceof ServerLevel l && actor instanceof ServerPlayer player) {
                 if (!permitted(l,p,player)) return InteractionResult.FAIL;
                 var bank = bankAt(l,p);
-                if (bank == null || bank.frozen || !player.getUUID().equals(bank.owner)) note(player,"denied");
+                if (bank == null || bank.frozen ) note(player,"denied");
                 else if (!(manual ? enabled(l) : processingEnabled(l))) note(player,"disabled");
                 else {
                     boolean cell=stack.is(CELL.get());
@@ -268,7 +268,7 @@ public final class FoldEnergy {
                     DeviceOptions.open(player,p,manual?"折向导能座":cap==6400?"折向蓄能箱":"高密折向蓄能塔",
                         Component.literal("储量  "+bank.balance.amount()+" / "+cap+" 折能\n"+
                             (cell?"选择折能传输方向":"手持折能电池可选择充能或放能。")),id->{
-                        if(!permitted(l,p,player)||bankAt(l,p)!=bank||bank.frozen||!player.getUUID().equals(bank.owner)
+                        if(!permitted(l,p,player)||bankAt(l,p)!=bank||bank.frozen
                             ||!(manual?enabled(l):processingEnabled(l)))return;
                         var held=player.getMainHandItem();
                         if(cell){

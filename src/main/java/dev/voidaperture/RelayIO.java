@@ -38,7 +38,7 @@ final class RelayIO {
         var c=l.getChunkSource().getChunkNow(pos.getX()>>4,pos.getZ()>>4);
         if (c==null || c.getBlockEntity(pos,LevelChunk.EntityCreationType.CHECK)!=port) return null;
         Anchor a=data.at(s.back);
-        var net=data.network; var route=net.route(a); var owner=Wormholes.online(l.getServer(),s.owner);
+        var net=data.network; var route=net.route(a); var owner=net.operator(l.getServer(),route);
         if (!s.matches(a,route) || !net.check(l.getServer(),route,owner)) return null;
         var flow=Relay.flow(l.getServer(),net,route,owner);
         if (flow==null || !flow.joined || !flow.lane[i]) return null;
@@ -155,7 +155,7 @@ final class RelayIO {
     }
     boolean bucket(ServerPlayer p,Direction face) {
         var lease=acquire(face);
-        if (lease==null || lease.stamp.role<3 || !p.getUUID().equals(lease.stamp.own.owner)
+        if (lease==null || lease.stamp.role<3
                 || !p.isAlive() || p.isSpectator() || !p.mayBuild() || p.serverLevel()!=lease.stamp.level) return false;
         var s=lease.stamp; var item=p.getMainHandItem();
         if (s.role==3) {

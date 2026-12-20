@@ -24,7 +24,7 @@ public final class MachineBoundary {
         if (!wall.loaded(level)) return false;
         var manager=ApertureManager.get(level);
         Anchor a=manager.at(wall);
-        return !manager.locked() && a!=null && a.worm() && a.wall.equals(wall) && owner.equals(a.owner) && a.valid(level);
+        return !manager.locked() && a!=null && a.worm() && a.wall.equals(wall) && a.valid(level);
     }
     public static boolean logisticsClaim(ServerLevel level,BlockPos pos) {
         if (!permits(level,pos) || !level.getServer().isSameThread()) return true;

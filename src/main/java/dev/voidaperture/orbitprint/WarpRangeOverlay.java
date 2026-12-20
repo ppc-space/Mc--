@@ -16,32 +16,26 @@ import static dev.voidaperture.orbitprint.WarpPreview.*;
 @Mod.EventBusSubscriber(modid=OrbitPrint.ID,value=Dist.CLIENT)
 public final class WarpRangeOverlay {
     private static final MultiBufferSource.BufferSource BUFFER=MultiBufferSource.immediate(new BufferBuilder(65536));
-    private static ClientLevel world;
-    private static BlockPos origin;
-    private static List<BlockPos> cached;
-    private static List<WarpField.Edge> edges=List.of();
-    private static final int BASE=0x48eadf,ADDED=0xffb443;
-    static boolean showing(BlockPos at){return at.equals(origin)&&world==Minecraft.getInstance().level;}
-    static void toggle(BlockPos at){
-        boolean hide=showing(at);
-        clear();
-        if(!hide){world=Minecraft.getInstance().level;origin=at;}
+    private static final int BASE=0x48eadf,ADDED=0xae92ff;
+    private record Cache(List<BlockPos> crystals,List<WarpField.Edge> edges){}
+    private static final java.util.Map<Node,Cache> cache=new java.util.WeakHashMap<>();
+    static boolean showing(BlockPos at){
+        var w=Minecraft.getInstance().level;
+        return w!=null&&w.getBlockEntity(at) instanceof Node n&&n.rangeVisible;
     }
-    private static void clear(){world=null;origin=null;cached=null;edges=List.of();}
-    @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut e){clear();}
-    private static Node station(){
-        if(origin==null)return null;
+    private static boolean visible(Node n){
         var mc=Minecraft.getInstance();
-        if(mc.level!=world||mc.player==null){clear();return null;}
-        if(!world.hasChunkAt(origin))return null;
-        if(!(world.getBlockEntity(origin) instanceof Node n)||!n.getBlockState().is(DEVICES[0])){
-            clear();return null;
-        }
-        return origin.distToCenterSqr(mc.player.position())<=128*128?n:null;
+        return n.rangeVisible&&!n.isRemoved()&&mc.level==n.getLevel()&&mc.player!=null
+            &&n.getBlockPos().distToCenterSqr(mc.player.position())<=128*128;
+    }
+    private static Node station(){
+        return Node.clientStations.stream().filter(WarpRangeOverlay::visible).min(java.util.Comparator.comparingDouble(
+            n->n.getBlockPos().distToCenterSqr(Minecraft.getInstance().player.position()))).orElse(null);
     }
     @SubscribeEvent public static void hud(RenderGuiEvent.Post event){
         var n=station();var mc=Minecraft.getInstance();
         if(n==null||mc.screen!=null||mc.options.hideGui)return;
+        var world=n.getLevel();var origin=n.getBlockPos();
         var g=event.getGuiGraphics();var f=mc.font;
         String base="折跃站 32 格",extra="水晶 "+n.crystals.size()+" / 4  ·  扩展 24 格";
         String hint=null;int color=0xfff5f7f8;
@@ -55,7 +49,7 @@ public final class WarpRangeOverlay {
                 boolean valid=WarpField.socket(x,y,z);
                 hint=String.format(java.util.Locale.ROOT,"水平 %.1f 格  ·  高差 %d  ·  %s",Math.hypot(x,z),y,
                     valid?"距离合适":"需 24 至 32 格，高差 ≤ 8");
-                color=valid?0xff85ffc7:0xffffc683;
+                color=valid?0xff85ffc7:0xffff929a;
             }
         }
         int width=Math.max(f.width(base)+f.width(extra)+35,hint==null?0:f.width(hint)+12);
@@ -64,7 +58,7 @@ public final class WarpRangeOverlay {
         g.drawString(f,base,19,11,0xffdefdfa,false);
         int x=28+f.width(base);
         g.fill(x,12,x+4,19,0xff000000|ADDED);
-        g.drawString(f,extra,x+8,11,0xffffdaa3,false);
+        g.drawString(f,extra,x+8,11,0xffdacdff,false);
         if(hint!=null)g.drawString(f,hint,12,25,color,false);
     }
     private static void line(VertexConsumer v,PoseStack.Pose m,float x,float y,float z,
@@ -75,13 +69,17 @@ public final class WarpRangeOverlay {
         v.vertex(m.pose(),x+dx,y+dy,z+dz).color(r,g,b,alpha).normal(m.normal(),nx,ny,nz).endVertex();
     }
     @SubscribeEvent public static void render(RenderLevelStageEvent e){
-        if(origin==null||e.getStage()!=RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES)return;
-        var n=station();
-        if(n==null)return;
-        if(!n.crystals.equals(cached)){
-            cached=List.copyOf(n.crystals);
-            edges=WarpField.outline(origin,cached);
+        if(e.getStage()!=RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES)return;
+        for(var n:Node.clientStations)if(visible(n))draw(e,n);
+    }
+    private static void draw(RenderLevelStageEvent e,Node n){
+        var origin=n.getBlockPos();var world=n.getLevel();
+        var c=cache.get(n);
+        if(c==null||!c.crystals.equals(n.crystals)){
+            var list=List.copyOf(n.crystals);
+            cache.put(n,c=new Cache(list,WarpField.outline(origin,list)));
         }
+        var edges=c.edges;
         var camera=e.getCamera().getPosition();var stack=e.getPoseStack();
         float low=Math.max(-WarpField.HEIGHT,world.getMinBuildHeight()-origin.getY())+.025f;
         float high=Math.min(WarpField.HEIGHT+1,world.getMaxBuildHeight()-origin.getY())-.025f;

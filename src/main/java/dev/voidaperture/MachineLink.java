@@ -20,7 +20,7 @@ final class MachineLink {
         var chunk=level.getChunkSource().getChunkNow(pos.getX()>>4,pos.getZ()>>4);
         if(chunk==null||!Industry.active(level))return null;
         var be=chunk.getBlockEntity(pos,LevelChunk.EntityCreationType.CHECK);
-        return be instanceof Workshop m&&!m.retired&&!m.isRemoved()&&a.owner.equals(m.owner)?m:null;
+        return be instanceof Workshop m&&!m.retired&&!m.isRemoved()&&m.owner!=null?m:null;
     }
     private static boolean bound(ApertureManager data,Anchor a){
         var station=data.warehouse.station(a.wall.pos());
@@ -62,7 +62,7 @@ final class MachineLink {
     // Called inside the generator's one shared emission budget, only for enabled output faces.
     static int emit(ServerLevel level,ApertureManager data,BlockPos pos,Direction face,UUID owner,int offered){
         var a=data.at(new Surface(pos,face));
-        if(a==null||a.mode!=SupplyMode.POWER||!owner.equals(a.owner))return 0;
+        if(a==null||a.mode!=SupplyMode.POWER||a.owner==null)return 0;
         var b=destination(level,data,a);
         return b==null?0:deliver(level,a,b,null,offered);
     }
@@ -120,8 +120,7 @@ final class MachineLink {
         var pos=a.wall.pos();
         var state=level.getBlockState(pos);
         if(!state.is(Blocks.BARREL)&&!(state.is(Blocks.CHEST)&&state.getValue(ChestBlock.TYPE)==ChestType.SINGLE))return null;
-        var owner=level.getServer().getPlayerList().getPlayer(a.owner);
-        if(owner==null||owner.serverLevel()!=level||owner.isSpectator()||!owner.mayBuild()||!level.mayInteract(owner,pos))return null;
+        if(level.players().stream().noneMatch(p->p.isAlive()&&!p.isSpectator()&&p.mayBuild()&&level.mayInteract(p,pos)))return null;
         if(!(level.getBlockEntity(pos) instanceof BaseContainerBlockEntity box)||box.isRemoved())return null;
         var tag=box.saveWithoutMetadata();
         return tag.contains("LootTable")||!tag.getString("Lock").isEmpty()?null:box;

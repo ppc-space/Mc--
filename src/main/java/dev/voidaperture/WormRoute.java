@@ -48,7 +48,7 @@ final class WormRoute {
 
     WormRoute(UUID id, Anchor first, Anchor second) {
         if (first == second || !first.worm() || !second.worm() || first.peer != null || second.peer != null
-                || !first.owner.equals(second.owner)) throw new IllegalStateException("Invalid wormhole endpoints");
+                || first.natural() || second.natural()) throw new IllegalStateException("Invalid wormhole endpoints");
         this.id = id;
         this.first = first;
         this.second = second;

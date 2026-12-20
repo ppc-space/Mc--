@@ -29,15 +29,16 @@ public final class Printer extends BlockEntity {
     final BitSet built=new BitSet(SIZE),manual=new BitSet(SIZE);
     int turns;
     String heading(){return switch(turns){case 1->"东";case 2->"南";case 3->"西";default->"北";};}
-    boolean controls(Player p){return p.mayBuild()&&level.mayInteract(p,worldPosition)&&(owner==null||p.getUUID().equals(owner));}
+    boolean controls(Player p){return p.mayBuild()&&level.mayInteract(p,worldPosition)&&!p.isSpectator();}
     UUID station=UUID.randomUUID();
     private UUID owner;
     BlockPos warpLink;
     long recoveryUntil;
+    UUID confirming,operator;
     private boolean warpVisual;
     public boolean isWarp(){return warpLink!=null||warpVisual;}
     void beginWarp(Player owner,int facing,BlockPos link){
-        turns=facing;warpLink=link.immutable();claim(owner);
+        turns=facing;warpLink=link==null?null:link.immutable();claim(owner);
     }
     void finishWarp(){
         built.set(0,SIZE);phase=Phase.FORMED;checked=true;formedAt=level.getGameTime();
@@ -150,7 +151,7 @@ public final class Printer extends BlockEntity {
         if(!world.hasChunkAt(pos)||!OrbitPrint.isConsole(world.getBlockState(pos))
             ||!(world.getBlockEntity(pos) instanceof Member m))return null;
         Printer p=m.controller();
-        return p!=null&&p.phase==Phase.FORMED&&p.owner!=null&&p.owner.equals(expectedOwner)
+        return p!=null&&p.phase==Phase.FORMED&&p.owner!=null
             &&p.built.cardinality()==SIZE&&p.loaded()&&p.warpActive(world)?p:null;
     }
     public boolean verifyProduction(java.util.function.Predicate<BlockPos> permitted){
@@ -200,19 +201,17 @@ public final class Printer extends BlockEntity {
         if(isWarp())return;
         if(!mayUse(p,GameType.CREATIVE)||migrateConsole||dismantling)return;
         claim(p);
-        if(!p.getUUID().equals(owner))return;
         String problem=inspect(p);
         if(problem!=null){pause(p,problem);return;}
         freePrinting=true;needsConfirmation=false;
         if(built.cardinality()==SIZE){form(p);return;}
-        phase=Phase.PRINTING;sync();tell(p,"创造模式免材料施工已开始。请留在核心 32 格内。");
+        operator=p.getUUID();phase=Phase.PRINTING;sync();tell(p,"创造模式免材料施工已开始。请留在核心 32 格内。");
     }
     void use(Player p,boolean hide){
         if(isWarp())return;
         if(migrateConsole){tell(p,"旧主控器账本尚未迁移，请检查站点冲突");return;}
         if(!p.mayBuild()||!level.mayInteract(p,worldPosition))return;
         claim(p);
-        if(!p.getUUID().equals(owner)){tell(p,"仅放置者可以操作");return;}
         if(phase==Phase.PRINTING){pause(p,"已暂停");return;}
         needsConfirmation=false;freePrinting=false;
         if(hide){
@@ -227,7 +226,7 @@ public final class Printer extends BlockEntity {
         }
         for(Material m:Material.values())if(item(m)==null){pause(p,"找不到材料 "+m.path);return;}
         if(!enough(remaining(built),count(p))){pause(p,"材料不足，未扣料");return;}
-        phase=Phase.PRINTING;sync();tell(p,"开始打印，面板可暂停。请留在核心 32 格内。");
+        operator=p.getUUID();phase=Phase.PRINTING;sync();tell(p,"开始打印，面板可暂停。请留在核心 32 格内。");
     }
     private boolean resetShell,needsConfirmation;
     private void skinFrame(boolean formed){
@@ -255,7 +254,7 @@ public final class Printer extends BlockEntity {
         var missing=new ArrayList<Integer>();
         for(int i=SIZE;i<TOTAL;i++){
             if(ours(i))continue;
-            if(p==null||!controls(p)||!p.isAlive()||p.isSpectator()||p.level()!=level)return "请由放置者核验";
+            if(p==null||!controls(p)||!p.isAlive()||p.isSpectator()||p.level()!=level)return "请在有效范围内核验";
             var at=target(i);
             String problem=blocked(at,p);
             if(problem!=null)return problem;
@@ -353,7 +352,8 @@ public final class Printer extends BlockEntity {
             var previousManual=(BitSet)manual.clone();
             inspect(null);
             if(built.cardinality()==SIZE&&!needsConfirmation){
-                var player=owner==null?null:w.getPlayerByUUID(owner);
+                var player=w.players().stream().filter(p->p.isAlive()&&p.mayBuild()&&!p.isSpectator()&&w.mayInteract(p,worldPosition))
+                    .min(java.util.Comparator.comparingDouble(p->worldPosition.distToCenterSqr(p.position()))).orElse(null);
                 if(player!=null&&worldPosition.distToCenterSqr(player.position())<=1024)form(player);
                 else if(!old.equals(built)||!previousManual.equals(manual))sync();
             }
@@ -375,7 +375,7 @@ public final class Printer extends BlockEntity {
             return;
         }
         if(phase!=Phase.PRINTING)return;
-        Player p=owner==null?null:w.getPlayerByUUID(owner);
+        Player p=operator==null?null:w.getPlayerByUUID(operator);
         if(p==null||p.distanceToSqr(worldPosition.getX()+.5,worldPosition.getY()+.5,worldPosition.getZ()+.5)>1024){
             pause(p,"玩家离开施工范围");return;
         }
@@ -437,7 +437,7 @@ public final class Printer extends BlockEntity {
     // All owner, loaded-chunk, protected-break and inventory checks precede the first removal.
     boolean dismantle(ServerPlayer p){
         if(isWarp())return false;
-        if(!mayUse(p,GameType.SURVIVAL)||dismantling||migrateConsole||owner==null||!owner.equals(p.getUUID()))return false;
+        if(!mayUse(p,GameType.SURVIVAL)||dismantling||migrateConsole||owner==null)return false;
         var w=(ServerLevel)level;
         if(!loaded()){tell(p,"拆除前需加载完整区域，未改动任何方块");return false;}
         var cells=new ArrayList<TeardownCell>();
@@ -488,7 +488,7 @@ public final class Printer extends BlockEntity {
                         Block.UPDATE_CLIENTS|Block.UPDATE_KNOWN_SHAPE|Block.UPDATE_SUPPRESS_DROPS))return false;
             }
             if(p.serverLevel()!=w||!p.isAlive()||p.gameMode.getGameModeForPlayer()!=GameType.SURVIVAL
-                ||!owner.equals(p.getUUID()))return false;
+                )return false;
             for(int i=0;i<prior.size();i++)
                 if(!prior.get(i).save(new CompoundTag()).equals(p.getInventory().items.get(i).save(new CompoundTag())))return false;
             for(int i=0;i<inventory.size();i++)

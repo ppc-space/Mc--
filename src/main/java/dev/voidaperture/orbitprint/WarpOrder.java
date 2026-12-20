@@ -60,9 +60,10 @@ final class WarpOrder {
         }
         return new WarpOrder(owner,identity,stage,next,kind);
     }
-    WarpOrder deploy(){
+    WarpOrder deploy(){return deploy(owner);}
+    WarpOrder deploy(UUID operator){
         if(!ready())throw new IllegalStateException();
-        return new WarpOrder(owner,identity,Stage.DEPLOYED,new int[held.length],kind);
+        return new WarpOrder(operator,identity,Stage.DEPLOYED,new int[held.length],kind);
     }
     WarpOrder recover(){
         if(stage!=Stage.DEPLOYED)throw new IllegalStateException();

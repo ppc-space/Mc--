@@ -12,11 +12,7 @@ final class WarpUpgrade {
     static final String[] PARTS={"warp_foot","warp_conduit","warp_repeater","warp_prism","warp_focus","warp_crown"};
     static final String[] NAMES={"折跃基座","折能导轨","中继线圈柱","相位棱镜","引力聚束器","穹轨天线"};
     static String hint(int part){
-        return switch(part){
-            case 0->"一级折跃站 · 与控制器同高，放在四角";
-            case 1->"一级折跃站 · 与控制器同高，放在四边正中";
-            default->"折跃站第 "+part+" 层 · 四角各 1 个，放在"+NAMES[part==2?0:part-1]+"上";
-        };
+        return "折跃站 "+Math.max(1,part)+" 级构件 · 放入背包后在升级页自动装配";
     }
     record Cell(int tier,int x,int y,int z,int part){
         // The authored corner is NW, the authored rail faces north.

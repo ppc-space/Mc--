@@ -339,3 +339,17 @@ tasks.register('verifyWarpSurvival', JavaExec) {
     javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(17) }
 }
 tasks.named('check') { dependsOn 'verifyWarpSurvival' }
+
+// Jade is only needed at compile time. Offline builds can supply the installed Forge jar.
+repositories {
+    ivy {
+        url = uri("https://cdn.modrinth.com/data/nvQzSEkH/versions/Fsg63VLw/")
+        patternLayout { artifact "[artifact]-[revision].[ext]" }
+        metadataSources { artifact() }
+        content { includeGroup "jade.api" }
+    }
+}
+dependencies {
+    compileOnly(project.hasProperty('jadeApi') ? files(project.property('jadeApi')) :
+        "jade.api:Jade-1.20.1-Forge:11.13.4@jar")
+}

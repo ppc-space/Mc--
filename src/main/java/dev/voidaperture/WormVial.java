@@ -12,7 +12,7 @@ import net.minecraft.world.level.material.Fluids;
 import net.minecraftforge.fluids.FluidStack;
 
 /**
- * Whole-balance recovery for one owner: a clean vial can move the exact 1..4000 mB native
+ * Whole-balance recovery by receipt: a clean vial can move the exact 1..4000 mB native
  * balance from one tank to one hand slot; a sealed vial can return it to a valid local tank.
  * The caller must validate the live/recovery node, dimension, reach as appropriate and its owner,
  * then register/retire the receipt and mark the ledger dirty on a positive result. Only the server
@@ -66,7 +66,7 @@ public final class WormVial {
         int slot = inventory.selected;
         if (!validSlot(slot)) return 0;
         Sample sample = inspect(inventory.getItem(slot), vialItem);
-        if (sample == null || !sample.equals(registered) || !legalOwner.equals(sample.owner())) return 0;
+        if (sample == null || !sample.equals(registered)) return 0;
         FluidStack offered = new FluidStack(sample.fluid(), sample.amount());
         if (tank.fill(offered, true) != sample.amount()) return 0;
 
@@ -99,7 +99,7 @@ public final class WormVial {
     }
 
     private static boolean legal(ServerPlayer player, UUID owner) {
-        return player != null && owner != null && owner.equals(player.getUUID())
+        return player != null && owner != null
                 && player.serverLevel().getServer().isSameThread()
                 && player.isAlive() && !player.isSpectator() && player.mayBuild();
     }

@@ -46,7 +46,7 @@ public final class WarpOrderCheck {
         var book=new WarpBook();var entry=new WarpBook.Entry(waiting);
         book.record(link,entry);
         book=round(book);
-        require(book.blocked(link)&&book.account(link,other)==null&&Arrays.equals(book.find(link).order.amounts(),partial));
+        require(book.blocked(link)&&book.account(link,other)==book.find(link)&&Arrays.equals(book.find(link).order.amounts(),partial));
         var legacy=book.save(new CompoundTag());
         legacy.putInt("Version",1);
         var old=legacy.getList("Orders",Tag.TAG_COMPOUND).getCompound(0);
@@ -107,7 +107,8 @@ public final class WarpOrderCheck {
         }
         many=round(many);
         for(var kind:WarpKind.values()){
-            require(many.account(link,other,kind,77)==null);
+            require(many.account(link,other,kind,0)==many.find(link,kind,0));
+            require(many.account(link,other,kind,77)!=null&&many.find(link,kind,77)==null);
             var running=many.find(link,kind,1);require(running!=null&&running.order.kind==kind&&many.at(running.core)==running);
             for(long at:running.positions)require(many.member(BlockPos.of(at))==running);
             require(many.find(link,kind,0).order.ready()&&many.find(link,kind,2).order.cost()==kind.move);

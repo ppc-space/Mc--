@@ -44,8 +44,8 @@ final class WarehousePort extends BlockEntity {
         if(player instanceof net.minecraftforge.common.util.FakePlayer||!player.isAlive()||!player.mayBuild()
             ||player.isSpectator()||!w.mayInteract(player,worldPosition)||worldPosition.distToCenterSqr(player.position())>36
             ||!MachineBoundary.permits(w,worldPosition))return;
-        if(out==null||!out.owner.equals(player.getUUID())){
-            Gate.note(player,"请操作自己的出货口，中继阵需先关闭指定木桶推送");
+        if(out==null){
+            Gate.note(player,"请对准有效出货口，中继阵需先关闭指定木桶推送");
             return;
         }
         selected=out.equals(selected)?null:out;

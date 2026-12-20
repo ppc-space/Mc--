@@ -12,9 +12,9 @@ import static dev.voidaperture.WarehouseMenu.*;
 
 /** Client-only control panel. All numbers and enabled states are derived from the server view. */
 final class WarehouseScreen extends AbstractContainerScreen<WarehouseMenu> {
-    private static final int EDGE = 0xff273b48, PANEL = 0xfff6f7f6, METAL = 0xffd6dfe1,
-            STEEL = 0xff415561, BEVEL = 0xff95a5ac, TEXT = 0xff192833, COPPER = 0xffa87842,
-            MILD = 0xff415561, MINT = 0xff00695e, BLUE = 0xff005d89, ALERT = 0xff994005;
+    private static final int EDGE = ConsolePalette.EDGE, PANEL = ConsolePalette.CARD, METAL = ConsolePalette.HEADER,
+            STEEL = ConsolePalette.MUTED, BEVEL = ConsolePalette.LINE, TEXT = ConsolePalette.TEXT, ACCENT = ConsolePalette.ACCENT,
+            MILD = ConsolePalette.MUTED, MINT = ConsolePalette.CYAN, BLUE = ConsolePalette.BLUE, ALERT = ConsolePalette.ALERT;
     private static final int[] STEPS = {FORMED, ANCHOR, PAIRED, BOUND};
     private static final String[] NAMES = {"成型", "挂锚", "配对", "绑定"};
     private static final String[] TIPS = {
@@ -77,7 +77,7 @@ final class WarehouseScreen extends AbstractContainerScreen<WarehouseMenu> {
             case 1 -> "补齐上方标记的缺件，再检查成型。";
             case 2 -> "等待标记区块加载，再检查成型。";
             case 3 -> "核对标记处的方块、朝向和占用情况。";
-            case 4 -> "在上层后排中间框架的背面挂上自己的锚。";
+            case 4 -> "在上层后排中间框架的背面挂上锚点。";
             case 5 -> "背面锚不属于你，无法绑定或读取库存。";
             case 6 -> "先在两端锚的菜单点「配对」：发送端在先。";
             case 7 -> "核对上方方向和对端坐标，再点「绑定线路」。";
@@ -106,17 +106,17 @@ final class WarehouseScreen extends AbstractContainerScreen<WarehouseMenu> {
         g.fill(x + 3, y + 4, x + 299, y + 236, 0x77000000);
         g.fill(x, y, x + 296, y + 232, EDGE);
         g.fill(x + 2, y + 2, x + 294, y + 230, BEVEL);
-        g.fill(x + 2, y + 2, x + 292, y + 228, 0xffffffff);
+        g.fill(x + 2, y + 2, x + 292, y + 228, ConsolePalette.LINE);
         g.fill(x + 4, y + 4, x + 292, y + 228, METAL);
-        g.fill(x + 1, y + 17, x + 4, y + 23, COPPER);
-        g.fill(x + 292, y + 17, x + 295, y + 23, COPPER);
+        g.fill(x + 1, y + 17, x + 4, y + 23, ACCENT);
+        g.fill(x + 292, y + 17, x + 295, y + 23, ACCENT);
         g.blit(ICON, x + 9, y + 6, 0, 0, 16, 16, 16, 16);
         inset(g, x + 9, y + 26, 278, 48);
         inset(g, x + 9, y + 109, 278, 52);
     }
 
     private static void inset(GuiGraphics g, int x, int y, int w, int h) {
-        g.fill(x, y, x + w, y + h, 0xffffffff);
+        g.fill(x, y, x + w, y + h, ConsolePalette.LINE);
         g.fill(x, y, x + w - 1, y + h - 1, STEEL);
         g.fill(x + 1, y + 1, x + w - 1, y + h - 1, EDGE);
         g.fill(x + 2, y + 2, x + w - 2, y + h - 2, PANEL);
@@ -131,7 +131,7 @@ final class WarehouseScreen extends AbstractContainerScreen<WarehouseMenu> {
         boolean warning = state == 1 || state == 2 || state == 3 || state == 5 ||
                 state == 10 || state == 11 || state == 14 || state == 15;
         int ink = warning ? ALERT : state == 12 || state == 13 ? MINT : BLUE;
-        text(g, "折距货栈", 30, 10, 53, EDGE);
+        text(g, "折距货栈", 30, 10, 53, ConsolePalette.TEXT);
         String facing = switch (menu.facing()) {
             case 2 -> "北"; case 3 -> "南"; case 4 -> "西"; case 5 -> "东"; default -> "-";
         };
@@ -156,14 +156,14 @@ final class WarehouseScreen extends AbstractContainerScreen<WarehouseMenu> {
 
         boolean inventory = menu.synced() && menu.has(ANCHOR);
         int used = inventory ? menu.used() : 0;
-        text(g, inventory ? "本端  " + used + "/9 格  " + menu.count() + " 件" : "本端库存  -", 12, 80, 118, EDGE);
+        text(g, inventory ? "本端  " + used + "/9 格  " + menu.count() + " 件" : "本端库存  -", 12, 80, 118, ConsolePalette.TEXT);
         for (int i = 0; i < 9; i++) {
             int x = 12 + i * 12;
             g.fill(x, 95, x + 10, 102, STEEL);
             g.fill(x + 1, 96, x + 9, 101, i < used ? MINT : BEVEL);
         }
         g.fill(130, 80, 131, 103, BEVEL);
-        text(g, "全线共享  8 件 / 20 有效刻", 141, 80, 144, EDGE);
+        text(g, "全线共享  8 件 / 20 有效刻", 141, 80, 144, ConsolePalette.TEXT);
         text(g, "最近一笔  " + (menu.last() > 0 ? menu.last() + " 件" : "暂无"), 141, 94, 144, STEEL);
         text(g, hint(), 17, 116, 260, warning ? ALERT : TEXT);
         text(g, "手动存取或配对：空手右击背面锚。", 17, 131, 260, MILD);
@@ -183,7 +183,7 @@ final class WarehouseScreen extends AbstractContainerScreen<WarehouseMenu> {
                 default -> "未启用";
             };
             text(g,stage+"  框架 "+menu.framesMissing()+"/背包"+menu.framesHeld()+
-                    "  端口 "+menu.portsMissing()+"/背包"+menu.portsHeld(),12,192,272,EDGE);
+                    "  端口 "+menu.portsMissing()+"/背包"+menu.portsHeld(),12,192,272,ConsolePalette.TEXT);
         }
     }
 

@@ -12,9 +12,9 @@ import static dev.voidaperture.RelayMenu.*;
 
 final class RelayScreen extends AbstractContainerScreen<RelayMenu> {
     private static final int W = 308, H = 226;
-    private static final int EDGE = 0xff273b48, PANEL = 0xfff6f7f6, METAL = 0xffd6dfe1,
-            BEVEL = 0xff95a5ac, TEXT = 0xff192833, STEEL = 0xff415561, SOFT = 0xff415561,
-            COPPER = 0xffa87842, MINT = 0xff00695e, BLUE = 0xff005d89, ALERT = 0xff994005;
+    private static final int EDGE = ConsolePalette.EDGE, PANEL = ConsolePalette.CARD, METAL = ConsolePalette.HEADER,
+            BEVEL = ConsolePalette.LINE, TEXT = ConsolePalette.TEXT, STEEL = ConsolePalette.MUTED, SOFT = ConsolePalette.MUTED,
+            ACCENT = ConsolePalette.ACCENT, MINT = ConsolePalette.CYAN, BLUE = ConsolePalette.BLUE, ALERT = ConsolePalette.ALERT;
     private static final ResourceLocation ICON = ResourceLocation.fromNamespaceAndPath(
             VoidAperture.ID, "textures/aperture/anchor_idle.png");
     private static final int[] BX = {9, 68, 127, 13, 160, 186, 80, 227, 13, 160};
@@ -22,7 +22,7 @@ final class RelayScreen extends AbstractContainerScreen<RelayMenu> {
     private static final int[] BW = {56, 56, 56, 63, 63, 56, 65, 65, 132, 132};
     private static final String[] TIPS = {
             "检查 3 × 3 × 2 内的 15 格、朝向和占用。",
-            "绑定到中层后排中央 M 面的自有虫洞及其已确认路线。",
+            "绑定到中层后排中央 M 面的虫洞及其已确认路线。",
             "授权相邻设备按外侧端口存取。两端中继都必须各自审核授权。",
             "左外口依次切物品、流体、关闭。先撤销本机授权、清空受影响缓存。切换会清过滤及主动推送设置。",
             "右外口依次切物品、流体、关闭。先撤销本机授权、清空受影响缓存。切换会清过滤及主动推送设置。",
@@ -93,7 +93,7 @@ final class RelayScreen extends AbstractContainerScreen<RelayMenu> {
             case 2 -> "区块未加载";
             case 3 -> "结构冲突";
             case 4 -> "背面缺虫洞";
-            case 5 -> "不是自己的锚";
+            case 5 -> "锚点无效";
             case 6 -> "尚未配对";
             case 7 -> "待绑定";
             case 8 -> "未授权自动化";
@@ -113,8 +113,8 @@ final class RelayScreen extends AbstractContainerScreen<RelayMenu> {
         return switch (menu.status()) {
             case 0 -> "检查 15 格成型；左、右只与对端同侧对接。";
             case 1, 2, 3 -> "检查位置  " + menu.coordinates();
-            case 4 -> "在中层后排中央框架的背面挂上升级后的自有虫洞。";
-            case 5 -> "换用自有虫洞；本面板不提供别人的库存。";
+            case 4 -> "在中层后排中央框架的背面挂上升级后的虫洞。";
+            case 5 -> "请确认虫洞有效，区块已加载。";
             case 6 -> "先用背面虫洞登记配对，本机不强制加载对端。";
             case 7 -> "在虫洞端连接确认后，把本机绑定到这条线路。";
             case 8 -> "配置外侧口和过滤；确认后授权相邻设备。";
@@ -123,7 +123,7 @@ final class RelayScreen extends AbstractContainerScreen<RelayMenu> {
             case 11 -> "物品、流体独立暂停；在背面虫洞恢复需要的一路。";
             case 12 -> "方向由背面虫洞控制；物品与流体不共用额度。";
             case 13 -> "分别核对左右同侧；入口与出口必须介质相同。";
-            case 14 -> "确认仅由所有者操作，并重开最新的控制界面。";
+            case 14 -> "请靠近机器并重新打开控制界面。";
             case 15 -> "检查出口容器及可接受物品；没接到的不会扣走。";
             case 16 -> "检查接收罐余量及液种；不同流体不混入。";
             default -> "等待服务器同步…";
@@ -131,7 +131,7 @@ final class RelayScreen extends AbstractContainerScreen<RelayMenu> {
     }
 
     private static void inset(GuiGraphics g, int x, int y, int w, int h) {
-        g.fill(x, y, x + w, y + h, 0xffffffff);
+        g.fill(x, y, x + w, y + h, ConsolePalette.LINE);
         g.fill(x, y, x + w - 1, y + h - 1, BEVEL);
         g.fill(x + 1, y + 1, x + w - 1, y + h - 1, EDGE);
         g.fill(x + 2, y + 2, x + w - 2, y + h - 2, PANEL);
@@ -151,10 +151,10 @@ final class RelayScreen extends AbstractContainerScreen<RelayMenu> {
         g.fill(x + 3, y + 4, x + W + 3, y + H + 4, 0x77000000);
         g.fill(x, y, x + W, y + H, EDGE);
         g.fill(x + 2, y + 2, x + W - 2, y + H - 2, BEVEL);
-        g.fill(x + 2, y + 2, x + W - 4, y + H - 4, 0xffffffff);
+        g.fill(x + 2, y + 2, x + W - 4, y + H - 4, ConsolePalette.LINE);
         g.fill(x + 4, y + 4, x + W - 4, y + H - 4, METAL);
-        g.fill(x + 1, y + 17, x + 4, y + 23, COPPER);
-        g.fill(x + W - 4, y + 17, x + W - 1, y + 23, COPPER);
+        g.fill(x + 1, y + 17, x + 4, y + 23, ACCENT);
+        g.fill(x + W - 4, y + 17, x + W - 1, y + 23, ACCENT);
         g.blit(ICON, x + 9, y + 6, 0, 0, 16, 16, 16, 16);
         inset(g, x + 8, y + 24, 292, 17);
         if (printing.showing()) { inset(g, x+8,y+65,290,106); return; }
@@ -185,7 +185,7 @@ final class RelayScreen extends AbstractContainerScreen<RelayMenu> {
     }
 
     @Override protected void renderLabels(GuiGraphics g, int mouseX, int mouseY) {
-        text(g, "界流中继阵", 29, 10, 83, EDGE);
+        text(g, "界流中继阵", 29, 10, 83, ConsolePalette.TEXT);
         String facing = switch (menu.facing()) { case 2 -> "北"; case 3 -> "南"; case 4 -> "西"; case 5 -> "东"; default -> "—"; };
         if (menu.synced() && !menu.printer().available()) text(g, "正面朝" + facing, 106, 10, 64, STEEL);
         if (printing.draw(g,font,16,73,276,TEXT,SOFT)) return;

@@ -43,18 +43,18 @@ public final class DaylightButton extends Button {
         boolean focus=active&&isFocused(),hover=active&&isHovered();
         boolean down=active&&net.minecraft.Util.getMillis()<pressedUntil;
         boolean accent=active&&(primary||selected||down);
-        int edge=!active?0xffc2cbce:focus||hover?0xff125978:accent?0xff17465e:0xff84959d;
-        int fill=!active?0xffdde2e3:down?0xff112e40:accent?(hover?0xff165974:0xff20475c):
-            hover?0xffd5e6eb:0xfff4f6f5;
+        int edge=!active?0xff2b415e:focus||hover?0xff94eeff:accent?0xff50d6fb:0xff46759a;
+        int fill=!active?0xff172841:down?0xff0e4e79:accent?(hover?0xff177da9:0xff115c8c):
+            hover?0xff274e72:0xff1c3655;
         g.fill(x,y,x+w,y+h,edge);
         g.fill(x+1,y+1,x+w-1,y+h-1,fill);
-        if(focus)g.renderOutline(x+1,y+1,w-2,h-2,accent?0xffadd6e5:0xff33758e);
-        if(selected)g.fill(x+2,y+h-3,x+w-2,y+h-1,0xff78c9e5);
+        if(focus)g.renderOutline(x+1,y+1,w-2,h-2,accent?0xffadd6e5:0xff6ccff7);
+        if(selected)g.fill(x+2,y+h-3,x+w-2,y+h-1,0xff62fff0);
         var font=Minecraft.getInstance().font;
         String raw=getMessage().getString();
         String text=ChatFormatting.stripFormatting(raw);
-        int ink=!active?0xff51616a:accent?0xfff6f9fb:raw.startsWith("§a")?0xff006354:raw.startsWith("§e")?0xff90400c:
-            raw.startsWith("§b")?0xff005d89:0xff143949;
+        int ink=!active?0xff829db9:accent?ConsolePalette.TEXT:raw.startsWith("§a")?ConsolePalette.CYAN:
+            raw.startsWith("§e")?ConsolePalette.VIOLET:raw.startsWith("§b")?ConsolePalette.BLUE:ConsolePalette.TEXT;
         float scale=Math.min(1f,(float)(w-4)/Math.max(1,font.width(text)));
         g.pose().pushPose();
         g.pose().translate(x+w/2,y+h/2+(down?1:0),0);

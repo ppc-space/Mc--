@@ -18,12 +18,12 @@ public final class RingAccess {
     }
     public static boolean removable(ServerLevel l,BlockPos pos,UUID owner){
         var data=ProjectionData.get(l);var plan=data.at(pos);
-        return plan!=null&&owner.equals(plan.owner)&&data.online(l,plan)&&plan.removable()&&data.conditioning(plan)==null;
+        return plan!=null&&data.online(l,plan)&&plan.removable()&&data.conditioning(plan)==null;
     }
     public static Reading read(ServerLevel l, BlockPos pos, UUID owner) {
         var data = ProjectionData.get(l);
         var plan = data.at(pos);
-        if (plan == null || !owner.equals(plan.owner) || !data.online(l,plan)) return null;
+        if (plan == null || !data.online(l,plan)) return null;
         int pending = 0;
         for (var type : ProjectionPlan.Goods.values()) pending += plan.pending(type);
         return new Reading(plan.id, plan.epoch(), plan.revision(), plan.size(), plan.load(), plan.streak(),

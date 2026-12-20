@@ -102,12 +102,12 @@ final class FieldCrystal extends Device {
         String status=(mode==Mode.UNLINKED?"未链接":"已链接 "+crystal.parents.size()+" 座")+"    /    "+
             (mode==Mode.ACTIVE?"已激活":"未激活");
         if(station==null){
-            DeviceOptions.open(p,at,"能量水晶",Component.literal(status+"\n先空手右击自己的折跃站，再回到此处管理链接。"),id->{},"关闭");
+            DeviceOptions.open(p,at,"能量水晶",Component.literal(status+"\n先空手右击折跃站，再回到此处管理链接。"),id->{},"关闭");
             return;
         }
         var pos=station.getBlockPos();
         String note=!bound?"尚未链接所选站 · 水平距离 24 至 32 格":
-            online(station)?"所选站已激活 · 扩展半径 24 格":station.rank==0?"链接保留 · 请先组装一级折跃站":"链接保留 · 检查已升各层构件和区块加载";
+            online(station)?"所选站已激活 · 扩展半径 24 格":station.rank==0?"链接保留 · 请先升级折跃站":"链接保留 · 检查已升各层构件和区块加载";
         var info=Component.literal(status+"\n所选站  "+pos.toShortString()+"  ·  "+station.crystals.size()+" / 4\n"+note);
         DeviceOptions.open(p,at,"能量水晶",info,id->{
             if(w.hasChunkAt(pos)&&w.getBlockEntity(pos)==station&&w.getBlockEntity(at)==crystal

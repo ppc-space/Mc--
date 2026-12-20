@@ -1,5 +1,6 @@
 package dev.voidaperture.orbitprint;
 
+import dev.voidaperture.ConsolePalette;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.MenuScreens;
@@ -48,13 +49,13 @@ public final class PrintScreen extends AbstractContainerScreen<PrintMenu> {
     }
     @Override protected void renderBg(GuiGraphics g,float t,int x,int y){
         int l=leftPos,h=topPos;
-        g.fill(l,h,l+imageWidth,h+imageHeight,0xff273b48);
-        g.fill(l+1,h+1,l+imageWidth-1,h+imageHeight-1,0xffedf0ef);
-        g.fill(l+12,h+43,l+224,h+48,0xff95a5ac);
-        g.fill(l+12,h+43,l+12+212*menu.get(1)/Blueprint.SIZE,h+48,0xff226584);
+        g.fill(l,h,l+imageWidth,h+imageHeight,ConsolePalette.EDGE);
+        g.fill(l+1,h+1,l+imageWidth-1,h+imageHeight-1,ConsolePalette.PANEL);
+        g.fill(l+12,h+43,l+224,h+48,ConsolePalette.LINE);
+        g.fill(l+12,h+43,l+12+212*menu.get(1)/Blueprint.SIZE,h+48,ConsolePalette.ACCENT);
     }
     @Override protected void renderLabels(GuiGraphics g,int x,int y){
-        int mint=0xff00695e,white=0xff192833,soft=0xff415561;
+        int mint=ConsolePalette.CYAN,white=ConsolePalette.TEXT,soft=ConsolePalette.MUTED;
         g.drawString(font,"穹轨折向阵  /  "+PHASE[menu.get(0)],12,12,white,false);
         g.drawString(font,"向"+FACE[menu.get(2)]+"展开 28 格",12,29,soft,false);
         g.drawString(font,menu.get(1)+" / "+Blueprint.SIZE,150,29,mint,false);
@@ -63,9 +64,9 @@ public final class PrintScreen extends AbstractContainerScreen<PrintMenu> {
             int i=mat.ordinal(),row=73+i*14,have=menu.get(i+4),need=menu.get(i+7);
             g.drawString(font,mat.label,12,row,white,false);
             g.drawString(font,""+have,84,row,white,false);
-            g.drawString(font,""+need,151,row,have>=need?mint:0xff994005,false);
+            g.drawString(font,""+need,151,row,have>=need?mint:ConsolePalette.ALERT,false);
         }
-        g.drawString(font,menu.get(3)==0?"仅放置者可以操作":menu.get(0)==4?"生产请右击上方横梁的穹轨主控器":"缺件可原位补回，也可从背包续打",12,117,soft,false);
+        g.drawString(font,menu.get(3)==0?"当前无法操作":menu.get(0)==4?"生产请右击上方横梁的穹轨主控器":"缺件可原位补回，也可从背包续打",12,117,soft,false);
         if(menu.get(PrintMenu.MODE)==PrintMenu.CREATIVE)
             g.drawString(font,"创造：免费成型，仍会检查施工区域",12,189,soft,false);
         else if(menu.get(PrintMenu.MODE)==PrintMenu.SURVIVAL)

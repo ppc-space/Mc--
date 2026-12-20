@@ -98,6 +98,9 @@ final class WarehouseBlocks {
 
     private static final class Controller extends Part {
         private final boolean relay;
+        @Override public void animateTick(BlockState state,net.minecraft.world.level.Level level,net.minecraft.core.BlockPos pos,net.minecraft.util.RandomSource random){
+            if(state.getValue(FORMED))FormationFx.face(level,pos,state.getValue(FACING),relay?0xffb14e:0x3efed6);
+        }
         Controller() { this(false); }
         Controller(boolean relay) {
             this.relay = relay;
@@ -122,11 +125,11 @@ final class WarehouseBlocks {
             if (p instanceof ServerPlayer player) {
                 if(dev.voidaperture.orbitprint.WarpConstruction.interact(player,pos))return InteractionResult.CONSUME;
                 if (relay) {
-                    if (Relay.open(player,pos) == null) Gate.note(player,"请由控制器放置者在 5 格内操作");
+                    if (Relay.open(player,pos) == null) Gate.note(player,"请在控制器 5 格内操作");
                     else player.openMenu(new SimpleMenuProvider((id,inv,ignored) ->
                             new RelayMenu(id,inv,player.serverLevel(),pos.immutable()),Component.literal("界流中继阵")));
                 } else if (Warehouse.open(player, pos) == null)
-                    Gate.note(player, "仅放置者可管理 · 请确认距离、建造权限和存档状态");
+                    Gate.note(player, "请确认距离、建造权限和存档状态");
                 else player.openMenu(new SimpleMenuProvider((id, inv, ignored) ->
                         new WarehouseMenu(id, inv, player.serverLevel(), pos.immutable()), Component.literal("折距货栈")));
             }

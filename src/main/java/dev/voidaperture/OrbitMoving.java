@@ -36,7 +36,7 @@ final class OrbitMoving extends SavedData {
     }
     static boolean seal(ServerLevel l,ServerPlayer p,OrbitMachine.Station s,BooleanSupplier hasJobs){
         if(!l.getServer().isSameThread()||s==null||!s.printed||hasJobs==null||p.isCreative()
-            ||!s.owner.equals(p.getUUID())||!OrbitMachine.may(l,p,s.origin)||s.outputMask!=0||hasJobs.getAsBoolean())return false;
+            ||!OrbitMachine.may(l,p,s.origin)||s.outputMask!=0||hasJobs.getAsBoolean())return false;
         var data=OrbitMachine.get(l);var printer=OrbitMachine.command(l,s.origin,s.owner);
         if(data.stations.get(s.origin)!=s||printer==null||printer.isWarp())return false;
         for(var a:s.arms.values())if(a.enabled()||a.ledger().sample()!=null||a.ledger().buffer()!=0)return false;
@@ -50,8 +50,9 @@ final class OrbitMoving extends SavedData {
         var at=site(l,s.origin);
         var old=auth.grants.get(s.id);
         var previous=old==null?OrbitRelocation.initial(auth.world,s.owner,s.id,at):old;
-        var next=previous.seal(p.getUUID(),at,UUID.randomUUID(),true);
+        var next=previous.seal(s.owner,at,UUID.randomUUID(),true);
         if(next==previous)return false;
+        next=new OrbitRelocation(next.world(),p.getUUID(),next.station(),next.generation(),null,next.nonce());
         var encoded=new ItemStack(OrbitPrint.printerItem());
         if(encoded.isEmpty())return false;
         encoded.getOrCreateTag().put(TOKEN,encodeToken(next.token()));
@@ -72,8 +73,9 @@ final class OrbitMoving extends SavedData {
         if(auth.unreadable!=null||data.stations.get(s.origin)!=s||data.claims.get(s.origin)!=s)return false;
         var at=site(l,s.origin);var old=auth.grants.get(s.id);
         var previous=old==null?OrbitRelocation.initial(auth.world,s.owner,s.id,at):old;
-        var next=previous.seal(p.getUUID(),at,UUID.randomUUID(),true);
+        var next=previous.seal(s.owner,at,UUID.randomUUID(),true);
         if(next==previous)return false;
+        next=new OrbitRelocation(next.world(),p.getUUID(),next.station(),next.generation(),null,next.nonce());
         var core=new ItemStack(OrbitPrint.printerItem());
         if(core.isEmpty())return false;
         core.getOrCreateTag().put(TOKEN,encodeToken(next.token()));
@@ -113,8 +115,9 @@ final class OrbitMoving extends SavedData {
         catch(RuntimeException malformed){return false;}
         var auth=get(l);if(auth.unreadable!=null)return false;
         var old=auth.grants.get(token.station());if(old==null)return false;
-        var next=old.redeem(auth.world,p.getUUID(),token,site(l,console),true);
+        var next=old.redeem(auth.world,old.owner(),token,site(l,console),true);
         if(next==old)return false;
+        next=new OrbitRelocation(next.world(),p.getUUID(),next.station(),next.generation(),next.active(),null);
         auth.grants.put(token.station(),next);auth.checkpoint(l);
         if(!Boolean.TRUE.equals(install.apply(token.station()))){
             auth.grants.put(token.station(),old);auth.checkpoint(l);return false;

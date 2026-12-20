@@ -97,7 +97,7 @@ public final class TerminalModule {
             if(w instanceof ServerLevel l&&player instanceof ServerPlayer owner){
                 var ledger=Ledger.get(l);
                 if(!ledger.frozen&&eligible(owner,p)&&MachineBoundary.permits(l,p)
-                        &&ledger.lampOwner(l,p,owner.getUUID()))
+                        &&ledger.activeLamp(l,p))
                     l.setBlock(p,s.cycle(LIT),SAFE_FLAGS);
                 else note(owner,"permission");
             }
@@ -156,7 +156,7 @@ public final class TerminalModule {
 
     private static void useMachine(ServerPlayer p,BlockPos pos){
         var level=p.serverLevel();var book=Ledger.get(level);var machine=book.at(level,pos);
-        if(book.frozen||machine==null||!machine.owner.equals(p.getUUID())||!eligible(p,pos)||!MachineBoundary.permits(level,pos)){
+        if(book.frozen||machine==null||!eligible(p,pos)||!MachineBoundary.permits(level,pos)){
             note(p,"permission");return;
         }
         ItemStack hand=p.getMainHandItem();
@@ -189,7 +189,7 @@ public final class TerminalModule {
     private static Unit owned(ServerPlayer p,BlockPos at){
         if(!eligible(p,at)||!MachineBoundary.permits(p.serverLevel(),at)||!p.serverLevel().getBlockState(at).is(MACHINE.get()))return null;
         var l=Ledger.get(p.serverLevel());var unit=l.at(p.serverLevel(),at);
-        return !l.frozen&&unit!=null&&unit.owner.equals(p.getUUID())?unit:null;
+        return !l.frozen&&unit!=null?unit:null;
     }
     record Session(boolean active,boolean cross,boolean routeReady,int count,Cell cursor,int supplies){}
     static Session view(ServerPlayer p,BlockPos at,int x,int y,int z,Material current){
@@ -331,8 +331,8 @@ public final class TerminalModule {
             if(frozen||!issued.contains(order)||installed(order)||at(l,p)!=null)throw new IllegalStateException("Terminal installation not authorized");
             machines.put(new Place(l.dimension(),p.immutable()),new Unit(order,owner));setDirty();
         }
-        boolean lampOwner(ServerLevel l,BlockPos pos,UUID owner){
-            return machines.values().stream().anyMatch(m->m.running()&&m.owner.equals(owner)
+        boolean activeLamp(ServerLevel l,BlockPos pos){
+            return machines.values().stream().anyMatch(m->m.running()
                     &&m.dimension.equals(l.dimension())&&m.deployed.get(pos)==Material.REDSTONE_LAMP);
         }
         boolean claimed(ServerLevel l,BlockPos pos){

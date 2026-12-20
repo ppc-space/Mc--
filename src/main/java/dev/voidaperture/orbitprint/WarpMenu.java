@@ -15,11 +15,15 @@ import static dev.voidaperture.orbitprint.WarpOrder.BILL;
 
 final class WarpMenu extends AbstractContainerMenu {
     static MenuType<WarpMenu> type;
-    static final int POWER=16,STATE=17,NOTICE=18,FOUND=19,KIND=35,SLOT=36,UPGRADE=37,RANK=38,LOW=39,HIGH=40,PHASE=41,PREVIEW=42,CORE=43,HEADING=49,PAGE=50,LINK=51,OUTSIDE=52,TX=53,SX=TX+6;
-    private final SimpleContainerData data=new SimpleContainerData(SX+6);
+    static final int POWER=16,STATE=17,NOTICE=18,FOUND=19,KIND=35,SLOT=36,UPGRADE=37,RANK=38,LOW=39,HIGH=40,PHASE=41,PREVIEW=42,CORE=43,HEADING=49,PAGE=50,LINK=51,OUTSIDE=52,TX=53,SX=TX+6,PAIR=SX+6,INDUSTRY=PAIR+1,LIFT=INDUSTRY+1,PART_COUNT=LIFT+1;
+    private final SimpleContainerData data=new SimpleContainerData(PART_COUNT+6);
     private final Player viewer;
     private final WarpPreview.Node node;
     private int notice,page;
+    private WarpKind viewedKind;
+    private int viewedSlot;
+    private void rememberSelection(){viewedKind=node.kind;viewedSlot=node.slot;}
+    private boolean changedSelection(){return page==1&&(node.kind!=viewedKind||node.slot!=viewedSlot);}
     private boolean station(){return node.getBlockState().is(WarpPreview.DEVICES[0]);}
     private WarpPreview.Node store(ServerPlayer p){
         return !station()?node:WarpSurvival.linked(p.serverLevel(),p,node.link)
@@ -28,7 +32,7 @@ final class WarpMenu extends AbstractContainerMenu {
     private final Map<Item,Integer> ingredients=new IdentityHashMap<>();
     WarpMenu(int id,Inventory inv){this(id,inv,null);}
     private WarpMenu(int id,Inventory inv,WarpPreview.Node n){
-        super(type,id);viewer=inv.player;node=n;
+        super(type,id);viewer=inv.player;node=n;if(n!=null)rememberSelection();
         if(n!=null&&station())page=viewer.isShiftKeyDown()||!viewer.isCreative()&&n.rank==0?2:n.target!=null?1:0;
         if(n!=null)for(int i=0;i<BILL.size();i++)ingredients.put(item(i),i);
         addDataSlots(data);refresh();
@@ -50,14 +54,31 @@ final class WarpMenu extends AbstractContainerMenu {
         }
         return result;
     }
+    private WarpPreview.Node selectedStation(ServerPlayer p){
+        var w=p.serverLevel();
+        var key=p.getPersistentData().getCompound(WarpPreview.SELECT);
+        if(!key.contains("Pos")||!w.dimension().location().toString().equals(key.getString("Dim")))return null;
+        var at=net.minecraft.core.BlockPos.of(key.getLong("Pos"));
+        return at.distSqr(node.getBlockPos())<=256*256&&w.hasChunkAt(at)
+            &&w.getBlockEntity(at) instanceof WarpPreview.Node master
+            &&master.getBlockState().is(WarpPreview.DEVICES[0])&&master.allowed(p)?master:null;
+    }
     private void refresh(){
         if(node==null||!(viewer instanceof ServerPlayer p)||!stillValid(p))return;
+        if(changedSelection()){page=0;notice=0;}
         var w=p.serverLevel();var pos=node.getBlockPos();
+        data.set(INDUSTRY,FoldWorldProfile.industry(w)?1:0);
+        if(!station()){
+            var master=selectedStation(p);
+            data.set(PAIR,master==null?0:pos.equals(master.link)?2:master.busy()||master.stage==WarpPreview.Stage.AIM?3:1);
+        }
         data.set(KIND,node.kind.ordinal());data.set(SLOT,node.slot);data.set(NOTICE,notice);
         data.set(PREVIEW,p.isCreative()?1:0);data.set(PAGE,page);
         if(node.getBlockState().is(WarpPreview.DEVICES[0])){
             data.set(UPGRADE,1);data.set(RANK,node.rank);data.set(PHASE,node.stage.ordinal());data.set(HEADING,node.turns);
             int mask=WarpUpgrade.filled(w,node,p);
+            data.set(LIFT,node.lift==null?0:node.lift.layer());
+            if(page==2)for(int i=0;i<6;i++)data.set(PART_COUNT+i,StationLift.count(p,i));
             data.set(LOW,mask&4095);data.set(HIGH,mask>>>12);data.set(OUTSIDE,node.outside.cardinality());
             int[] stationCoords={pos.getX(),pos.getY(),pos.getZ()};
             for(int i=0;i<3;i++){data.set(SX+i*2,stationCoords[i]&32767);data.set(SX+i*2+1,stationCoords[i]>>15);}
@@ -90,13 +111,24 @@ final class WarpMenu extends AbstractContainerMenu {
     @Override public void broadcastChanges(){refresh();super.broadcastChanges();}
     @Override public ItemStack quickMoveStack(Player p,int slot){return ItemStack.EMPTY;}
     @Override public boolean clickMenuButton(Player player,int action){
-        if(!(player instanceof ServerPlayer p)||p.containerMenu!=this||!stillValid(p)||action<0||action>18)return false;
+        if(!(player instanceof ServerPlayer p)||p.containerMenu!=this||!stillValid(p)||action<0||action>24)return false;
         var world=p.serverLevel();var link=node.getBlockPos();var book=WarpBook.get(world);
+        if(changedSelection()){broadcastChanges();return false;}
+        if(action==19){
+            if(station()||page!=0)return false;
+            var master=selectedStation(p);
+            if(master==null||master.busy()||master.stage==WarpPreview.Stage.AIM||link.equals(master.link))return false;
+            master.bind(p,link,1);
+            broadcastChanges();
+            return link.equals(master.link);
+        }
         if(action==10||action==11&&station()){
             page=action==10?0:2;broadcastChanges();return true;
         }
+        if(action==7&&station()){node.rangeVisible=!node.rangeVisible;node.sync();broadcastChanges();return true;}
+        if(station()&&node.stage==WarpPreview.Stage.AIM)return false;
         if(action>=12&&action<=16||action==4||action==5){
-            if(station()&&node.busy())return false;
+            if(station()&&node.busy()||action>=12&&page!=0||action<12&&page!=1)return false;
             var k=action>=12?WarpKind.fromIndex(action-12):node.kind;
             int slot=k!=node.kind?0:Math.max(0,Math.min(WarpBook.MAX_SLOT,node.slot+(action==4?-1:action==5?1:0)));
             if(node.kind!=k||node.slot!=slot){
@@ -105,13 +137,13 @@ final class WarpMenu extends AbstractContainerMenu {
                 var store=store(p);
                 if(store!=null&&store!=node){store.kind=k;store.slot=slot;store.sync();}
             }
-            page=1;notice=0;broadcastChanges();return true;
+            rememberSelection();page=1;notice=0;broadcastChanges();return true;
         }
         if(station()){
             if(node.busy())return false;
-            if(action==6){
-                if(page!=2||node.rank>=5||WarpUpgrade.complete(WarpUpgrade.filled(world,node,p))<=node.rank)return false;
-                node.rank++;WarpPreview.say(p,node.rank==1?"一级折跃站组装完成，已解锁折距货栈。":"已升至 "+node.rank+" 级，解锁"+WarpKind.fromIndex(node.rank-1).title+"。");
+            if(action>=20){
+                if(page!=2||!getCarried().isEmpty())return false;
+                return StationLift.start(node,p,action-19);
             }else if(page!=1)return false;
             else if(action==9){
                 if(node.stage==WarpPreview.Stage.STILL){node.stage=WarpPreview.Stage.OUT;node.started=world.getGameTime();}
@@ -122,7 +154,7 @@ final class WarpMenu extends AbstractContainerMenu {
             }else if(action==17){
                 if(!p.isCreative()&&(node.rank<1||WarpUpgrade.complete(WarpUpgrade.filled(world,node,p))<1))return false;
                 if(node.follow()){node.clearTarget();node.sync();broadcastChanges();return false;}
-                node.clearTarget();node.stage=WarpPreview.Stage.AIM;node.started=world.getGameTime();
+                node.clearTarget();node.rangeVisible=true;node.operator=p.getUUID();node.stage=WarpPreview.Stage.AIM;node.started=world.getGameTime();
                 node.sync();p.closeContainer();
                 WarpPreview.say(p,"移动准星选择地基中心 · 右键锁定 · 潜行右键取消");return true;
             }else if(action==18&&node.stage==WarpPreview.Stage.PLAN&&node.target!=null){
@@ -131,7 +163,7 @@ final class WarpMenu extends AbstractContainerMenu {
                 if(p.isCreative()){
                     node.coverage();
                     if(!node.outside.isEmpty()){node.report(p);return false;}
-                    node.stage=WarpPreview.Stage.IN;node.started=world.getGameTime();node.sync();
+                    WarpSurvival.direct(node,p);
                 }else WarpSurvival.start(node,p);
                 return true;
             }else return false;

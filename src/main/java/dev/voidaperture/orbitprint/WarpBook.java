@@ -18,7 +18,7 @@ final class WarpBook extends SavedData {
     }
     private final Map<Key,Entry> entries=new HashMap<>();
     private final Map<BlockPos,Entry> cores=new HashMap<>(),members=new HashMap<>();
-    private final Map<BlockPos,UUID> owners=new HashMap<>();
+    private final Set<BlockPos> occupiedLinks=new HashSet<>();
     private CompoundTag invalid;
     static final class Entry {
         WarpOrder order;
@@ -29,6 +29,7 @@ final class WarpBook extends SavedData {
         CompoundTag seal;
         boolean interrupted;
         long confirmUntil;
+        UUID confirming;
         WarpPreview.Node pending;
         Entry(WarpOrder order){this.order=order;}
         boolean locked(){return interrupted||pending!=null;}
@@ -44,10 +45,10 @@ final class WarpBook extends SavedData {
     Entry find(BlockPos link,WarpKind kind,int slot){return entries.get(new Key(link,kind,slot));}
     Entry at(BlockPos core){return cores.get(core);}
     Entry member(BlockPos pos){return members.get(pos);}
-    boolean blocked(BlockPos link){return invalid!=null||owners.containsKey(link);}
+    boolean blocked(BlockPos link){return invalid!=null||occupiedLinks.contains(link);}
     Entry account(BlockPos link,UUID owner){return account(link,owner,WarpKind.ORBIT,0);}
     Entry account(BlockPos link,UUID owner,WarpKind kind,int slot){
-        if(invalid!=null||owner==null||!owner.equals(owners.getOrDefault(link,owner)))return null;
+        if(invalid!=null||owner==null)return null;
         var entry=find(link,kind,slot);
         if(entry!=null)return entry;
         entry=new Entry(WarpOrder.fresh(owner,kind));entry.slot=slot;entry.link=link.immutable();
@@ -55,8 +56,7 @@ final class WarpBook extends SavedData {
     }
     private void index(Key key,Entry e){
         e.link=key.link;e.slot=key.slot;
-        UUID old=owners.putIfAbsent(key.link,e.order.owner);
-        if(old!=null&&!old.equals(e.order.owner))throw new IllegalArgumentException("mixed warp owner");
+        occupiedLinks.add(key.link);
         if(e.core!=null&&cores.putIfAbsent(e.core,e)!=null)throw new IllegalArgumentException("duplicate controller");
         for(long pos:e.positions)if(members.putIfAbsent(BlockPos.of(pos),e)!=null)
             throw new IllegalArgumentException("overlapping warp orders");
@@ -65,13 +65,13 @@ final class WarpBook extends SavedData {
         var key=new Key(link,entry.order.kind,entry.slot);
         if(entry.order.empty())entries.remove(key);else entries.put(key,entry);
         // Rebuild on transitions only. Mining and capability lookups remain constant time.
-        owners.clear();cores.clear();members.clear();entries.forEach(this::index);
+        occupiedLinks.clear();cores.clear();members.clear();entries.forEach(this::index);
         setDirty();
     }
     void begin(ServerLevel w,BlockPos link,Entry entry){
         var key=new Key(link,entry.order.kind,entry.slot);
         if(invalid!=null||entry.interrupted||entries.getOrDefault(key,entry)!=entry)throw new IllegalStateException();
-        entry.interrupted=true;entries.put(key,entry);owners.put(link.immutable(),entry.order.owner);
+        entry.interrupted=true;entries.put(key,entry);occupiedLinks.add(link.immutable());
         setDirty();w.getDataStorage().save();
     }
     void finish(BlockPos link,Entry entry){entry.interrupted=false;record(link,entry);}

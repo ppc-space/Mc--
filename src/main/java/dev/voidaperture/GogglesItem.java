@@ -62,7 +62,7 @@ final class GogglesItem extends ArmorItem {
         Anchor a = target(p,data);
         if (a == null || !data.ready(l, a)) return;
         if (!a.natural()) {
-            if (wearing && p.getUUID().equals(a.owner))
+            if (wearing)
                 Gate.note(p, "窥 · " + (a.worm()?"虫洞":a.mode.label) + " · " + Controls.LABELS[Controls.state(l, data, a)] + " · 空手右击管理");
             return;
         }

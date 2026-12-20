@@ -54,8 +54,21 @@ public final class WarpSurvival {
             &&w.mayInteract(p,at)&&!ProjectionClaims.blocked(w,at)&&w.getBlockState(at).isAir()
             &&w.getBlockEntity(at)==null&&WarpBook.get(w).member(at)==null;
     }
+    static boolean directValid(ServerLevel w,Node n,ServerPlayer p){
+        return p.isCreative()&&p.serverLevel()==w&&n.allowed(p)&&!n.isRemoved()&&n.pending==null
+            &&w.getBlockEntity(n.getBlockPos())==n&&n.stage==Stage.PLAN&&n.target!=null;
+    }
+    static void direct(Node n,ServerPlayer p){
+        var w=p.serverLevel();
+        if(!directValid(w,n,p)||!site(w,n,p))return;
+        var origin=core(n);
+        if(n.kind==WarpKind.ORBIT?place(w,p,n,null):WarpConstruction.place(w,p,n,null)){
+            say(p,n.kind.title+"已建造，核心坐标 "+origin.toShortString());
+            n.clearTarget();n.sync();
+        }else say(p,"建造失败，请检查场地和方块保护。");
+    }
     private static boolean site(ServerLevel w,Node n,ServerPlayer p){
-        if(!WarpUpgrade.permits(w,n,p))return false;
+        if(!p.isCreative()&&!WarpUpgrade.permits(w,n,p))return false;
         n.coverage();
         if(!n.outside.isEmpty()){n.report(p);n.sync();return false;}
         if(n.kind!=WarpKind.ORBIT)return WarpConstruction.site(w,n,p);
@@ -79,31 +92,31 @@ public final class WarpSurvival {
         ServerLevel w=p.serverLevel();
         if(!FoldWorldProfile.industry(w)){say(p,"生存折跃需要工业模式。");return;}
         if(!station(w,n,p)){
-            say(p,"请潜行空手右击同维度、已加载的自有链接站进行绑定，最远 256 格。");return;
+            say(p,"请潜行空手右击同维度、已加载的链接站进行绑定，最远 256 格。");return;
         }
         if(!WarpUpgrade.permits(w,n,p))return;
         var entry=WarpBook.get(w).find(n.link,n.kind,n.slot);
-        if(entry==null||!p.getUUID().equals(entry.order.owner)){say(p,"请先在链接站交料。");return;}
+        if(entry==null){say(p,"请先在链接站交料。");return;}
         if(entry.locked()){say(p,entry.interrupted?"操作曾中断，账目已冻结，请核查。":"该订单正在折跃。");return;}
         if(!entry.order.ready()){
             say(p,entry.core!=null?"本单已部署，请从核心回收："+entry.core.toShortString():"原料不足，请查看链接站清单。");return;
         }
         int cost=entry.order.cost();
         if(FoldEnergy.availableAt(w,n.link,p.getUUID())<cost){
-            say(p,"链接站需要相邻同主蓄能设备，单台至少 "+cost+" 折能。");return;
+            say(p,"链接站需要相邻蓄能设备，单台至少 "+cost+" 折能。");return;
         }
         if(!site(w,n,p))return;
-        entry.pending=n;n.pending=entry;n.stage=Stage.IN;n.started=w.getGameTime();n.sync();
+        entry.pending=n;n.pending=entry;n.operator=p.getUUID();n.stage=Stage.IN;n.started=w.getGameTime();n.sync();
         say(p,"请留在折跃站 8 格内。实体成型后扣 "+cost+" 折能。");
     }
     static void cancel(Node n){
         if(n.pending==null)return;
         if(n.pending.pending==n)n.pending.pending=null;
-        n.pending=null;n.stage=Stage.PLAN;
+        n.pending=null;n.operator=null;n.stage=Stage.PLAN;
     }
     static void complete(Node n){
         var w=(ServerLevel)n.getLevel();
-        var p=w.getServer().getPlayerList().getPlayer(n.owner);var entry=n.pending;
+        var p=n.operator==null?null:w.getServer().getPlayerList().getPlayer(n.operator);var entry=n.pending;
         boolean ok=false;
         try{
             if(w.getGameTime()<n.started||w.getGameTime()-n.started>64||!station(w,n,p)||entry.pending!=n
@@ -123,8 +136,8 @@ public final class WarpSurvival {
         var origin=core(n);var link=n.link;var book=WarpBook.get(w);
         var snapshots=new ArrayList<BlockSnapshot>(TOTAL+1);
         var installed=new ArrayList<BlockEntity>(TOTAL+1);
-        var next=e.order.deploy();
-        book.begin(w,link,e);
+        var next=e==null?null:e.order.deploy(p.getUUID());
+        if(e!=null)book.begin(w,link,e);
         boolean committed=false;
         Printer printer=null;
         try{
@@ -137,15 +150,15 @@ public final class WarpSurvival {
                 var be=w.getBlockEntity(at);snapshots.add(before);installed.add(be);
                 if(i<0){
                     if(!(be instanceof Printer pr))return false;
-                    printer=pr;pr.beginWarp(p,n.turns,link);
+                    printer=pr;pr.beginWarp(p,n.turns,e==null?null:link);
                 }else{
                     if(!(be instanceof Member m))return false;
                     m.bind(printer,i,false);
                 }
             }
-            if(ForgeEventFactory.onMultiBlockPlace(p,snapshots,Direction.UP)||!station(w,n,p)
-                ||n.pending!=e||e.pending!=n||!link.equals(n.link)||!w.getBlockState(origin).is(OrbitPrint.core))return false;
-            n.coverage();if(!n.outside.isEmpty()||!WarpUpgrade.permits(w,n,p))return false;
+            if(ForgeEventFactory.onMultiBlockPlace(p,snapshots,Direction.UP)||(e==null?!directValid(w,n,p):
+                    !station(w,n,p)||n.pending!=e||e.pending!=n||!link.equals(n.link))||!w.getBlockState(origin).is(OrbitPrint.core))return false;
+            n.coverage();if(!n.outside.isEmpty()||e!=null&&!WarpUpgrade.permits(w,n,p))return false;
             for(int j=0;j<snapshots.size();j++){
                 var at=snapshots.get(j).getPos();
                 if(!w.hasChunkAt(at)||w.getBlockEntity(at)!=installed.get(j)||!w.mayInteract(p,at)
@@ -153,6 +166,7 @@ public final class WarpSurvival {
             }
             printer.finishWarp();
             if(!printer.verifyProduction(at->true))return false;
+            if(e==null){committed=OrbitMachine.commissionCreative(w,p,printer.target(CONSOLE),printer);return committed;}
             if(e.seal!=null&&!OrbitMachine.restoreWarp(w,p,printer.target(CONSOLE),printer,ItemStack.of(e.seal.copy())))return false;
             e.order=next;e.core=origin;e.printer=printer.station;e.seal=null;
             committed=true;return true;
@@ -169,7 +183,7 @@ public final class WarpSurvival {
                     if(!old.restore(true,false))clean=false;
                 }
             }
-            if(clean)book.finish(link,e);
+            if(clean&&e!=null)book.finish(link,e);
         }
     }
 
@@ -198,19 +212,19 @@ public final class WarpSurvival {
     }
     private static void recover(Printer pr,ServerPlayer p,boolean confirmed){
         var w=p.serverLevel();var origin=pr.getBlockPos();var link=pr.warpLink;
-        if(!validPlayer(w,p,origin)||!pr.controls(p)||!survival(p)){say(p,"仅生存模式机主可回收。");return;}
+        if(!validPlayer(w,p,origin)||!pr.controls(p)||!survival(p)){say(p,"仅生存模式可回收。");return;}
         if(!confirmed&&(!p.isShiftKeyDown()||!p.getMainHandItem().isEmpty())){
             say(p,"折跃整机 · 潜行空手右击两次回收。原链接站 "+link.toShortString());return;
         }
         var book=WarpBook.get(w);var e=book.at(origin);
         if(!linked(w,p,link)||e==null||!link.equals(e.link)||e.locked()||!e.owns(pr)){
-            say(p,"请加载原链接站并确认订单和机主："+link.toShortString());return;
+            say(p,"请加载原链接站并确认订单状态："+link.toShortString());return;
         }
         long now=w.getGameTime();
-        if(!confirmed&&(pr.recoveryUntil<=now||pr.recoveryUntil>now+100)){
-            pr.recoveryUntil=now+100;say(p,"5 秒内再次潜行空手右击确认，免费收回整机，不返散件。");return;
+        if(!confirmed&&(!p.getUUID().equals(pr.confirming)||pr.recoveryUntil<=now||pr.recoveryUntil>now+100)){
+            pr.confirming=p.getUUID();pr.recoveryUntil=now+100;say(p,"5 秒内再次潜行空手右击确认，免费收回整机，不返散件。");return;
         }
-        pr.recoveryUntil=0;
+        pr.recoveryUntil=0;pr.confirming=null;
         var cells=new ArrayList<Target>();
         for(int i=0;i<TOTAL;i++){
             var pos=pr.target(i);
@@ -227,8 +241,8 @@ public final class WarpSurvival {
         if(!validPlayer(w,p,origin)||!linked(w,p,link)||e.locked()||!e.owns(pr)||cells.stream().anyMatch(c->!c.same(w))){
             say(p,"回收前状态变化，已停止。");return;
         }
-        var center=pr.center();var next=e.order.recover();
-        book.begin(w,link,e);
+        var center=pr.center();var next=e==null?null:e.order.recover();
+        if(e!=null)book.begin(w,link,e);
         boolean[] rollbackFailed={false};
         boolean ok=OrbitMachine.withPrinterDismantle(w,p,pr.target(CONSOLE),token->{
             var saved=new ArrayList<BlockSnapshot>();

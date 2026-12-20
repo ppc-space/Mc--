@@ -58,7 +58,7 @@ final class Warehouse {
             enabled = false;
         }
         boolean matches(Anchor a) {
-            return formed && a != null && a.mode==SupplyMode.BUFFER && owner.equals(a.owner) && back.equals(a.wall) && a.id.equals(anchor)
+            return formed && a != null && a.mode==SupplyMode.BUFFER && !a.natural() && back.equals(a.wall) && a.id.equals(anchor)
                     && link != null && link.equals(a.link);
         }
         void updated() {
@@ -155,8 +155,10 @@ final class Warehouse {
     private void display(ServerLevel level, Station s) {
         if (loaded(level, s.pos)) {
             var state = level.getBlockState(s.pos);
-            if (state.is(CONTROL.get()) && state.getValue(FACING) == s.front && state.getValue(FORMED) != s.formed)
+            if (state.is(CONTROL.get()) && state.getValue(FACING) == s.front && state.getValue(FORMED) != s.formed){
                 level.setBlock(s.pos, state.setValue(FORMED, s.formed), Block.UPDATE_CLIENTS);
+                if(s.formed)FormationFx.flash(level,s.pos,0x3efed6);
+            }
         }
         for (BlockPos p : List.of(s.input, s.output)) if (loaded(level,p)) {
             if (claims.containsKey(p) && claims.get(p) != s || data.relay.station(p) != null || Singularity.claimed(level,p) || CriticalRing.claimed(level,p) || OrbitMachine.claimed(level,p)) continue;
@@ -184,7 +186,7 @@ final class Warehouse {
     }
     private static boolean usable(ServerLevel level, Station s, ServerPlayer p) {
         return MachineBoundary.permits(level,s.pos) && p.serverLevel() == level && level.getServer().isSameThread() && p.isAlive() && !p.isSpectator()
-                && p.mayBuild() && s.owner.equals(p.getUUID()) && p.distanceToSqr(Vec3.atCenterOf(s.pos)) <= 36
+                && p.mayBuild()  && p.distanceToSqr(Vec3.atCenterOf(s.pos)) <= 36
                 && loaded(level,s.pos) && level.mayInteract(p, s.pos) && level.getWorldBorder().isWithinBounds(s.pos)
                 && level.getBlockState(s.pos).is(CONTROL.get()) && level.getBlockState(s.pos).getValue(FACING) == s.front;
     }
@@ -227,7 +229,7 @@ final class Warehouse {
             if (!valid(p)) return null;
             Station s = station;
             Check check = footprint(level, s);
-            boolean owned = local != null && s.owner.equals(local.owner);
+            boolean owned = local != null && !local.natural();
             Anchor b = owned ? data.peer(local) : null;
             boolean complete = s.formed && check.status == 0;
             int flags = (complete ? 1 : 0) | (s.anchor != null ? 2 : 0) | (s.enabled ? 4 : 0)
@@ -270,7 +272,7 @@ final class Warehouse {
                         if (pos.equals(s.pos)) return true;
                         if (claims.get(pos)==s) return true;
                         var a = data.at(s.back);
-                        return pos.equals(s.back.pos()) && a != null && s.owner.equals(a.owner)
+                        return pos.equals(s.back.pos()) && a != null && !a.natural()
                                 && ProjectionClaims.blockedWithoutOrbit(level,pos)
                                 && data.relay.station(pos)==null && !CriticalRing.claimed(level,pos)
                                 && !Singularity.claimed(level,pos) && !OrbitMachine.claimed(level,pos);
@@ -314,8 +316,8 @@ final class Warehouse {
                     display(level,s);
                 } else {
                     if (!s.formed) return fail(p,"请先检查成型");
-                    if (local == null || !s.owner.equals(local.owner) || !data.ready(level, local))
-                        return fail(p,"请在上层后中框架背面挂自己的便携洞");
+                    if (local == null || local.natural() || !data.ready(level, local))
+                        return fail(p,"请在上层后中框架背面挂便携洞");
                     if (local.mode!=SupplyMode.BUFFER) return fail(p,"请先将便携洞切换为仓储模式");
                     Anchor b = data.peer(local);
                     if (b == null || !level.mayInteract(p, b.wall.pos()) ||

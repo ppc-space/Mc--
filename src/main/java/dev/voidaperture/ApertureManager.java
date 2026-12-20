@@ -74,7 +74,7 @@ final class ApertureManager extends SavedData {
 
     void connect(Anchor first, Anchor second) {
         if (first.worm() || second.worm() || first == second || !live(first) || !live(second) || first.peer != null || second.peer != null ||
-                !Objects.equals(first.owner, second.owner)) throw new IllegalStateException("Invalid link");
+                first.natural() != second.natural()) throw new IllegalStateException("Invalid link");
         first.link = second.link = UUID.randomUUID();
         first.peer = second.id;
         second.peer = first.id;
@@ -97,7 +97,7 @@ final class ApertureManager extends SavedData {
         if (a.peer == null) return null;
         Anchor b = find(a.peer);
         return b != null && a.id.equals(b.peer) && a.link.equals(b.link)
-                && Objects.equals(a.owner, b.owner) && a.source != b.source && a.mode == b.mode ? b : null;
+                && a.natural() == b.natural() && a.source != b.source && a.mode == b.mode ? b : null;
     }
     void disconnect(Anchor a, boolean broken) {
         Anchor b = peer(a);

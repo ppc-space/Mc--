@@ -22,7 +22,7 @@ import net.minecraftforge.registries.*;
 
 /** Structural parts contain no inventory, ticking entity or stored upgrade rights. */
 final class WarpPart extends Block {
-    private static final IntegerProperty TURN=IntegerProperty.create("turn",0,3);
+    static final IntegerProperty TURN=IntegerProperty.create("turn",0,3);
     private final int type;
     private final VoxelShape shape;
     private WarpPart(int index){
@@ -31,9 +31,9 @@ final class WarpPart extends Block {
         registerDefaultState(defaultBlockState().setValue(TURN,0));
         type=index;
         shape=switch(index){
-            case 0->box(0,0,0,16,16,16);
-            case 1->box(0,0,0,16,10,16);
-            case 5->Shapes.or(box(1,0,1,15,8,15),box(2,8,2,14,16,14));
+            case 0->box(2,0,2,14,6,14);
+            case 1->box(1,0,1,15,5,15);
+            case 5->Shapes.or(box(3,0,3,13,8,13),box(5,8,5,11,16,11));
             default->box(1,0,1,15,16,15);
         };
     }
@@ -76,7 +76,18 @@ final class WarpPart extends Block {
     static void tab(BuildCreativeModeTabContentsEvent event){
         if(event.getTabKey()==CreativeModeTabs.FUNCTIONAL_BLOCKS)for(var b:BLOCKS)event.accept(b);
     }
-    @Override public VoxelShape getShape(BlockState state,BlockGetter world,BlockPos pos,CollisionContext context){return shape;}
+    @Override public VoxelShape getShape(BlockState state,BlockGetter world,BlockPos pos,CollisionContext context){
+        int turn=state.getValue(TURN);
+        if(type==0){
+            int x=turn==0||turn==3?4:0,z=turn<2?4:0;
+            return box(x,0,z,x+12,6.6,z+12);
+        }
+        if(type==1)return switch(turn){
+            case 0->box(1,0,2,15,5.6,16);case 1->box(0,0,1,14,5.6,15);
+            case 2->box(1,0,0,15,5.6,14);default->box(2,0,1,16,5.6,15);
+        };
+        return shape;
+    }
     @Override public InteractionResult use(BlockState state,Level level,BlockPos pos,Player who,InteractionHand hand,BlockHitResult hit){
         if(hand!=InteractionHand.MAIN_HAND||!who.getMainHandItem().isEmpty())return InteractionResult.PASS;
         if(who instanceof ServerPlayer p){

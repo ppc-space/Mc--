@@ -63,7 +63,7 @@ public final class Events {
         if (stack.is(VoidAperture.WORM_VIAL.get())) {
             var sample=WormVial.inspect(stack,VoidAperture.WORM_VIAL.get());
             e.getToolTip().add(Component.literal(sample==null ?
-                    "潜行右击自有虫洞收取全部余量，或用来领取恢复记录" :
+                    "潜行右击虫洞收取全部余量，或用来领取恢复记录" :
                     (sample.fluid()==net.minecraft.world.level.material.Fluids.WATER?"水 ":"熔岩 ") +
                     sample.amount()+" mB · 限原主潜行右击本机虫洞兑回"));
         }

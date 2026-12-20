@@ -156,18 +156,18 @@ public final class ProjectionPlan {
     public int pending(Goods type){return recovery.count(type);}
     public boolean removable(){return groups.isEmpty() && cleanup.isEmpty() && recovery.empty() && receipt()==null && !isolated;}
     public boolean isolate(UUID actor,boolean start){
-        if(!owner.equals(actor)||!start && (!recovery.empty()||mode==Mode.SETTLE||groups.values().stream().anyMatch(g->!g.store.empty())))return false;
+        if(actor==null||!start && (!recovery.empty()||mode==Mode.SETTLE||groups.values().stream().anyMatch(g->!g.store.empty())))return false;
         if(isolated!=start){isolated=start; revision++;}
         return true;
     }
     public Ticket ticket(){return selected;}
     public Ticket select(UUID actor,Kind kind,int quantity){
-        if(!owner.equals(actor) || kind==null || mode!=Mode.EDIT || quantity<1 || quantity>64)return null;
+        if(actor==null || kind==null || mode!=Mode.EDIT || quantity<1 || quantity>64)return null;
         return selected=new Ticket(UUID.randomUUID(),owner,id,dimension,origin,generation,kind,quantity);
     }
     public void revoke(){selected=null; generation++;}
     public boolean carried(UUID actor,String dim,Cell p){
-        if(!owner.equals(actor)||selected==null)return false;
+        if(actor==null||selected==null)return false;
         if(!dimension.equals(dim)||!in(p)||mode!=Mode.EDIT){selected=null;return false;}
         return true;
     }
@@ -196,7 +196,7 @@ public final class ProjectionPlan {
         for(Cell c:group.cells)occupied.put(c,group);
     }
     public Result place(UUID actor,Ticket t,Cell pos,Side facing,Access world){
-        if(!owner.equals(actor))return Result.DENIED;
+        if(actor==null)return Result.DENIED;
         if(mode!=Mode.EDIT)return Result.LOCKED;
         if(t==null || !t.equals(selected))return Result.STALE;
         if(!t.kind.placeable())return Result.BLUEPRINT;
@@ -209,7 +209,7 @@ public final class ProjectionPlan {
         attach(g);useTicket();revision++;return Result.OK;
     }
     public Result remove(UUID actor,Cell pos,Access world){
-        if(!owner.equals(actor))return Result.DENIED;
+        if(actor==null)return Result.DENIED;
         if(mode!=Mode.EDIT)return Result.LOCKED;
         var g=at(pos);
         if(g==null)return Result.STALE;
@@ -223,7 +223,7 @@ public final class ProjectionPlan {
         revision++;return Result.OK;
     }
     public Result preview(UUID actor,long expected,Access world){
-        if(!owner.equals(actor))return Result.DENIED;
+        if(actor==null)return Result.DENIED;
         if(mode!=Mode.EDIT)return Result.LOCKED;
         if(revision!=expected||groups.isEmpty())return Result.STALE;
         for(var g:groups.values()){
@@ -240,7 +240,7 @@ public final class ProjectionPlan {
     }
     public Result edit(UUID actor,long expected){return edit(actor,expected,new Access(){});}
     public Result edit(UUID actor,long expected,Access world){
-        if(!owner.equals(actor))return Result.DENIED;
+        if(actor==null)return Result.DENIED;
         if(mode!=Mode.ACTIVE)return Result.LOCKED;
         if(expected!=revision)return Result.STALE;
         for(var g:groups.values()){var r=check(g,world,false,false);if(r!=Result.OK)return r;}
@@ -250,7 +250,7 @@ public final class ProjectionPlan {
         revision++;return Result.OK;
     }
     public Result operateDoor(UUID actor,Cell p,Access world){
-        if(!owner.equals(actor))return Result.DENIED;
+        if(actor==null)return Result.DENIED;
         var g=at(p);
         if(mode!=Mode.ACTIVE || g==null || g.kind!=Kind.DOOR)return Result.LOCKED;
         var r=check(g,world,false,true);if(r!=Result.OK)return r;
@@ -259,7 +259,7 @@ public final class ProjectionPlan {
     }
     private void worked(Group g){recent.put(g.id,clock);}
     public int insert(UUID actor,Cell at,Goods type,int amount) {
-        if(!owner.equals(actor)||mode!=Mode.ACTIVE||amount<=0)return 0;
+        if(actor==null||mode!=Mode.ACTIVE||amount<=0)return 0;
         Group g=at(at); if(g==null)return 0;
         int cap;
         if(g.kind==Kind.FURNACE && (type==Goods.COAL || type==Goods.ORE))cap=64;
@@ -273,13 +273,13 @@ public final class ProjectionPlan {
     }
     public int take(UUID actor,Cell p,Goods type,int quantity) {
         var g=at(p);
-        if(!owner.equals(actor)||mode!=Mode.ACTIVE||g==null || (g.kind!=Kind.BARREL && g.kind!=Kind.FURNACE))return 0;
+        if(actor==null||mode!=Mode.ACTIVE||g==null || (g.kind!=Kind.BARREL && g.kind!=Kind.FURNACE))return 0;
         int n=g.store.pull(type,quantity); if(n>0)worked(g);return n;
     }
-    public int claim(UUID actor,Goods t,int count){return owner.equals(actor)?recovery.pull(t,count):0;}
+    public int claim(UUID actor,Goods t,int count){return actor!=null?recovery.pull(t,count):0;}
     /** Return experience in tenths exactly once, caller applies vanilla stochastic rounding. */
     public int experience(UUID actor,Cell at){
-        if(!owner.equals(actor))return 0;
+        if(actor==null)return 0;
         Store store=at==null?recovery:mode==Mode.ACTIVE&&at(at)!=null?at(at).store:null;
         if(store==null)return 0;
         int n=store.xpTenths;store.xpTenths=0;return n;
@@ -291,11 +291,11 @@ public final class ProjectionPlan {
     }
     public Receipt receipt(){return mode==Mode.SETTLE&&!spent?new Receipt(id,epoch):null;}
     public boolean consume(UUID actor,Receipt claim){
-        if(!owner.equals(actor)||claim==null||!claim.equals(receipt()))return false;
+        if(actor==null||claim==null||!claim.equals(receipt()))return false;
         spent=true;revision++;return true;
     }
     public boolean begin(UUID actor){
-        if(!owner.equals(actor)||mode!=Mode.SETTLE||!spent||!recovery.empty()||!cleanup.isEmpty())return false;
+        if(actor==null||mode!=Mode.SETTLE||!spent||!recovery.empty()||!cleanup.isEmpty())return false;
         mode=Mode.EDIT;spent=false;epoch++;revision++;return true;
     }
     /** Called exactly once for a validated, loaded server tick. Never catches up across unloads. */

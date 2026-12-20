@@ -15,10 +15,10 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.storage.LevelResource;
 
-/** Three independent witnesses: flushed journal, world save, and the owner's actual playerdata.
+/** Public checkpoints bind the journal and world save to the actual structure.
  * Never writes blocks, refunds or repairs inventory. An unknown combination has no transition. */
 final class PrinterRecovery extends SavedData {
-    private static final String FILE="void_aperture_print_receipts", PLAYER="VoidAperturePrintReceiptV1";
+    private static final String FILE="void_aperture_print_receipts";
     private static final int MAX=1024;
     private final Map<Long,Seal> receipts=new HashMap<>();
     private CompoundTag invalid;
@@ -28,16 +28,13 @@ final class PrinterRecovery extends SavedData {
         static Seal parse(String line){
             if(line==null||line.length()>350)return null;
             var a=line.split(" ",-1);
-            if(a.length!=9||!a[0].equals("CLEAN2")||!a[7].matches("(?:-|[CS][0-9a-f-]{36})")||!a[8].matches("[0-9a-f]{64}"))return null;
+            if(a.length!=9||!a[0].equals("CLEAN2")||!a[7].matches("(?:-|[CS][0-9a-f-]{36})")||!a[8].matches("P?[0-9a-f]{64}"))return null;
             try {
                 var v=new Seal(BuildPrinter.Kind.valueOf(a[1]),Integer.parseInt(a[2]),Long.parseLong(a[3]),UUID.fromString(a[4]),UUID.fromString(a[5]),Integer.parseInt(a[6]),a[7],a[8]);
                 return v.template>=0&&v.placed>=0&&v.placed<=BuildPrinter.MAX_CELLS&&line.equals(v.line())?v:null;
             }catch(IllegalArgumentException ignored){return null;}
         }
-        boolean forPlayer(ServerPlayer p){
-            var data=p.getPersistentData();
-            return owner.equals(p.getUUID())&&data.hasUUID(PLAYER)&&token.equals(data.getUUID(PLAYER));
-        }
+
     }
 
     static PrinterRecovery get(ServerLevel l){
@@ -92,16 +89,15 @@ final class PrinterRecovery extends SavedData {
         d.update(String.valueOf(v).getBytes(StandardCharsets.UTF_8));d.update((byte)0);
     }
     /** Field/ordering intentionally follows prior CLEAN2: no force-loading, stable cell order. */
-    static String fingerprint(BuildPrinter.Blueprint b,ServerPlayer p){
+    static String fingerprint(BuildPrinter.Blueprint b){
         try{
             var d=MessageDigest.getInstance("SHA-256");
-            feed(d,b.level().dimension().location());feed(d,b.kind());feed(d,b.template());feed(d,b.owner());feed(d,b.core().asLong());
+            feed(d,b.level().dimension().location());feed(d,b.kind());feed(d,b.template());feed(d,b.core().asLong());
             if(b.kind()==BuildPrinter.Kind.SINGULARITY){
                 var core=Singularity.get(b.level()).cores.get(b.core());
-                if(core==null||!core.owner.equals(b.owner()))return "";
+                if(core==null)return "";
                 feed(d,core.id);
             }
-            var items=new HashSet<net.minecraft.world.item.Item>();
             var cells=b.cells().stream().filter(c->c.policy()!=BuildPrinter.Policy.UNCLAIMED)
                 .sorted(Comparator.comparingLong(c->c.pos().asLong())).toList();
             for(var c:cells){
@@ -116,24 +112,16 @@ final class PrinterRecovery extends SavedData {
                 }
                 var tile=chunk.getBlockEntity(c.pos(),LevelChunk.EntityCreationType.CHECK);
                 if(tile!=null)feed(d,tile.saveWithFullMetadata().toString());
-                if(c.policy()==BuildPrinter.Policy.PLACE)items.add(c.material());
             }
-            int index=0;
-            for(var stack:p.getInventory().items){
-                if(items.contains(stack.getItem())&&BuildPrinter.plainBlock(stack)){
-                    feed(d,index);feed(d,BuiltInRegistries.ITEM.getKey(stack.getItem()));feed(d,stack.getCount());
-                }
-                index++;
-            }
-            return HexFormat.of().formatHex(d.digest());
+            return "P"+HexFormat.of().formatHex(d.digest());
         }catch(NoSuchAlgorithmException impossible){throw new IllegalStateException(impossible);}
     }
     Seal pause(BuildPrinter.Blueprint b,ServerPlayer p,int placed){
         if(invalid!=null||!receipts.containsKey(b.core().asLong())&&receipts.size()>=MAX)return null;
-        String fingerprint=fingerprint(b,p);if(fingerprint.isEmpty())return null;
+        String fingerprint=fingerprint(b);if(fingerprint.isEmpty())return null;
         var proof=b.kind()==BuildPrinter.Kind.ORBIT?OrbitMachine.get(b.level()).constructionWitness(b.core(),p):"-";
         if(proof==null)return null;
         var s=new Seal(b.kind(),b.template(),b.core().asLong(),p.getUUID(),UUID.randomUUID(),placed,proof,fingerprint);
-        receipts.put(s.core,s);setDirty();p.getPersistentData().putUUID(PLAYER,s.token);return s;
+        receipts.put(s.core,s);setDirty();return s;
     }
 }

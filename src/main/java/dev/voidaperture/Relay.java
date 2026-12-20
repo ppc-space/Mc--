@@ -71,7 +71,7 @@ final class Relay {
         Direction side(int i) { return dir(port(i).face()); }
         int index(BlockPos p) { return p.equals(portPos(0)) ? 0 : p.equals(portPos(1)) ? 1 : -1; }
         boolean matches(Anchor a,WormRoute r) {
-            return formed && a != null && a.worm() && owner.equals(a.owner) && back.equals(a.wall) && a.id.equals(anchor)
+            return formed && a != null && a.worm() && !a.natural() && back.equals(a.wall) && a.id.equals(anchor)
                     && r != null && !r.pending && r.id.equals(link) && (r.first == a || r.second == a);
         }
         int role(int i, WormRoute r) {
@@ -200,8 +200,10 @@ final class Relay {
         var c = chunk(level,s.control);
         if (c != null) {
             BlockState state = c.getBlockState(s.control);
-            if (state.is(RELAY.get()) && state.getValue(FORMED) != s.formed)
+            if (state.is(RELAY.get()) && state.getValue(FORMED) != s.formed){
                 level.setBlock(s.control,state.setValue(FORMED,s.formed),Block.UPDATE_CLIENTS);
+                if(s.formed)FormationFx.flash(level,s.control,0xffb14e);
+            }
         }
         for (int i=0;i<2;i++) {
             var p = s.portPos(i);
@@ -219,7 +221,7 @@ final class Relay {
     /** A nonce lives on the chosen vanilla barrel itself: a replacement at the same coordinates is not trusted. */
     static BarrelBlockEntity barrel(ServerLevel l, Station s, int i, ServerPlayer owner, boolean configure) {
         var p = s.portPos(i).relative(s.side(i)); var c = chunk(l,p);
-        if (owner == null || !s.owner.equals(owner.getUUID()) || !owner.mayBuild() || c == null
+        if (owner == null || !owner.mayBuild() || c == null
                 || !l.mayInteract(owner,p) || !l.getWorldBorder().isWithinBounds(p)
                 || !c.getBlockState(p).is(Blocks.BARREL)
                 || !(c.getBlockEntity(p,LevelChunk.EntityCreationType.CHECK) instanceof BarrelBlockEntity b)
@@ -277,7 +279,7 @@ final class Relay {
             }
         }
         private static boolean ready(ServerLevel l, Station s, Anchor a,WormRoute r,ServerPlayer owner) {
-            if (s == null || !s.enabled || !s.matches(a,r) || owner == null || !s.owner.equals(owner.getUUID())) return false;
+            if (s == null || !s.enabled || !s.matches(a,r) || owner == null) return false;
             var data = ApertureManager.get(l); var registry = data.relay;
             if (data.locked() || !registry.inspect(l,s).ok()) return false;
             for (var p : s.plan.claims()) if (!l.mayInteract(owner,pos(p)) || registry.station(pos(p)) != s) return false;
@@ -340,7 +342,7 @@ final class Relay {
                 int x,int y,int z,int facing,int lastItems,int lastFluid,int free) {}
     private static boolean usable(ServerPlayer p, ServerLevel l, Station s) {
         if (!MachineBoundary.permits(l,s.control) || p.serverLevel()!=l || !l.getServer().isSameThread() || !p.isAlive() || p.isSpectator() || !p.mayBuild()
-                || !s.owner.equals(p.getUUID()) || chunk(l,s.control)==null || !l.mayInteract(p,s.control)) return false;
+                || chunk(l,s.control)==null || !l.mayInteract(p,s.control)) return false;
         var center = Vec3.atCenterOf(s.control).add(Vec3.atLowerCornerOf(s.front.getNormal()).scale(.5));
         if (p.distanceToSqr(center)>25 || !l.getWorldBorder().isWithinBounds(s.control)) return false;
         var state = chunk(l,s.control).getBlockState(s.control);
@@ -374,7 +376,7 @@ final class Relay {
             if (!valid(p)) return null;
             Check check = inspect(level,s);
             var issue=check.first();
-            boolean owned = local!=null && local.worm() && s.owner.equals(local.owner);
+            boolean owned = local!=null && local.worm() && !local.natural();
             var route=owned?data.network.route(local):null;
             boolean linked=route!=null && !route.pending;
             boolean remote=false, mismatch=false;
@@ -444,7 +446,7 @@ final class Relay {
             for (Direction face : Direction.values()) {
                 Surface thisFace = new Surface(at, face);
                 Anchor a = data.at(thisFace);
-                if (a != null && (!thisFace.equals(s.back) || !a.worm() || !s.owner.equals(a.owner))) return false;
+                if (a != null && (!thisFace.equals(s.back) || !a.worm() || a.natural())) return false;
                 if (data.at(new Surface(at.relative(face), face.getOpposite())) != null) return false;
             }
             return true;
@@ -463,8 +465,8 @@ final class Relay {
                     for (var part : s.plan.claims()) claims.put(pos(part),s);
                     s.formed=true;
                 } else {
-                    if (!s.formed || local==null || !local.worm() || !s.owner.equals(local.owner)
-                            || !data.ready(level,local) || r==null || r.pending) return fail(p,"请先在 M 背面绑定一对已接通的自有虫洞");
+                    if (!s.formed || local==null || !local.worm() || local.natural()
+                            || !data.ready(level,local) || r==null || r.pending) return fail(p,"请先在 M 背面绑定一对已接通的虫洞");
                     if (button==1) {
                         if (s.anchor!=null || bound.containsKey(local.id)) return fail(p,"已被绑定");
                         s.anchor=local.id; s.link=r.id; bound.put(local.id,s); s.enabled=false;

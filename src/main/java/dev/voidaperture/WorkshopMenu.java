@@ -25,7 +25,12 @@ final class WorkshopMenu extends AbstractContainerMenu {
                     var inputs=inputs();return index<inputs.size()&&inputs.get(index).accepts(stack);
                 }
                 @Override public boolean mayPickup(Player player){
-                    return index==Workshop.OUT||value(2)==0;
+                    // The server commits inputs only at completion. A missing input stalls the queue.
+                    return WorkshopMenu.this.stillValid(player);
+                }
+                @Override public void setChanged(){
+                    super.setChanged();
+                    if(bench!=null)bench.setChanged();
                 }
             });
         }

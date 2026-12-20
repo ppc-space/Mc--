@@ -35,9 +35,9 @@ public final class WarpConstruction {
         var pieces=WarpPattern.of(n.kind).pieces(origin,n.turns);
         var before=new ArrayList<BlockSnapshot>();
         var installed=new ArrayList<Target>();
-        var next=e.order.deploy();
+        var next=e==null?null:e.order.deploy(p.getUUID());
         boolean committed=false;
-        book.begin(w,link,e);
+        if(e!=null)book.begin(w,link,e);
         try{
             for(var piece:pieces){
                 if(piece.state()==null)continue;
@@ -47,8 +47,8 @@ public final class WarpConstruction {
                 if(!w.setBlock(pos,piece.state(),FLAGS))return false;
                 before.add(snap);installed.add(new Target(pos,piece.state(),w.getBlockEntity(pos)));
             }
-            if(ForgeEventFactory.onMultiBlockPlace(p,before,Direction.UP)||!station(w,n,p)
-                ||n.pending!=e||e.pending!=n||!link.equals(n.link)||!WarpUpgrade.permits(w,n,p)
+            if(ForgeEventFactory.onMultiBlockPlace(p,before,Direction.UP)||(e==null?!directValid(w,n,p):
+                    !station(w,n,p)||n.pending!=e||e.pending!=n||!link.equals(n.link))||e!=null&&!WarpUpgrade.permits(w,n,p)
                 ||!WarpMachines.vacant(w,origin)||installed.stream().anyMatch(c->!c.same(w)))return false;
             n.coverage();if(!n.outside.isEmpty())return false;
             for(var cell:pieces){
@@ -57,6 +57,7 @@ public final class WarpConstruction {
                     ||!WarpMachines.available(w,at,origin)||cell.state()==null&&!clear(w,at,p))return false;
             }
             if(!WarpMachines.form(w,origin,p,n.kind))return false;
+            if(e==null){committed=true;return true;}
             e.turns=n.turns;e.printer=UUID.randomUUID();e.core=origin;
             e.positions=installed.stream().mapToLong(c->c.pos().asLong()).toArray();
             e.order=next;committed=true;return true;
@@ -71,7 +72,7 @@ public final class WarpConstruction {
                         ||!before.get(i).restore(true,false))clean=false;
                 }
             }
-            if(clean)book.finish(link,e);
+            if(clean&&e!=null)book.finish(link,e);
         }
     }
 
@@ -89,18 +90,18 @@ public final class WarpConstruction {
     public static boolean interact(ServerPlayer p,BlockPos pos){
         if(!p.isShiftKeyDown()||!p.getMainHandItem().isEmpty()||!survival(p))return false;
         var w=p.serverLevel();var book=WarpBook.get(w);var e=book.at(pos);
-        if(e==null||e.order.kind==WarpKind.ORBIT||!p.getUUID().equals(e.order.owner))return false;
+        if(e==null||e.order.kind==WarpKind.ORBIT)return false;
         var kind=e.order.kind;
         if(!validPlayer(w,p,pos)||e.locked()){say(p,"当前无法回收，请确认订单与权限。");return true;}
-        if(!WarpMachines.idle(w,pos,p.getUUID(),kind)){
+        if(!WarpMachines.idle(w,pos,e.order.owner,kind)){
             e.confirmUntil=0;
             if(kind==WarpKind.SINGULARITY)return false;
             say(p,kind==WarpKind.RING?"请先清空投影仪、领取结算并解除隔离。":"请先停机并解除绑定。");return true;
         }
         if(!linked(w,p,e.link)){say(p,"请加载原链接站："+e.link.toShortString());return true;}
         long now=w.getGameTime();
-        if(e.confirmUntil<=now||e.confirmUntil>now+100){
-            e.confirmUntil=now+100;
+        if(!p.getUUID().equals(e.confirming)||e.confirmUntil<=now||e.confirmUntil>now+100){
+            e.confirming=p.getUUID();e.confirmUntil=now+100;
             say(p,"5 秒内再次潜行空手右击，回收"+kind.title+" #"+(e.slot+1)+"。搬家会清空路由设置与演算进度。");
             return true;
         }
@@ -123,8 +124,8 @@ public final class WarpConstruction {
             cells.add(c);
         }
         if(cells.size()!=kind.blocks||!validPlayer(w,p,core)||!linked(w,p,e.link)||book.at(core)!=e||e.locked()
-            ||!WarpMachines.idle(w,core,p.getUUID(),kind)||cells.stream().anyMatch(c->!c.same(w)))return false;
-        var next=e.order.recover();
+            ||!WarpMachines.idle(w,core,e.order.owner,kind)||cells.stream().anyMatch(c->!c.same(w)))return false;
+        var next=e==null?null:e.order.recover();
         var center=Printer.offset(core,e.turns,0,0,-pattern.shift);
         // Detach the controller first. Native removal can reset port display states.
         cells.sort(Comparator.comparing(c->!core.equals(c.pos())));

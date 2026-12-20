@@ -103,7 +103,7 @@ final class WormMenu extends AbstractContainerMenu {
     private void refresh() {
         if (level == null || viewer == null || !stillValid(viewer)) return;
         nextSync = level.getGameTime() + 5;
-        var v = Wormholes.view(level, anchor);
+        var v = Wormholes.view(level, anchor,viewer.getUUID());
         boolean bulk = Wormholes.bulkAllowed(viewer,level,anchor,revision);
         if (!bulk && selecting) { selecting=false; java.util.Arrays.fill(chosen,null); }
         fields.set(FLAGS, v.flags() | (bulk?MAY_BULK:0)

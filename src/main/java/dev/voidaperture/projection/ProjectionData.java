@@ -118,9 +118,10 @@ final class ProjectionData extends SavedData {
         if(!a.carried(p.getUUID(),dimension(p.serverLevel()),cell(p.blockPosition()))){hands.remove(p.getUUID());return null;}
         return a;
     }
-    void select(ProjectionPlan a,Kind kind){
-        forget(a.owner);
-        if(a.select(a.owner,kind,64)!=null)hands.put(a.owner,a);
+    void select(ProjectionPlan a,Kind kind,UUID actor){
+        hands.values().removeIf(v->v==a);a.revoke();
+        forget(actor);
+        if(a.select(actor,kind,64)!=null)hands.put(actor,a);
     }
     void forget(UUID id){var p=hands.remove(id);if(p!=null)p.revoke();}
     ProjectionPlan claim(BlockPos pos){return locked?null:claims.get(cell(pos));}
@@ -132,7 +133,7 @@ final class ProjectionData extends SavedData {
     void detach(BlockPos pos){
         var a=at(pos);
         if(a==null)return;
-        if(a.removable() && conditioning(a)==null){stations.remove(a.origin);outputs.remove(a.id);if(hands.get(a.owner)==a)forget(a.owner);}
+        if(a.removable() && conditioning(a)==null){stations.remove(a.origin);outputs.remove(a.id);hands.values().removeIf(v->v==a);a.revoke();}
         else a.revoke(); // never drop or transfer ownership of orphaned real stock
         setDirty();
     }
@@ -170,9 +171,10 @@ final class ProjectionData extends SavedData {
             if(!a.cleanup().isEmpty()){clean(l,a);continue;}
             if(!online(l,a))continue;
             if(a.ticket()!=null && l.getGameTime()%10==0){
-                var p=l.getPlayerByUUID(a.owner);
-                if(p==null || !p.isAlive() || !p.mayBuild() || p.isSpectator()) forget(a.owner);
-                else a.carried(a.owner,dimension(l),cell(p.blockPosition()));
+                var actor=hands.entrySet().stream().filter(e->e.getValue()==a).map(Map.Entry::getKey).findFirst().orElse(null);
+                var p=actor==null?null:l.getPlayerByUUID(actor);
+                if(p==null || !p.isAlive() || !p.mayBuild() || p.isSpectator()) forget(actor);
+                else a.carried(actor,dimension(l),cell(p.blockPosition()));
                 display(l,a);
             }
             var job=conditioning(a);
@@ -210,7 +212,7 @@ final class ProjectionData extends SavedData {
                 if(sent>0){a.take(a.owner,group.base,Goods.IRON,sent);setDirty();}
             }
             if(a.mode()==Mode.SETTLE){
-                if(hands.get(a.owner)==a)hands.remove(a.owner);
+                hands.values().removeIf(v->v==a);
                 reindex(a);display(l,a);clean(l,a);
                 LogUtils.getLogger().info("Projection collapse {} round {} record only",a.id,a.epoch());
             }

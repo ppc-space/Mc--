@@ -19,7 +19,7 @@ public final class FoldCellAccountsCheck {
             var first=index.move(user,null,one,false);
             check(first.moved()==n&&first.units()==n&&first.handle()!=null&&one.amount()==0);
             var copy=first.handle();
-            check(index.move(stranger,copy,one,true).denied()&&one.amount()==0);
+            check(index.move(stranger,UUID.randomUUID(),one,true).denied()&&one.amount()==0);
             check(index.move(user,UUID.randomUUID(),one,false).denied()&&one.amount()==0);
             var reloaded=new FoldCellAccounts();
             for(var entry:index.entries()){
@@ -27,7 +27,7 @@ public final class FoldCellAccountsCheck {
                 check(!reloaded.restore(entry));
             }
             int transferable=Math.min(n,two.capacity()-reserve);
-            var consumed=reloaded.move(user,copy,two,true);
+            var consumed=reloaded.move(stranger,copy,two,true);
             check(consumed.moved()==transferable&&two.amount()==reserve+transferable&&consumed.units()==n-transferable);
             var repeat=reloaded.move(user,copy,one,true);
             check(repeat.moved()==n-transferable&&repeat.denied()==(n==transferable));

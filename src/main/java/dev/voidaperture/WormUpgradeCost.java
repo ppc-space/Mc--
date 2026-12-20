@@ -39,7 +39,7 @@ record WormUpgradeCost(Item first, int firstCount, int frames, Item extra, int e
         var d = Singularity.get(l);
         if (d.locked) return false;
         for (var a : d.cores.values())
-            if (a.owner.equals(p.getUUID()) && a.formed && a.live && a.phase == SingularityBlocks.Phase.WHITE
+            if (a.formed && a.live && a.phase == SingularityBlocks.Phase.WHITE
                     && Singularity.loaded(l,a.pos)) return true;
         return false;
     }

@@ -1,5 +1,6 @@
 package dev.voidaperture.terminal;
 
+import dev.voidaperture.ConsolePalette;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
@@ -13,8 +14,8 @@ import static dev.voidaperture.terminal.TerminalMenu.*;
 import static dev.voidaperture.terminal.TerminalPlan.Material;
 
 final class TerminalScreen extends AbstractContainerScreen<TerminalMenu>{
-    private static final int W=316,H=234,EDGE=0xff273b48,INSET=0xfff6f7f6,LIP=0xff95a5ac,SOFT=0xff415561,
-            COPPER=0xffa87842,MINT=0xff00695e,TEXT=0xff192833,BLUE=0xff005d89,ALERT=0xff994005;
+    private static final int W=316,H=234,EDGE=ConsolePalette.EDGE,INSET=ConsolePalette.CARD,LIP=ConsolePalette.LINE,SOFT=ConsolePalette.MUTED,
+            ACCENT=ConsolePalette.ACCENT,MINT=ConsolePalette.CYAN,TEXT=ConsolePalette.TEXT,BLUE=ConsolePalette.BLUE,ALERT=ConsolePalette.ALERT;
     private final Map<Integer,Button> buttons=new LinkedHashMap<>();
     TerminalScreen(TerminalMenu m,Inventory inv,Component t){super(m,inv,t);imageWidth=W;imageHeight=H;}
     private static Component k(String s,Object...args){return Component.translatable("terminal.void_aperture.ui."+s,args);}
@@ -65,11 +66,11 @@ final class TerminalScreen extends AbstractContainerScreen<TerminalMenu>{
     @Override protected void renderBg(GuiGraphics g,float partial,int mouseX,int mouseY){
         int x=leftPos,y=topPos;
         g.fill(x+3,y+3,x+W+3,y+H+3,0x77000000);g.fill(x,y,x+W,y+H,EDGE);
-        g.fill(x+2,y+2,x+W-2,y+H-2,LIP);g.fill(x+4,y+4,x+W-4,y+H-4,0xffd6dfe1);
+        g.fill(x+2,y+2,x+W-2,y+H-2,LIP);g.fill(x+4,y+4,x+W-4,y+H-4,ConsolePalette.HEADER);
         g.fill(x+6,y+25,x+W-6,y+43,INSET);g.fill(x+7,y+47,x+151,y+168,INSET);g.fill(x+157,y+47,x+W-7,y+168,INSET);
         g.fill(x+7,y+193,x+W-7,y+205,INSET);
         g.fill(x+9,y+31,x+15,y+37,menu.active()?MINT:BLUE);
-        g.fill(x+8,y+18,x+W-8,y+19,COPPER);
+        g.fill(x+8,y+18,x+W-8,y+19,ACCENT);
     }
     private void text(GuiGraphics g,Component text,int x,int y,int width,int tint){
         g.drawString(font,font.plainSubstrByWidth(text.getString(),width),x,y,tint,false);
@@ -82,7 +83,7 @@ final class TerminalScreen extends AbstractContainerScreen<TerminalMenu>{
         text(g,k("cursor"),14,51,128,TEXT);
         int[] xyz={menu.x(),menu.y(),menu.z()};
         for(int i=0;i<3;i++){
-            text(g,Component.literal("XYZ".substring(i,i+1)),13,67+i*20,12,COPPER);
+            text(g,Component.literal("XYZ".substring(i,i+1)),13,67+i*20,12,ACCENT);
             text(g,Component.literal(Integer.toString(xyz[i])),56,67+i*20,55,TEXT);
         }
         var c=menu.cell()==null?k("empty"):TerminalModule.material(menu.cell()).getDescription();

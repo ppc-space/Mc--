@@ -144,8 +144,7 @@ final class Controls {
         var level = p.serverLevel();
         var data = ApertureManager.get(level);
         if (data.locked()) return note(p, "锚点数据已锁定，请检查存档");
-        if (p.isSpectator() || !p.isAlive() || a == null || !p.getUUID().equals(a.owner) ||
-                !data.ready(level, a) || !level.mayInteract(p, a.wall.pos())) return note(p, "请对准自己的有效锚点");
+        if (p.isSpectator() || !p.isAlive() || !p.mayBuild() || a == null || a.natural() || !data.ready(level, a) || !level.mayInteract(p, a.wall.pos())) return note(p, "请对准有效锚点");
         if (a.worm()) return op.equals("mode")?note(p,"升级虫洞使用独立的物品和流体通道"):Wormholes.execute(p, a, op);
         Anchor b = data.peer(a);
         switch (op) {
@@ -167,8 +166,7 @@ final class Controls {
                     return note(p, "已选发送端，前往接收端再点配对。/va cancel 取消");
                 }
                 Anchor source = data.find(first);
-                if (!data.ready(level, source) || source == a || source.worm() || source.peer != null || !p.getUUID().equals(source.owner) ||
-                        !level.mayInteract(p, source.wall.pos()) || source.wall.pos().distSqr(a.wall.pos()) > Rules.RANGE * Rules.RANGE)
+                if (!data.ready(level, source) || source == a || source.worm() || source.peer != null || !level.mayInteract(p, source.wall.pos()) || source.wall.pos().distSqr(a.wall.pos()) > Rules.RANGE * Rules.RANGE)
                     return note(p, "配对失败：同维 256 格内、两端需加载、不同且空闲");
                 var mode=p.mayBuild()?MachineLink.choose(level,data,source,a,false):SupplyMode.BUFFER;
                 data.connect(source, a);
@@ -181,7 +179,7 @@ final class Controls {
                 var from=a.source?a:b;
                 var to=a.source?b:a;
                 var mode=MachineLink.choose(level,data,from,to,true);
-                if(mode==a.mode)return note(p,"此连接仅支持仓储。请检查设备归属、接收端类型和货栈绑定");
+                if(mode==a.mode)return note(p,"此连接仅支持仓储。请检查接收端类型和货栈绑定");
                 MachineLink.configure(data,from,to,mode);
                 return note(p,"两端已切换为"+mode.label+"模式");
             }
@@ -216,7 +214,7 @@ final class Controls {
         if (data.locked()) return note(p, "锚点数据已锁定，请检查存档");
         if (id == null) {
             int count = 0;
-            for (Anchor a : data.recovery.values()) if (p.getUUID().equals(a.owner)) {
+            for (Anchor a : data.recovery.values()) {
                 note(p, "/va recover " + a.id + " · " + Freight.quantity(a.buffer) + " 件" +
                         (a.worm() ? " / " + a.tank.amount() + " mB" : ""));
                 count++;
@@ -224,7 +222,7 @@ final class Controls {
             return note(p, "当前维度有 " + count + " 笔待领取");
         }
         Anchor a = data.recovery.get(id);
-        if (a == null || !p.getUUID().equals(a.owner)) return note(p, "无可领取记录");
+        if (a == null || p.isSpectator() || !p.isAlive() || !p.mayBuild()) return note(p, "无可领取记录");
         if (a.worm()) return data.network.recover(p, data, a);
         var inventory = p.getInventory();
         int spare = 0, need = 0;

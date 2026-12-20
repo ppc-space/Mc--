@@ -33,8 +33,7 @@ public final class Singularity extends SavedData {
     static final String NAME="void_aperture_singularity";
     static final Direction[] DIR={Direction.NORTH,Direction.EAST,Direction.SOUTH,Direction.WEST};
     final Map<BlockPos,Station> cores=new HashMap<>(),claims=new HashMap<>();
-    // Ephemeral index: do not expose or scan unrelated owners' stations for each dial.
-    private final Map<UUID,Set<Station>> compassOwners=new HashMap<>();
+
     boolean locked;
     static boolean loaded(ServerLevel l,BlockPos pos){
         return l.getChunkSource().getChunkNow(pos.getX()>>4,pos.getZ()>>4)!=null;
@@ -63,7 +62,7 @@ public final class Singularity extends SavedData {
     /** No callback or inventory auto-insert between preflight, claim and delivery. */
     public static boolean assemble(ServerPlayer p,ProjectionPlan plan){
         var proof=plan.receipt();
-        if(proof==null||!plan.owner.equals(p.getUUID())||!p.serverLevel().getServer().isSameThread()
+        if(proof==null||!p.serverLevel().getServer().isSameThread()
                 ||ProjectionBridge.open(p,new BlockPos(plan.origin.x(),plan.origin.y(),plan.origin.z()))!=plan)return false;
         var inv=p.getInventory();int slot=inv.getFreeSlot();if(slot<0)return false;
         int[] debit=new int[inv.items.size()];var costs=new java.util.HashMap<Item,Integer>();
@@ -148,7 +147,6 @@ public final class Singularity extends SavedData {
             for(Tag t:items){
                 var a=Station.read((CompoundTag)t);
                 if(!ids.add(a.id)||d.cores.put(a.pos,a)!=null)throw new IllegalArgumentException("duplicate core");
-                d.indexCompass(a);
                 if(a.formed)for(var p:a.cells.keySet())if(d.claims.put(p,a)!=null)throw new IllegalArgumentException("duplicate cell");
             }
         }catch(RuntimeException e){d.locked=true;LogUtils.getLogger().error("Invalid singularity ledger; no further updates",e);}
@@ -161,10 +159,10 @@ public final class Singularity extends SavedData {
     }
     boolean warpForm(ServerLevel l,BlockPos core,ServerPlayer p){
         var a=cores.get(core);
-        if(locked||a==null||!a.owner.equals(p.getUUID())||inspect(l,a,p)!=null)return false;
+        if(locked||a==null||inspect(l,a,p)!=null)return false;
         if(a.goal==0)a.goal=DURATION.get();
         for(var cell:a.cells.keySet())claims.put(cell,a);
-        a.live=true;a.formed=true;change(l,a,a.stable()?Phase.IDLE:Phase.CALCULATING);
+        a.live=true;a.formed=true;FormationFx.flash(l,a.pos,0x6e99ff);change(l,a,a.stable()?Phase.IDLE:Phase.CALCULATING);
         return true;
     }
     boolean warpIdle(BlockPos core,UUID owner){
@@ -174,13 +172,9 @@ public final class Singularity extends SavedData {
     void placed(ServerLevel l,BlockPos p,Direction f,ServerPlayer who){
         if(locked||cores.containsKey(p)||claims.containsKey(p)||!HollowGate.permitsMachine(l,p))return;
         var a=new Station(p,f,who.getUUID(),UUID.randomUUID());
-        cores.put(a.pos,a);indexCompass(a);setDirty();
+        cores.put(a.pos,a);setDirty();
     }
-    private void indexCompass(Station a){compassOwners.computeIfAbsent(a.owner,x->new HashSet<>()).add(a);}
-    private void forgetCompass(Station a){
-        var stations=compassOwners.get(a.owner);
-        if(stations!=null&&stations.remove(a)&&stations.isEmpty())compassOwners.remove(a.owner);
-    }
+
     private record Fault(BlockPos pos,String reason,boolean sleeping){}
     private Fault inspect(ServerLevel l,Station a,ServerPlayer builder){
         var domain=ApertureManager.get(l);
@@ -250,7 +244,7 @@ public final class Singularity extends SavedData {
         var d=get(l);if(d.locked)return;
         var a=d.claims.get(p);if(a!=null)d.suspend(l,a,true);
         var c=d.cores.get(p);
-        if(c!=null&&c.empty()){d.cores.remove(p);d.forgetCompass(c);d.setDirty();}
+        if(c!=null&&c.empty()){d.cores.remove(p);d.setDirty();}
     }
     private void collect(ServerPlayer p,Station a){
         if(a.specimen==null){note(p,"没有可领取的样本或库存");return;}
@@ -264,14 +258,14 @@ public final class Singularity extends SavedData {
     }
     private boolean canUsePanel(ServerPlayer p,ServerLevel l,Station a){
         return a!=null && !locked && p.level()==l && l.getServer().isSameThread()
-                && a.owner.equals(p.getUUID()) && p.mayBuild() && p.isAlive() && !p.isSpectator()
+                 && p.mayBuild() && p.isAlive() && !p.isSpectator()
                 && p.distanceToSqr(Vec3.atCenterOf(a.pos))<=36 && loaded(l,a.pos)
                 && l.mayInteract(p,a.pos) && l.getBlockState(a.pos).is(CORE.get())
                 && l.getBlockState(a.pos).getValue(FACING)==a.front;
     }
     void openPanel(ServerPlayer p,BlockPos pos){
         var l=p.serverLevel();var a=cores.get(pos);
-        if(!canUsePanel(p,l,a)){note(p,"仅核心所有者可在近处操作");return;}
+        if(!canUsePanel(p,l,a)){note(p,"请在核心附近操作");return;}
         p.openMenu(new net.minecraft.world.SimpleMenuProvider(
                 (id,inv,viewer)->new SingularityMenu(id,inv,this,l,a),
                 net.minecraft.network.chat.Component.translatable("screen.void_aperture.singularity.title")));
@@ -345,7 +339,7 @@ public final class Singularity extends SavedData {
             if(a.formed || BuildPrinter.activeAt(l,a.pos) || inspect(l,a,p)!=null)return false;
             if(a.goal==0)a.goal=DURATION.get();
             for(var cell:a.cells.keySet())claims.put(cell,a);
-            a.live=true;a.formed=true;
+            a.live=true;a.formed=true;FormationFx.flash(l,a.pos,0x6e99ff);
             change(l,a,a.stable()?Phase.IDLE:Phase.CALCULATING);return true;
         }
         if(action==SingularityMenu.PAUSE && (a.phase==Phase.GATE||a.phase==Phase.WHITE)){
@@ -373,9 +367,9 @@ public final class Singularity extends SavedData {
 
     void use(ServerPlayer p,BlockPos pos){
         var l=p.serverLevel();var a=cores.get(pos);boolean shift=p.isShiftKeyDown();
-        if(locked||a==null||!a.owner.equals(p.getUUID())||!p.mayBuild()||p.isSpectator()||!p.isAlive()
+        if(locked||a==null||!p.mayBuild()||p.isSpectator()||!p.isAlive()
                 ||p.distanceToSqr(Vec3.atCenterOf(pos))>36||!l.mayInteract(p,pos)||!loaded(l,pos)){
-            note(p,"仅核心所有者可在近处操作");return;
+            note(p,"请在核心附近操作");return;
         }
         var hand=p.getMainHandItem();
         if(shift&&hand.isEmpty()&&a.phase==Phase.IDLE&&!a.empty()){collect(p,a);return;}
@@ -385,7 +379,7 @@ public final class Singularity extends SavedData {
             if(problem!=null){note(p,problem.reason()+" · "+problem.pos().toShortString());return;}
             if(a.goal==0)a.goal=DURATION.get();
             for(var cell:a.cells.keySet())claims.put(cell,a);
-            a.live=true;a.formed=true;
+            a.live=true;a.formed=true;FormationFx.flash(l,a.pos,0x6e99ff);
             change(l,a,a.stable()?Phase.IDLE:Phase.CALCULATING);
             note(p,"已核验 48 个实体及 5 格净空 · "+(a.stable()?"已恢复，空手开门或持普通样本生产。":"演算 "+a.line.elapsed+"/"+a.goal));return;
         }
@@ -420,15 +414,15 @@ public final class Singularity extends SavedData {
     }
     static boolean permits(ServerLevel l,UUID id,BlockPos mouth,UUID player,boolean returning){
         var data=get(l);var a=data.claims.get(mouth);
-        return a!=null&&a.mouth.equals(mouth)&&a.owner.equals(player)&&a.id.equals(id)&&a.stable()
+        return a!=null&&a.mouth.equals(mouth)&&a.id.equals(id)&&a.stable()
                 &&(returning||a.phase==Phase.GATE&&ENTRY.get())&&data.ready(l,a);
     }
-    /** Nearest real owner-accessible open mouth in this dimension. Never creates chunk tickets. */
+    /** Nearest real accessible open mouth in this dimension. Never creates chunk tickets. */
     static Vec3 compassTarget(ServerPlayer p,Vec3 origin){
         ServerLevel l=p.serverLevel();var data=get(l);
         if(data.locked||!ENTRY.get()||p.isSpectator()||!p.isAlive()||!l.getServer().isSameThread())return null;
         Station best=null;double bestDistance=Double.POSITIVE_INFINITY;
-        for(var candidate:data.compassOwners.getOrDefault(p.getUUID(),Set.of())){
+        for(var candidate:data.cores.values()){
             if(candidate.phase!=Phase.GATE
                     ||!candidate.stable()||!candidate.live||!candidate.formed)continue;
             var target=Vec3.atCenterOf(candidate.mouth);
@@ -442,8 +436,8 @@ public final class Singularity extends SavedData {
     @SubscribeEvent public static void denyBreak(BlockEvent.BreakEvent event){
         if(!(event.getLevel() instanceof ServerLevel l)||!event.getState().is(CORE.get()))return;
         var d=get(l);var a=d.cores.get(event.getPos());
-        if(d.locked||a==null||!a.owner.equals(event.getPlayer().getUUID())||!a.empty()||a.phase!=Phase.IDLE){
-            event.setCanceled(true);if(event.getPlayer() instanceof ServerPlayer p)note(p,"请先停机，领取全部产出与样本，再由所有者拆机。");
+        if(d.locked||a==null||!a.empty()||a.phase!=Phase.IDLE){
+            event.setCanceled(true);if(event.getPlayer() instanceof ServerPlayer p)note(p,"请先停机，领取全部产出与样本，再拆机。");
         }
     }
     @SubscribeEvent public static void guardClearance(BlockEvent.EntityPlaceEvent e){
@@ -470,6 +464,8 @@ public final class Singularity extends SavedData {
             for(var p:a.cells.keySet())if(!l.isPositionEntityTicking(p)){eligible=false;break;}
             if(!eligible){suspend(l,a,false);continue;}
             if(!a.live){a.live=true;resetPorts(l,a);display(l,a);}
+            if(a.phase!=Phase.WHITE&&a.phase!=Phase.GATE&&(l.getGameTime()+a.pos.asLong())%18==0)
+                l.sendParticles(FormationFx.dust(0x6e99ff,.8f),a.mouth.getX()+.5,a.mouth.getY()+.5,a.mouth.getZ()+.5,3,.24,.24,.24,0);
             boolean whiteStep=false;
             if(a.phase==Phase.CALCULATING){
                 if(a.line.calculate(a.goal))setDirty();

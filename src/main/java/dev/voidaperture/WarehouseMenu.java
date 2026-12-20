@@ -16,7 +16,7 @@ final class WarehouseMenu extends AbstractContainerMenu {
     private static final int KNOWN = 128;
     private static final int STATUS = 0, USED = 1, COUNT = 2, LAST = 3, X = 4, Y = 6, Z = 8, FACING = 10, FLAGS = 11;
     private static final String[] LABELS = {
-        "待成型", "缺件", "区块未加载", "格位冲突", "待挂锚", "请使用自己的锚", "请先配对", "待绑定",
+        "待成型", "缺件", "区块未加载", "格位冲突", "待挂锚", "请检查锚点", "请先配对", "待绑定",
         "未授权自动化", "已暂停", "对端未运行", "收货格已满", "接单中 · 发送", "接单中 · 接收", "存档锁定", "线路已变更"
     };
 

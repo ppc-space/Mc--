@@ -21,7 +21,7 @@ final class OrbitMenu extends AbstractContainerMenu {
     private final BlockPos origin;
     private final boolean command;
     private final Player viewer;
-    private final SimpleContainerData data=new SimpleContainerData(58);
+    private final SimpleContainerData data=new SimpleContainerData(66);
     OrbitMenu(int id,Inventory inv){this(id,inv,null,null);}
     OrbitMenu(int id,Inventory inv,ServerLevel level,BlockPos origin){
         super(TYPE.get(),id);this.level=level;this.origin=origin;command=level!=null&&dev.voidaperture.orbitprint.OrbitPrint.isConsole(level.getBlockState(origin));this.viewer=inv.player;addDataSlots(data);
@@ -41,7 +41,7 @@ final class OrbitMenu extends AbstractContainerMenu {
     private void refresh(ServerPlayer viewer,boolean periodic){
         var d=stillValid(viewer)?OrbitMachine.get(level):null;
         var s=d==null||d.invalid!=null?null:d.stations.get(origin);
-        int access=d==null||d.invalid!=null?UNAVAILABLE:s==null?UNFORMED:s.owner.equals(viewer.getUUID())?OWNER:READ_ONLY;
+        int access=d==null||d.invalid!=null?UNAVAILABLE:s==null?UNFORMED:OWNER;
         if(s!=null&&s.printed!=command){access=UNAVAILABLE;s=null;}
         String witness=!command&&access==UNFORMED&&BuildPrinter.AVAILABLE?d.constructionWitness(origin,viewer):null;
         if(!periodic&&previousAccess==access&&previousStation==s&&Objects.equals(previousWitness,witness))return;
@@ -75,6 +75,8 @@ final class OrbitMenu extends AbstractContainerMenu {
                     data.set(49+arm.ordinal(),net.minecraft.world.item.Item.getId(item));
                     data.set(53+arm.ordinal(),s.program.repeatable(arm,sample.key())?1:0);
                 }
+                data.set(58+arm.ordinal()*2,rule.budget()&32767);
+                data.set(59+arm.ordinal()*2,rule.budget()>>>15);
                 data.set(i,Math.min(32767,rule.remaining()));
                 data.set(i+1,s.program.progress(arm));data.set(i+2,s.program.duration(arm));
                 data.set(i+3,(rule.lend()?1:0)|(rule.guarantee()?2:0)|(s.program.split(arm)?4:0));
@@ -104,7 +106,7 @@ final class OrbitMenu extends AbstractContainerMenu {
             ||e.arm()>3||e.flags()>3||e.quantity()<0||e.quantity()>32767||e.energy()<0||e.energy()>1000000
             ||e.low()<0||e.high()<0||e.high()>4000)return;
         var d=OrbitMachine.get(level);var s=d.stations.get(origin);
-        if(d.invalid!=null||s==null||!s.printed||!s.owner.equals(p.getUUID())||!OrbitMoving.active(level,s))return;
+        if(d.invalid!=null||s==null||!s.printed||!OrbitMoving.active(level,s))return;
         var arm=Arm.values()[e.arm()];var a=s.arms.get(arm);
         if(a==null||!d.gate(level,new OrbitMachine.PortKey(s,arm)))return;
         if(e.op()==7){
@@ -188,7 +190,7 @@ final class OrbitMenu extends AbstractContainerMenu {
     @Override public boolean clickMenuButton(Player p,int action){
         if(!(p instanceof ServerPlayer sp)||p!=viewer||level==null||p.containerMenu!=this||!stillValid(p)||!getCarried().isEmpty())return false;
         var d=OrbitMachine.get(level);var s=d.stations.get(origin);
-        if(d.invalid!=null||s!=null&&!s.owner.equals(p.getUUID()))return false;
+        if(d.invalid!=null )return false;
         if(s!=null&&(s.printed!=command||!OrbitMoving.active(level,s)))return false;
         if(action>=44&&action<48&&s!=null){
             var arm=Arm.values()[action-44];
@@ -228,7 +230,7 @@ final class OrbitMenu extends AbstractContainerMenu {
         var arm=Arm.values()[action%4];
         boolean ok=false;
         if(action<4)ok=d.configure(level,sp,origin,arm,p.getMainHandItem());
-        else if(d.invalid==null&&s!=null&&s.owner.equals(p.getUUID())&&s.arms.containsKey(arm)){
+        else if(d.invalid==null&&s!=null&&s.arms.containsKey(arm)){
             var a=s.arms.get(arm);s.arms.put(arm,new OrbitMachine.ArmState(a.ledger(),!a.enabled()));s.epoch++;d.dirty=true;d.setDirty();ok=true;
         }
         if(!ok) p.displayClientMessage(Component.translatable("orbit.va.reject"),true);
