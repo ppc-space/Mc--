@@ -151,6 +151,38 @@ public final class WarpOrderCheck {
             }
         }
         for(int i=0;i<24;i++)require(WarpUpgrade.complete(mask^(1<<i))==WarpUpgrade.PLAN.get(i).tier()-1);
+        var prism=WarpUpgrade.PRISM;
+        require(prism.size()==57);
+        occupied.clear();Arrays.fill(counts,0);
+        long prismMask=0;
+        for(int tier=1;tier<=5;tier++){
+            long bits=StationLift.layerMask(prism,tier);
+            require((prismMask&bits)==0);
+            prismMask|=bits;
+            require(WarpUpgrade.complete(prism,prismMask)==tier);
+            var tag=new CompoundTag();
+            var job=new StationLift.Job(tier,bits,123L,owner,true);
+            job.write(tag,true);
+            require(job.equals(StationLift.read(tag,prism)));
+            require(StationLift.read(tag,WarpUpgrade.PLAN)==null);
+            long oldBits=StationLift.layerMask(WarpUpgrade.PLAN,tier);
+            var oldJob=new StationLift.Job(tier,oldBits,123L,owner,true);
+            oldJob.write(tag,true);
+            require(oldJob.equals(StationLift.read(tag,WarpUpgrade.PLAN)));
+        }
+        long wire=0;
+        for(int i=0;i<5;i++)wire|=((prismMask>>>(12*i))&4095L)<<(12*i);
+        require(wire==prismMask);
+        for(int i=0;i<prism.size();i++){
+            var c=prism.get(i);
+            require(occupied.add(c.x()+","+c.y()+","+c.z()));
+            require(Math.abs(c.x())<=2&&Math.abs(c.z())<=2&&c.y()>=0&&c.y()<=5);
+            require((c.x()==0&&c.z()==0)==(c.y()==5&&c.part()==5));
+            require(c.turn()>=4&&c.turn()<20);
+            require(WarpUpgrade.complete(prism,prismMask^(1L<<i))==c.tier()-1);
+            counts[c.part()]++;
+        }
+        require(Arrays.equals(counts,new int[]{20,8,8,16,4,1}));
         System.out.println("Warp material, seal, re-deploy and NBT checks: "+checks);
     }
 }

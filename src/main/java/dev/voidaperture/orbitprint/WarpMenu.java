@@ -14,9 +14,13 @@ import net.minecraftforge.registries.ForgeRegistries;
 import static dev.voidaperture.orbitprint.WarpOrder.BILL;
 
 final class WarpMenu extends AbstractContainerMenu {
-    static MenuType<WarpMenu> type;
+    static MenuType<WarpMenu> type,prismType;
+    static final int BAG_X=80,BAG_Y=157,EXT=WarpMenu.PART_COUNT+6;
+    private final boolean prismUI;
+    static WarpMenu prismClient(int id,Inventory inv){return new WarpMenu(id,inv,null,true);}
+    static int bagY(int row){return BAG_Y+row*18+(row==3?3:0);}
     static final int POWER=16,STATE=17,NOTICE=18,FOUND=19,KIND=35,SLOT=36,UPGRADE=37,RANK=38,LOW=39,HIGH=40,PHASE=41,PREVIEW=42,CORE=43,HEADING=49,PAGE=50,LINK=51,OUTSIDE=52,TX=53,SX=TX+6,PAIR=SX+6,INDUSTRY=PAIR+1,LIFT=INDUSTRY+1,PART_COUNT=LIFT+1;
-    private final SimpleContainerData data=new SimpleContainerData(PART_COUNT+6);
+    private final SimpleContainerData data;
     private final Player viewer;
     private final WarpPreview.Node node;
     private int notice,page;
@@ -24,21 +28,29 @@ final class WarpMenu extends AbstractContainerMenu {
     private int viewedSlot;
     private void rememberSelection(){viewedKind=node.kind;viewedSlot=node.slot;}
     private boolean changedSelection(){return page==1&&(node.kind!=viewedKind||node.slot!=viewedSlot);}
-    private boolean station(){return node.getBlockState().is(WarpPreview.DEVICES[0]);}
+    private boolean station(){return node.station();}
     private WarpPreview.Node store(ServerPlayer p){
         return !station()?node:WarpSurvival.linked(p.serverLevel(),p,node.link)
             &&node.getBlockPos().distSqr(node.link)<=256*256?(WarpPreview.Node)p.serverLevel().getBlockEntity(node.link):null;
     }
     private final Map<Item,Integer> ingredients=new IdentityHashMap<>();
-    WarpMenu(int id,Inventory inv){this(id,inv,null);}
-    private WarpMenu(int id,Inventory inv,WarpPreview.Node n){
-        super(type,id);viewer=inv.player;node=n;if(n!=null)rememberSelection();
+    WarpMenu(int id,Inventory inv){this(id,inv,null,false);}
+    private WarpMenu(int id,Inventory inv,WarpPreview.Node n,boolean prism){
+        super(prism?prismType:type,id);
+        prismUI=prism;
+        data=new SimpleContainerData(prism?EXT+3:EXT);
+        if(prism)for(int row=0;row<4;row++)for(int col=0;col<9;col++)
+            addSlot(new Slot(inv,(row==3?0:(row+1)*9)+col,BAG_X+18*col,bagY(row)));
+        viewer=inv.player;node=n;if(n!=null)rememberSelection();
         if(n!=null&&station())page=viewer.isShiftKeyDown()||!viewer.isCreative()&&n.rank==0?2:n.target!=null?1:0;
         if(n!=null)for(int i=0;i<BILL.size();i++)ingredients.put(item(i),i);
         addDataSlots(data);refresh();
     }
     static void open(ServerPlayer p,WarpPreview.Node n){
-        p.openMenu(new SimpleMenuProvider((id,inv,v)->new WarpMenu(id,inv,n),Component.literal(n.getBlockState().is(WarpPreview.DEVICES[0])?"折跃站":"链接站")));
+        var master=n.station()?n:selectedStation(p,n);
+        boolean prism=master!=null&&master.prism();
+        p.openMenu(new SimpleMenuProvider((id,inv,v)->new WarpMenu(id,inv,n,prism),
+            Component.literal(n.station()?prism?"折跃站 · 虚空棱镜":"折跃站":"链接站")));
     }
     int value(int i){return data.get(i);}
     static Item item(int i){return ForgeRegistries.ITEMS.getValue(ResourceLocation.parse(BILL.get(i).id()));}
@@ -54,14 +66,14 @@ final class WarpMenu extends AbstractContainerMenu {
         }
         return result;
     }
-    private WarpPreview.Node selectedStation(ServerPlayer p){
+    private static WarpPreview.Node selectedStation(ServerPlayer p,WarpPreview.Node node){
         var w=p.serverLevel();
         var key=p.getPersistentData().getCompound(WarpPreview.SELECT);
         if(!key.contains("Pos")||!w.dimension().location().toString().equals(key.getString("Dim")))return null;
         var at=net.minecraft.core.BlockPos.of(key.getLong("Pos"));
         return at.distSqr(node.getBlockPos())<=256*256&&w.hasChunkAt(at)
             &&w.getBlockEntity(at) instanceof WarpPreview.Node master
-            &&master.getBlockState().is(WarpPreview.DEVICES[0])&&master.allowed(p)?master:null;
+            &&master.station()&&master.allowed(p)?master:null;
     }
     private void refresh(){
         if(node==null||!(viewer instanceof ServerPlayer p)||!stillValid(p))return;
@@ -69,23 +81,29 @@ final class WarpMenu extends AbstractContainerMenu {
         var w=p.serverLevel();var pos=node.getBlockPos();
         data.set(INDUSTRY,FoldWorldProfile.industry(w)?1:0);
         if(!station()){
-            var master=selectedStation(p);
+            var master=selectedStation(p,node);
             data.set(PAIR,master==null?0:pos.equals(master.link)?2:master.busy()||master.stage==WarpPreview.Stage.AIM?3:1);
         }
         data.set(KIND,node.kind.ordinal());data.set(SLOT,node.slot);data.set(NOTICE,notice);
         data.set(PREVIEW,p.isCreative()?1:0);data.set(PAGE,page);
-        if(node.getBlockState().is(WarpPreview.DEVICES[0])){
+        if(node.station()){
             data.set(UPGRADE,1);data.set(RANK,node.rank);data.set(PHASE,node.stage.ordinal());data.set(HEADING,node.turns);
-            int mask=WarpUpgrade.filled(w,node,p);
+            long mask=WarpUpgrade.filled(w,node,p);
+            if(prismUI)for(int i=0;i<3;i++)data.set(EXT+i,(int)(mask>>>(24+12*i))&4095);
             data.set(LIFT,node.lift==null?0:node.lift.layer());
             if(page==2)for(int i=0;i<6;i++)data.set(PART_COUNT+i,StationLift.count(p,i));
-            data.set(LOW,mask&4095);data.set(HIGH,mask>>>12);data.set(OUTSIDE,node.outside.cardinality());
+            data.set(LOW,(int)mask&4095);data.set(HIGH,(int)(mask>>>12)&4095);data.set(OUTSIDE,node.outside.cardinality());
             int[] stationCoords={pos.getX(),pos.getY(),pos.getZ()};
             for(int i=0;i<3;i++){data.set(SX+i*2,stationCoords[i]&32767);data.set(SX+i*2+1,stationCoords[i]>>15);}
             var target=node.center();int[] xyz={target.getX(),target.getY(),target.getZ()};
             for(int i=0;i<3;i++){data.set(TX+i*2,xyz[i]&32767);data.set(TX+i*2+1,xyz[i]>>15);}
             var store=store(p);data.set(LINK,store==null?0:1);
-            if(store==null){data.set(STATE,0);data.set(POWER,0);return;}
+            if(store==null){
+                if(prismUI){
+                    int[] bag=inventory();
+                    for(int i=0;i<BILL.size();i++){data.set(i,0);data.set(FOUND+i,bag[i]);}
+                }
+                data.set(STATE,0);data.set(POWER,0);return;}
             pos=store.getBlockPos();
         }
         var e=WarpBook.get(w).account(pos,p.getUUID(),node.kind,node.slot);
@@ -97,7 +115,7 @@ final class WarpMenu extends AbstractContainerMenu {
             e.order.stage==WarpOrder.Stage.SEALED?3:e.order.ready()?1:0;
         data.set(STATE,status);data.set(NOTICE,notice);
         data.set(POWER,Math.min(4800,FoldEnergy.availableAt(w,pos,p.getUUID())));
-        if(station())return;
+        if(station()&&!prismUI)return;
         int[] bag=inventory();
         for(int i=0;i<BILL.size();i++){data.set(i,e==null?0:e.order.count(i));data.set(FOUND+i,bag[i]);}
     }
@@ -106,17 +124,25 @@ final class WarpMenu extends AbstractContainerMenu {
         return p==viewer&&p instanceof ServerPlayer sp&&(sp.isCreative()||WarpSurvival.survival(sp))
             &&node.getLevel()==p.level()&&!node.isRemoved()&&node.allowed(p)&&p.isAlive()
             &&node.getBlockPos().distToCenterSqr(p.position())<=36&&p.level().hasChunkAt(node.getBlockPos())
-            &&p.level().getBlockEntity(node.getBlockPos())==node&&(node.getBlockState().is(WarpPreview.DEVICES[1])||node.getBlockState().is(WarpPreview.DEVICES[0]));
+            &&p.level().getBlockEntity(node.getBlockPos())==node&&(node.getBlockState().is(WarpPreview.DEVICES[1])||node.station());
     }
     @Override public void broadcastChanges(){refresh();super.broadcastChanges();}
-    @Override public ItemStack quickMoveStack(Player p,int slot){return ItemStack.EMPTY;}
+    @Override public ItemStack quickMoveStack(Player p,int slot){
+        if(!prismUI||slot<0||slot>=slots.size())return ItemStack.EMPTY;
+        Slot from=slots.get(slot);
+        var stack=from.getItem();var copy=stack.copy();
+        if(stack.isEmpty()||!moveItemStackTo(stack,slot<27?27:0,slot<27?36:27,false))return ItemStack.EMPTY;
+        if(stack.isEmpty())from.set(ItemStack.EMPTY);else from.setChanged();
+        from.onTake(p,stack);
+        return copy;
+    }
     @Override public boolean clickMenuButton(Player player,int action){
         if(!(player instanceof ServerPlayer p)||p.containerMenu!=this||!stillValid(p)||action<0||action>24)return false;
         var world=p.serverLevel();var link=node.getBlockPos();var book=WarpBook.get(world);
         if(changedSelection()){broadcastChanges();return false;}
         if(action==19){
             if(station()||page!=0)return false;
-            var master=selectedStation(p);
+            var master=selectedStation(p,node);
             if(master==null||master.busy()||master.stage==WarpPreview.Stage.AIM||link.equals(master.link))return false;
             master.bind(p,link,1);
             broadcastChanges();
@@ -144,7 +170,7 @@ final class WarpMenu extends AbstractContainerMenu {
             if(action>=20){
                 if(page!=2||!getCarried().isEmpty())return false;
                 return StationLift.start(node,p,action-19);
-            }else if(page!=1)return false;
+            }else if(page!=1&&!(prismUI&&page==0&&action==8))return false;
             else if(action==9){
                 if(node.stage==WarpPreview.Stage.STILL){node.stage=WarpPreview.Stage.OUT;node.started=world.getGameTime();}
                 else node.clearTarget();
@@ -152,7 +178,7 @@ final class WarpMenu extends AbstractContainerMenu {
                 node.turns=(node.turns+1)&3;
                 if(node.stage==WarpPreview.Stage.PLAN){node.coverage();node.stage=WarpPreview.Stage.PROJECT;node.started=world.getGameTime();}
             }else if(action==17){
-                if(!p.isCreative()&&(node.rank<1||WarpUpgrade.complete(WarpUpgrade.filled(world,node,p))<1))return false;
+                if(!p.isCreative()&&(node.rank<1||WarpUpgrade.complete(node.plan(),WarpUpgrade.filled(world,node,p))<1))return false;
                 if(node.follow()){node.clearTarget();node.sync();broadcastChanges();return false;}
                 node.clearTarget();node.rangeVisible=true;node.operator=p.getUUID();node.stage=WarpPreview.Stage.AIM;node.started=world.getGameTime();
                 node.sync();p.closeContainer();

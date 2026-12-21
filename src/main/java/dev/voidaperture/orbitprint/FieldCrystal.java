@@ -40,15 +40,14 @@ final class FieldCrystal extends Device {
     static boolean online(Node station){
         var w=station.getLevel();
         if(w==null||station.isRemoved()||station.rank==0)return false;
-        int mask=0;
-        for(int i=0;i<WarpUpgrade.PLAN.size();i++){
-            var c=WarpUpgrade.PLAN.get(i);
+        var plan=station.plan();
+        for(int i=0;i<plan.size();i++){
+            var c=plan.get(i);
             if(c.tier()>station.rank)break;
             var p=station.getBlockPos().offset(c.x(),c.y(),c.z());
-            if(!w.hasChunkAt(p)||!w.getBlockState(p).is(c.block()))break;
-            mask|=1<<i;
+            if(!w.hasChunkAt(p)||!c.matches(w.getBlockState(p)))return false;
         }
-        return WarpUpgrade.powersCrystals(station.rank,mask);
+        return true;
     }
     static List<BlockPos> ranges(Node station){
         if(station.crystals.isEmpty()||!online(station))return List.of();

@@ -21,7 +21,7 @@ import net.minecraftforge.registries.*;
 
 /** Structural parts contain no inventory, ticking entity or stored upgrade rights. */
 final class WarpPart extends Block {
-    static final IntegerProperty TURN=IntegerProperty.create("turn",0,3);
+    static final IntegerProperty TURN=IntegerProperty.create("turn",0,19);
     private final int type;
     private final VoxelShape shape;
     private WarpPart(int index){
@@ -37,22 +37,24 @@ final class WarpPart extends Block {
         };
     }
     @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b){b.add(TURN);}
+    private static final List<WarpUpgrade.Cell> CELLS=java.util.stream.Stream.concat(
+        WarpUpgrade.PRISM.stream(),WarpUpgrade.PLAN.stream()).toList();
     @Override public BlockState getStateForPlacement(BlockPlaceContext ctx){
         var level=ctx.getLevel();var pos=ctx.getClickedPos();
-        for(var c:WarpUpgrade.PLAN){
+        for(var c:CELLS){
             if(c.part()!=type)continue;
             var at=pos.offset(-c.x(),-c.y(),-c.z());
-            if(level.hasChunkAt(at)&&level.getBlockState(at).is(WarpPreview.DEVICES[0]))
+            if(level.hasChunkAt(at)&&level.getBlockState(at).is(WarpPreview.DEVICES[c.variant()==0?0:3]))
                 return defaultBlockState().setValue(TURN,c.turn());
         }
         return defaultBlockState();
     }
     // Handles stations built core-last and saves from before directional housings.
     static void align(ServerLevel level,WarpPreview.Node node,ServerPlayer owner){
-        int mask=WarpUpgrade.filled(level,node,owner);
-        for(int i=0;i<WarpUpgrade.PLAN.size();i++){
-            if((mask&(1<<i))==0)continue;
-            var c=WarpUpgrade.PLAN.get(i);
+        long mask=WarpUpgrade.filled(level,node,owner);
+        for(int i=0;i<node.plan().size();i++){
+            if((mask&(1L<<i))==0)continue;
+            var c=node.plan().get(i);
             var pos=node.getBlockPos().offset(c.x(),c.y(),c.z());
             var state=level.getBlockState(pos);
             if(state.is(c.block())&&state.getValue(TURN)!=c.turn())
@@ -74,6 +76,13 @@ final class WarpPart extends Block {
     }
     @Override public VoxelShape getShape(BlockState state,BlockGetter world,BlockPos pos,CollisionContext context){
         int turn=state.getValue(TURN);
+        if(turn>=4)return switch(type){
+            case 0->box(0,0,0,16,turn<8?16:13,16);
+            case 1,2->box(2,0,2,14,16,14);
+            case 3->turn>=16?box(3,1,3,13,15,13):turn>=12?box(0,9,0,16,15,16):box(1,0,1,15,15,15);
+            case 4->box(0,1,0,16,14,16);
+            default->shape;
+        };
         if(type==0){
             int x=turn==0||turn==3?4:0,z=turn<2?4:0;
             return box(x,0,z,x+12,6.6,z+12);
@@ -87,10 +96,10 @@ final class WarpPart extends Block {
     @Override public InteractionResult use(BlockState state,Level level,BlockPos pos,Player who,InteractionHand hand,BlockHitResult hit){
         if(hand!=InteractionHand.MAIN_HAND||!who.getMainHandItem().isEmpty())return InteractionResult.PASS;
         if(who instanceof ServerPlayer p){
-            for(var cell:WarpUpgrade.PLAN){
+            for(var cell:CELLS){
                 if(cell.part()!=type)continue;
                 var at=pos.offset(-cell.x(),-cell.y(),-cell.z());
-                if(level.hasChunkAt(at)&&level.getBlockState(at).is(WarpPreview.DEVICES[0])
+                if(level.hasChunkAt(at)&&level.getBlockState(at).is(WarpPreview.DEVICES[cell.variant()==0?0:3])
                     &&level.getBlockEntity(at) instanceof WarpPreview.Node n&&n.allowed(p)&&at.distToCenterSqr(p.position())<=36)
                     return n.getBlockState().use(level,p,hand,new BlockHitResult(hit.getLocation(),hit.getDirection(),at,false));
             }

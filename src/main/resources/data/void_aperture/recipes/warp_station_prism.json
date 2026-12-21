@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "void_aperture:warp_station"
+    }
+  ],
+  "result": {
+    "item": "void_aperture:warp_station_prism"
+  }
+}

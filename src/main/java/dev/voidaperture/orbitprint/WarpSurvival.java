@@ -41,7 +41,7 @@ public final class WarpSurvival {
     }
     static boolean station(ServerLevel w,Node n,ServerPlayer p){
         return validPlayer(w,p,n.getBlockPos())&&n.allowed(p)&&!n.isRemoved()&&w.hasChunkAt(n.getBlockPos())
-            &&w.getBlockEntity(n.getBlockPos())==n&&n.getBlockState().is(DEVICES[0])
+            &&w.getBlockEntity(n.getBlockPos())==n&&n.station()
             &&linked(w,p,n.link)&&w.getBlockEntity(n.link) instanceof Node store&&store.kind==n.kind&&store.slot==n.slot
             &&n.getBlockPos().distSqr(n.link)<=256*256&&FoldWorldProfile.industry(w);
     }

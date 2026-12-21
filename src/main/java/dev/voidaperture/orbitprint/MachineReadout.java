@@ -13,7 +13,7 @@ public final class MachineReadout {
     public static BlockPos read(ServerLevel w,BlockEntity be,CompoundTag out){
         if(be instanceof WarpPreview.Node n){
             boolean link=n.getBlockState().is(WarpPreview.DEVICES[1]);
-            if(!link&&!n.getBlockState().is(WarpPreview.DEVICES[0]))return null;
+            if(!link&&!n.station())return null;
             var at=link?n.getBlockPos():n.link;
             if(at!=null&&n.valid(at,1))out.putInt("Supply",FoldEnergy.availableAt(w,at,n.owner));
             if(n.busy()){

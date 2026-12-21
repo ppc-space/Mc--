@@ -5,6 +5,7 @@
   "block.void_aperture.warp_repeater": "Relay Coil Column",
   "block.void_aperture.warp_conduit": "Fold Energy Rail",
   "block.void_aperture.warp_foot": "Warp Plinth",
+  "block.void_aperture.warp_station_prism": "Warp Station · Void Prism",
   "block.void_aperture.warp_station": "Warp Station",
   "block.void_aperture.link_station": "Link Station",
   "block.void_aperture.field_crystal": "Field Crystal",

@@ -177,7 +177,7 @@ public final class WarpRenderer implements BlockEntityRenderer<Node> {
         pose.popPose();
     }
     @Override public void render(Node n,float partial,PoseStack pose,MultiBufferSource buffers,int light,int overlay){
-        if(n.getLevel()==null||!n.getBlockState().is(DEVICES[0]))return;
+        if(n.getLevel()==null||!n.station())return;
         if(n.lift!=null||n.rank>0)StationRenderer.draw(n,partial,pose,buffers);
         if(n.stage==Stage.OFF||n.lift!=null)return;
         if(n.stage==Stage.AIM){

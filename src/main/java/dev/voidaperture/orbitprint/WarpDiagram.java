@@ -43,6 +43,23 @@ final class WarpDiagram {
         if(b==OrbitPrint.core)return "穹轨打印核心";
         return b.getName().getString();
     }
+    void hologram(GuiGraphics g,int x,int y,int turns,int layer){
+        int w=maxX-minX+1,d=maxZ-minZ+1;
+        double scale=Math.min(10,Math.min(103.0/(w+d),66.0/(kind.height+(w+d)*.5)));
+        int r=Math.max(1,(int)scale);
+        g.drawManaged(()->{
+            for(var t:tiles){
+                if(layer>=0&&t.y!=layer)continue;
+                double a=t.x-(minX+maxX)*.5,b=t.z-(minZ+maxZ)*.5;
+                for(int i=0;i<turns;i++){double tmp=a;a=-b;b=tmp;}
+                int u=x+(int)Math.round((a-b)*scale),v=y+(int)Math.round(((a+b)*.5+(kind.height-1)*.5-t.y)*scale);
+                int col=t.type%3==0?0xff22d3ee:t.type%3==1?0xffa78bfa:0xff86efff;
+                g.fill(u-r,v,u+r,v+r,0xff414377);
+                g.fill(u-r,v,u,v+r,0xff194a68);
+                g.fill(u-r,v-r/2,u+r,v+1,col);
+            }
+        });
+    }
     void draw(GuiGraphics g,Font font,int layer){
         int w=maxX-minX+1,d=maxZ-minZ+1,h=kind.height;
         g.fill(9,33,148,164,ConsolePalette.SLOT);

@@ -23,22 +23,25 @@ import net.minecraftforge.registries.*;
 /** Shared selection and projection. Survival commits are handled by WarpSurvival. */
 @Mod.EventBusSubscriber(modid=OrbitPrint.ID,bus=Mod.EventBusSubscriber.Bus.MOD)
 public final class WarpPreview {
-    static final String[] IDS={"warp_station","link_station","field_crystal"};
-    static final String[] NAMES={"折跃站","链接站","能量水晶"};
-    static final Device[] DEVICES=new Device[3];
+    static final String[] IDS={"warp_station","link_station","field_crystal","warp_station_prism"};
+    static final String[] NAMES={"折跃站","链接站","能量水晶","折跃站 · 虚空棱镜"};
+    static final Device[] DEVICES=new Device[4];
     static BlockEntityType<Node> type;
     static final String SELECT="void_aperture:warp_preview";
     @SubscribeEvent public static void register(RegisterEvent event){
         WarpPart.register(event);
         event.register(ForgeRegistries.Keys.MENU_TYPES,OrbitPrint.id("warp_supply"),
             ()->WarpMenu.type=new net.minecraft.world.inventory.MenuType<>(WarpMenu::new,net.minecraft.world.flag.FeatureFlags.DEFAULT_FLAGS));
-        for(int i=0;i<3;i++){
+        event.register(ForgeRegistries.Keys.MENU_TYPES,OrbitPrint.id("warp_prism_supply"),
+            ()->WarpMenu.prismType=new net.minecraft.world.inventory.MenuType<>(WarpMenu::prismClient,net.minecraft.world.flag.FeatureFlags.DEFAULT_FLAGS));
+        for(int i=0;i<IDS.length;i++){
             final int id=i;
             var key=OrbitPrint.id(IDS[i]);
-            event.register(ForgeRegistries.Keys.BLOCKS,key,()->DEVICES[id]=id==2?new FieldCrystal():new Device(id));
+            event.register(ForgeRegistries.Keys.BLOCKS,key,()->DEVICES[id]=id==2?new FieldCrystal():new Device(id==3?0:id));
             event.register(ForgeRegistries.Keys.ITEMS,key,()->new BlockItem(DEVICES[id],new Item.Properties()){
                 @Override public void appendHoverText(ItemStack stack,Level world,List<Component> lines,TooltipFlag flag){
                     lines.add(Component.literal(switch(id){
+                        case 3->"虚空棱镜 · 5×6×5 · 潜行空手右击升阶";
                         case 0->"背包备料 · 在升级页自动展开";
                         case 1->"右击选择机型和交料 · 潜行空手右击绑定";
                         default->"底座灯带表示链接 · 晶体升起表示激活";}));
@@ -87,7 +90,7 @@ public final class WarpPreview {
                     var key=p.getPersistentData().getCompound(SELECT);BlockPos pos=BlockPos.of(key.getLong("Pos"));
                     if(!key.getString("Dim").equals(w.dimension().location().toString())||!pos.closerThan(at,257)
                             ||!w.hasChunkAt(pos)||!(w.getBlockEntity(pos) instanceof Node master)
-                            ||!master.getBlockState().is(DEVICES[0])||!master.allowed(p)){
+                            ||!master.station()||!master.allowed(p)){
                         if(id==2)FieldCrystal.panel(p,n,null);
                         else say(p,"请先空手右击附近的折跃站。");
                         return InteractionResult.CONSUME;
@@ -124,7 +127,7 @@ public final class WarpPreview {
         static final java.util.Set<Node> clientStations=java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
         @Override public void onLoad(){
             super.onLoad();
-            if(level!=null&&level.isClientSide&&getBlockState().is(DEVICES[0]))clientStations.add(this);
+            if(level!=null&&level.isClientSide&&station())clientStations.add(this);
         }
         int turns,rank,slot;
         BlockPos target;
@@ -157,8 +160,11 @@ public final class WarpPreview {
         Direction forward(){return Direction.from2DDataValue((turns+2)&3);}
         BlockPos center(){return target==null?worldPosition:target;}
         boolean busy(){return lift!=null||stage==Stage.IN||stage==Stage.OUT||stage==Stage.PROJECT;}
+        boolean prism(){return getBlockState().is(DEVICES[3]);}
+        boolean station(){return getBlockState().is(DEVICES[0])||prism();}
+        List<WarpUpgrade.Cell> plan(){return prism()?WarpUpgrade.PRISM:WarpUpgrade.PLAN;}
         boolean valid(BlockPos pos,int id){
-            return pos!=null&&level.hasChunkAt(pos)&&level.getBlockState(pos).is(DEVICES[id])
+            return pos!=null&&level.hasChunkAt(pos)&&(level.getBlockState(pos).is(DEVICES[id])||id==0&&level.getBlockState(pos).is(DEVICES[3]))
                 &&level.getBlockEntity(pos) instanceof Node;
         }
         void bind(Player p,BlockPos at,int id){
@@ -256,7 +262,7 @@ public final class WarpPreview {
             started=t.getLong("Start");outside.clear();outside.or(BitSet.valueOf(t.getLongArray("Outside")));
             if(stage==Stage.STILL)clearTarget();
             if(target==null&&stage!=Stage.AIM)stage=Stage.OFF;
-            visualTier=-1;lift=StationLift.read(t);
+            visualTier=-1;lift=StationLift.read(t,plan());
             rangeVisible=t.getBoolean("ShowRange");
             operator=t.hasUUID("AimOwner")&&stage==Stage.AIM?t.getUUID("AimOwner"):null;
             owner=t.hasUUID("Owner")?t.getUUID("Owner"):null;link=t.contains("Link")?BlockPos.of(t.getLong("Link")):null;

@@ -65,9 +65,9 @@ final class StationRenderer {
     private static void unfolding(Node n,PoseStack pose,MultiBufferSource buffers,double q){
         var job=n.lift;
         var renderer=Minecraft.getInstance().getBlockRenderer();
-        for(int i=0;i<WarpUpgrade.PLAN.size();i++){
-            if((job.mask()&(1<<i))==0)continue;
-            var c=WarpUpgrade.PLAN.get(i);
+        for(int i=0;i<n.plan().size();i++){
+            if((job.mask()&(1L<<i))==0)continue;
+            var c=n.plan().get(i);
             double t=ease((q-(c.part()==0?.23:.12))/.69);
             if(t<.001)continue;
             double reach=c.tier()==1?t:.52+.48*ease(t*1.75)+.065*sin(t*PI);
@@ -78,10 +78,35 @@ final class StationRenderer {
                 float span=(float)(c.tier()==1?t:.43+.57*t);
                 pose.scale(span,(float)t,span);
                 pose.translate(-.5,0,-.5);
-                renderer.renderSingleBlock(c.block().defaultBlockState().setValue(WarpPart.TURN,c.turn()),pose,buffers,
+                renderer.renderSingleBlock(c.state(),pose,buffers,
                     LightTexture.FULL_BRIGHT,OverlayTexture.NO_OVERLAY);
             }finally{pose.popPose();}
         }
+    }
+    private static int spectrum(double y){
+        double f=ease((y-1.75)/2.25);
+        return ((int)(34+105*f)<<16)|((int)(211-119*f)<<8)|(int)(238+8*f);
+    }
+    private static void prismBeam(VertexConsumer b,Matrix4f m,double top,double time,boolean crown){
+        // Two thin helical ribbons around a luminous square core and a softer outer sleeve.
+        for(int i=0;i<96;i++){
+            for(int band=0;band<3;band++)for(int side=0;side<4;side++)for(int j=0;j<4;j++){
+                double y=.4+(top-.4)*(i+(j==1||j==2?1:0))/96;
+                double a=(side+(j>=2?1:0))*PI/2+PI/4;
+                double r=band==0?.044:band==1?.11:.19+.014*sin(6*y-time*3);
+                point(b,m,r*cos(a),y,r*sin(a),band==0?0xc9fcff:spectrum(y),band==0?148:band==1?90:22);
+            }
+            for(int side=0;side<2;side++)for(int j=0;j<4;j++){
+                double y=.4+(top-.4)*(i+(j==1||j==2?1:0))/96;
+                double a=y*3.8-time*1.45+side*PI,r=.33+.035*sin(y*5-time*2);
+                point(b,m,r*cos(a),y+(j<2?-.027:.027),r*sin(a),spectrum(y),215);
+            }
+        }
+        for(int i=0;i<12;i++){
+            double y=1+(top-1)*((time*.23+i*.618)%1),a=y*3.8-time*1.45+i*PI;
+            star(b,m,.35*cos(a),y,.35*sin(a),.031,spectrum(y));
+        }
+        if(crown)star(b,m,0,6.01,0,.085+.037*sin(time*5),0xf472b6);
     }
     static void draw(Node n,float partial,PoseStack pose,MultiBufferSource buffers){
         var world=n.getLevel();
@@ -91,10 +116,10 @@ final class StationRenderer {
         int rank=n.visualTier;
         if(n.lastVisualTick>world.getGameTime()||world.getGameTime()-n.lastVisualTick>=6||rank<0){
             rank=n.rank;
-            for(var c:WarpUpgrade.PLAN){
+            for(var c:n.plan()){
                 if(c.tier()>rank)break;
                 var at=n.getBlockPos().offset(c.x(),c.y(),c.z());
-                if(!world.hasChunkAt(at)||!world.getBlockState(at).is(c.block())){rank=c.tier()-1;break;}
+                if(!world.hasChunkAt(at)||!c.matches(world.getBlockState(at))){rank=c.tier()-1;break;}
             }
             n.visualTier=rank;n.lastVisualTick=world.getGameTime();
         }
@@ -108,6 +133,13 @@ final class StationRenderer {
         try{
             pose.translate(.5,0,.5);
             if(job!=null)unfolding(n,pose,buffers,q);
+            if(n.prism()){
+                var light=buffers.getBuffer(RenderType.lightning());
+                double top=1+rank+(tier-rank)*rise;
+                prismBeam(light,pose.last().pose(),min(5,top),time,rank==5);
+                if(job!=null)arc(light,pose.last().pose(),.15+q*tier,2.3,0,.05,time,TAU,0,0x22d3ee,(int)(185*sin(q*PI)),72);
+                return;
+            }
             if(tier==5&&rise>.01)aperture(pose,buffers,h,time,rise);
             var b=buffers.getBuffer(RenderType.lightning());var m=pose.last().pose();
             double top=tier==5?h-.38*rise:h;

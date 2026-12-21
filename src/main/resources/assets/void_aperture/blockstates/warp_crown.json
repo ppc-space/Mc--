@@ -15,6 +15,70 @@
     "turn=3": {
       "model": "void_aperture:block/warp_crown",
       "y": 270
+    },
+    "turn=4": {
+      "model": "void_aperture:block/warp_vp_crown",
+      "y": 0
+    },
+    "turn=5": {
+      "model": "void_aperture:block/warp_vp_crown",
+      "y": 90
+    },
+    "turn=6": {
+      "model": "void_aperture:block/warp_vp_crown",
+      "y": 180
+    },
+    "turn=7": {
+      "model": "void_aperture:block/warp_vp_crown",
+      "y": 270
+    },
+    "turn=8": {
+      "model": "void_aperture:block/warp_vp_crown",
+      "y": 0
+    },
+    "turn=9": {
+      "model": "void_aperture:block/warp_vp_crown",
+      "y": 90
+    },
+    "turn=10": {
+      "model": "void_aperture:block/warp_vp_crown",
+      "y": 180
+    },
+    "turn=11": {
+      "model": "void_aperture:block/warp_vp_crown",
+      "y": 270
+    },
+    "turn=12": {
+      "model": "void_aperture:block/warp_vp_crown",
+      "y": 0
+    },
+    "turn=13": {
+      "model": "void_aperture:block/warp_vp_crown",
+      "y": 90
+    },
+    "turn=14": {
+      "model": "void_aperture:block/warp_vp_crown",
+      "y": 180
+    },
+    "turn=15": {
+      "model": "void_aperture:block/warp_vp_crown",
+      "y": 270
+    },
+    "turn=16": {
+      "model": "void_aperture:block/warp_vp_crown",
+      "y": 0
+    },
+    "turn=17": {
+      "model": "void_aperture:block/warp_vp_crown",
+      "y": 90
+    },
+    "turn=18": {
+      "model": "void_aperture:block/warp_vp_crown",
+      "y": 180
+    },
+    "turn=19": {
+      "model": "void_aperture:block/warp_vp_crown",
+      "y": 270
     }
   }
 }

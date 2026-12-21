@@ -20,7 +20,7 @@ public record WarpReturn(ResourceLocation dimension,BlockPos center,int turns,Wa
         var w=p.serverLevel();
         if(!w.hasChunkAt(msg.station)||msg.station.distToCenterSqr(p.position())>96*96
             ||!(w.getBlockEntity(msg.station) instanceof WarpPreview.Node n)||!n.allowed(p)
-            ||!n.getBlockState().is(WarpPreview.DEVICES[0])||!p.getUUID().equals(n.operator)||n.stage!=WarpPreview.Stage.AIM)return;
+            ||!n.station()||!p.getUUID().equals(n.operator)||n.stage!=WarpPreview.Stage.AIM)return;
         if(msg.cancel||n.follow()){n.clearTarget();n.sync();WarpPreview.say(p,"已取消选址。");return;}
         var c=msg.center;
         if(!w.hasChunkAt(c)||w.isOutsideBuildHeight(c)||w.isOutsideBuildHeight(c.above(n.kind.height-1))
