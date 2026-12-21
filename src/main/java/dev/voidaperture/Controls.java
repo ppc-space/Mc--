@@ -32,7 +32,7 @@ final class Controls {
         Anchor b = data.peer(a);
         if (b == null) return 4;
         if (!b.wall.loaded(l)) return 5;
-        if (a.mode==SupplyMode.BUFFER && a.source && !a.buffer.isEmpty()) {
+        if (a.mode.freight() && a.source && !a.buffer.isEmpty()) {
             for (int i = 0; i < 9; i++) {
                 ItemStack src = a.buffer.getItem(i);
                 if (!src.isEmpty() && b.buffer.canAddItem(src)) return 1;
@@ -79,12 +79,13 @@ final class Controls {
         Surface s = new Surface(e.getPos(), e.getHitVec().getDirection());
         var data = ApertureManager.get(level);
         Anchor a = data.at(s);
+        var portable=Anchor.portableMode(hand);
         boolean smith = hand.is(CRYSTAL.get()) && level.getBlockState(s.pos()).is(Blocks.SMITHING_TABLE);
         boolean bucket = a != null && a.worm() && bucket(hand);
         boolean vial = hand.is(WORM_VIAL.get()) && a != null && a.worm();
         boolean portBucket = bucket(hand) && data.relay.station(s.pos()) != null && data.relay.station(s.pos()).index(s.pos())>=0;
         if (!smith && !vial && !portBucket && !bucket && !hand.is(WORM_UPGRADE.get()) && !hand.is(WORM_PORTABLE.get())
-                && !hand.is(PORTABLE.get()) && !hand.is(KEY.get()) &&
+                && portable==null && !hand.is(KEY.get()) &&
                 !(hand.isEmpty() && !p.isShiftKeyDown() && a != null && !a.natural())) return;
         e.setCanceled(true);
         e.setCancellationResult(InteractionResult.CONSUME);
@@ -104,8 +105,8 @@ final class Controls {
         } else if (bucket) {
             if (p.isShiftKeyDown()) Wormholes.action(p, a, hand.is(net.minecraft.world.item.Items.BUCKET) ? 7 : 6);
             else execute(p,a,"open");
-        } else if (hand.is(PORTABLE.get()) || hand.is(WORM_PORTABLE.get())) {
-            if (!p.mayBuild() || !s.mountable(level,hand.is(PORTABLE.get())) || a != null) {
+        } else if (portable!=null || hand.is(WORM_PORTABLE.get())) {
+            if (!p.mayBuild() || !s.mountable(level,portable!=null) || a != null) {
                 Gate.note(p, "不可布置：面已占用、非完整方块或没有权限");
                 return;
             }
@@ -131,6 +132,7 @@ final class Controls {
                 } else if (tag.getBoolean("Expanded")) portableTier = WormTier.EXPANDED;
             }
             Anchor created = Anchor.create(level, s, p.getUUID(), Rules.Roll.RANDOM);
+            if(portable!=null)created.mode=portable;
             data.add(created);
             if (hand.is(WORM_PORTABLE.get()))
                 Wormholes.create(level, data, created, portableTier);
@@ -140,7 +142,17 @@ final class Controls {
         } else execute(p, a, hand.is(KEY.get()) ? "remove" : "open");
     }
 
+    private static boolean banksAllowed(ServerPlayer p,Anchor... ends){
+        for(var end:ends){
+            var bank=FoldEnergy.routeBank(p.serverLevel(),end);
+            if(bank!=null&&!p.serverLevel().mayInteract(p,bank.getBlockPos()))return false;
+        }
+        return true;
+    }
     static int execute(ServerPlayer p, Anchor a, String op) {
+        return execute(p,a,op,null);
+    }
+    static int execute(ServerPlayer p, Anchor a, String op,SupplyMode requested) {
         var level = p.serverLevel();
         var data = ApertureManager.get(level);
         if (data.locked()) return note(p, "锚点数据已锁定，请检查存档");
@@ -150,7 +162,7 @@ final class Controls {
         switch (op) {
             case "open" -> {
                 p.openMenu(new SimpleMenuProvider((id, inv, player) -> new AnchorMenu(id, inv, level, a),
-                        Component.literal("孔隙仓")));
+                        a.portableItem().getHoverName()));
                 return 1;
             }
             case "status" -> {
@@ -168,18 +180,29 @@ final class Controls {
                 Anchor source = data.find(first);
                 if (!data.ready(level, source) || source == a || source.worm() || source.peer != null || !level.mayInteract(p, source.wall.pos()) || source.wall.pos().distSqr(a.wall.pos()) > Rules.RANGE * Rules.RANGE)
                     return note(p, "配对失败：同维 256 格内、两端需加载、不同且空闲");
-                var mode=p.mayBuild()?MachineLink.choose(level,data,source,a,false):SupplyMode.BUFFER;
-                data.connect(source, a);
-                if(mode!=SupplyMode.BUFFER)MachineLink.configure(data,source,a,mode);
-                return note(p, "发送端 → 此处 · "+mode.label+"模式 · 空手右击可切换");
+                if(!a.mode.compatible(source.mode)){
+                    data.selected.put(p.getUUID(),first);
+                    return note(p,"只能同类配对，请选择另一个"+source.portableItem().getHoverName().getString());
+                }
+                var status=MachineLink.status(level,data,source,a,a.mode);
+                if(status.blocksSelection()||a.mode==SupplyMode.POWER&&!banksAllowed(p,source,a)){
+                    data.selected.put(p.getUUID(),first);
+                    return note(p,status.blocksSelection()?status.text:"无法操作挂洞背面的储能设备");
+                }
+                data.connect(source,a);
+                return note(p,a.portableItem().getHoverName().getString()+"已接通 · 此处接收 · "+status.text);
             }
             case "mode" -> {
                 if(!p.mayBuild()||b==null||!data.ready(level,b)||!level.mayInteract(p,b.wall.pos()))
                     return note(p,"请先配对，确保两端已加载且有操作权限");
                 var from=a.source?a:b;
                 var to=a.source?b:a;
-                var mode=MachineLink.choose(level,data,from,to,true);
-                if(mode==a.mode)return note(p,"此连接仅支持仓储。请检查接收端类型和货栈绑定");
+                var mode=requested==null?a.mode.toggle():requested;
+                if(!a.mode.freight()||!a.mode.compatible(mode))return note(p,"洞的类型固定，只有物品洞可切换快运");
+                var status=MachineLink.status(level,data,from,to,mode);
+                if(status.blocksSelection())return note(p,status.text);
+                if(mode==SupplyMode.EXPRESS&&!banksAllowed(p,from))return note(p,"无法操作挂洞背面的储能设备");
+                if(mode==a.mode)return note(p,"当前模式为"+mode.label);
                 MachineLink.configure(data,from,to,mode);
                 return note(p,"两端已切换为"+mode.label+"模式");
             }
@@ -201,7 +224,7 @@ final class Controls {
                 if (!p.isCreative() && p.getInventory().getFreeSlot() < 0) return note(p, "背包至少留 1 格");
                 if (b != null) data.disconnect(a, false);
                 data.detach(a);
-                if (!p.isCreative()) p.getInventory().add(new ItemStack(PORTABLE.get()));
+                if (!p.isCreative()) p.getInventory().add(a.portableItem());
                 return note(p, "空锚已拆除");
             }
             default -> { return 0; }

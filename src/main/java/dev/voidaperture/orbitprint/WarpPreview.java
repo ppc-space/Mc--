@@ -16,7 +16,6 @@ import net.minecraft.world.level.block.entity.*;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.PushReaction;
 import net.minecraft.world.phys.*;
-import net.minecraftforge.event.BuildCreativeModeTabContentsEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.registries.*;
@@ -48,10 +47,6 @@ public final class WarpPreview {
         }
         event.register(ForgeRegistries.Keys.BLOCK_ENTITY_TYPES,OrbitPrint.id("warp_preview"),
             ()->type=BlockEntityType.Builder.of(Node::new,DEVICES).build(null));
-    }
-    @SubscribeEvent public static void tab(BuildCreativeModeTabContentsEvent event){
-        WarpPart.tab(event);
-        if(event.getTabKey()==CreativeModeTabs.FUNCTIONAL_BLOCKS)for(var b:DEVICES)event.accept(b);
     }
     static BlockPos aim(Player p,float partial){
         var hit=p.pick(64,partial,false);

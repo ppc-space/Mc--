@@ -318,7 +318,7 @@ final class Warehouse {
                     if (!s.formed) return fail(p,"请先检查成型");
                     if (local == null || local.natural() || !data.ready(level, local))
                         return fail(p,"请在上层后中框架背面挂便携洞");
-                    if (local.mode!=SupplyMode.BUFFER) return fail(p,"请先将便携洞切换为仓储模式");
+                    if (local.mode!=SupplyMode.BUFFER) return fail(p,"请使用物品洞的普通传输模式");
                     Anchor b = data.peer(local);
                     if (b == null || !level.mayInteract(p, b.wall.pos()) ||
                             s.back.pos().distSqr(b.wall.pos()) > Rules.RANGE * Rules.RANGE)

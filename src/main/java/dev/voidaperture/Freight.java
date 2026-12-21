@@ -44,7 +44,7 @@ final class Freight {
 
     static void tick(ServerLevel level, ApertureManager data, Anchor a) {
         if (a.natural() || a.worm() || !a.source || a.paused) return;
-        if (a.mode != SupplyMode.BUFFER) {
+        if (!a.mode.freight()) {
             MachineLink.tick(level,data,a);
             return;
         }
@@ -52,7 +52,17 @@ final class Freight {
         Anchor b = data.peer(a);
         if (!data.ready(level, b) || b.paused || a.wall.pos().distSqr(b.wall.pos()) > Rules.RANGE * Rules.RANGE) return;
         int beforeA = quantity(a.buffer), beforeB = quantity(b.buffer);
-        int sent = move(a.buffer, b.buffer);
+        int sent;
+        if(a.mode==SupplyMode.EXPRESS){
+            var bank=FoldEnergy.routeBank(level,a);
+            if(bank==null)return;
+            // Charge once only when the receiving inventory actually accepted cargo.
+            if(!bank.balance.payFor(SupplyMode.EXPRESS_COST,
+                    ()->move(a.buffer,b.buffer,item->true,SupplyMode.EXPRESS_BATCH)>0))return;
+            bank.setChanged();
+            sent=beforeA-quantity(a.buffer);
+        }else sent=move(a.buffer,b.buffer);
+        MachineLink.record(level,a,b,sent);
         if (sent > 0) a.lastTransfer = b.lastTransfer = sent;
         if (sent > 0)
             VoidAperture.LOG.info("transfer job={}:{} sent={} source={}->{} dest={}->{}", a.link, level.getGameTime(),

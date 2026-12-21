@@ -12,11 +12,10 @@ public final class IndustryCheck {
         var power=SupplyMode.POWER;
         var feed=SupplyMode.FEED;
         var buffer=SupplyMode.BUFFER;
-        require(SupplyMode.preferred(true,true,true)==power,"power first for banks and generators");
-        require(SupplyMode.preferred(false,true,true)==feed,"materials into workshop");
-        require(SupplyMode.preferred(false,false,false)==buffer,"old buffer");
-        require(power.next(true,true)==buffer&&buffer.next(true,true)==feed&&feed.next(true,true)==power,"mode cycle");
-        require(buffer.next(true,false)==power&&buffer.next(false,false)==buffer,"skip incompatible modes");
+        require(!power.compatible(feed)&&!feed.compatible(buffer)&&!buffer.compatible(power),"separate aperture types");
+        require(power.toggle()==power&&feed.toggle()==feed,"fixed channels");
+        require(buffer.toggle()==SupplyMode.EXPRESS&&buffer.toggle().toggle()==buffer,"freight speed");
+        require(SupplyMode.EXPRESS.kind()==buffer,"unlink retains item aperture");
         for(int i=0;i<=64;i++)for(int count:new int[]{0,1,4,16,64})for(int per:new int[]{1,3,8,16}){
             int requested=SupplyMode.request(per,count,false,i,Rules.BATCH);
             require(requested==Math.min(8,Math.max(0,Math.min(64,count*per)-i)),"finite feed cap");

@@ -1,12 +1,9 @@
 package dev.voidaperture;
 
 import com.mojang.logging.LogUtils;
-import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
-import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.flag.FeatureFlags;
-import net.minecraftforge.event.BuildCreativeModeTabContentsEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 import net.minecraftforge.registries.DeferredRegister;
@@ -24,6 +21,8 @@ public final class VoidAperture {
     static final RegistryObject<Item> CRYSTAL = ITEMS.register("crystal", CrystalItem::new);
     static final RegistryObject<Item> GOGGLES = ITEMS.register("goggles", GogglesItem::new);
     static final RegistryObject<Item> PORTABLE = ITEMS.register("portable_aperture", () -> new Item(new Item.Properties()));
+    static final RegistryObject<Item> POWER_APERTURE = ITEMS.register("power_aperture", () -> new Item(new Item.Properties()));
+    static final RegistryObject<Item> FEED_APERTURE = ITEMS.register("feed_aperture", () -> new Item(new Item.Properties()));
     static final RegistryObject<Item> WORM_UPGRADE = ITEMS.register("wormhole_upgrade", () -> new Item(new Item.Properties()));
     static final RegistryObject<Item> WORM_PORTABLE = ITEMS.register("wormhole_portable", () -> new Item(new Item.Properties().stacksTo(1)));
     static final RegistryObject<Item> WORM_VIAL = ITEMS.register("wormhole_vial", () -> new Item(new Item.Properties().stacksTo(1)));
@@ -65,14 +64,5 @@ public final class VoidAperture {
         context.registerConfig(net.minecraftforge.fml.config.ModConfig.Type.SERVER, NaturalPairs.SPEC);
         Visuals.register();
         dev.voidaperture.orbitprint.WarpReturn.register();
-        bus.addListener(VoidAperture::creative);
-    }
-
-    private static void creative(BuildCreativeModeTabContentsEvent event) {
-        if (event.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) {
-            ITEMS.getEntries().stream().map(RegistryObject::get)
-                    .filter(i -> !(i instanceof BlockItem) && !ProcessControls.hiddenInCreative(i) && !FoldEnergy.hiddenInCreative(i))
-                    .forEach(event::accept);
-        }
     }
 }

@@ -26,15 +26,40 @@ final class MachineLink {
         var station=data.warehouse.station(a.wall.pos());
         return station!=null&&a.id.equals(station.anchor);
     }
-    static SupplyMode choose(ServerLevel level,ApertureManager data,Anchor from,Anchor to,boolean cycle){
-        if(from.wall.pos().equals(to.wall.pos())||bound(data,from)||bound(data,to))return SupplyMode.BUFFER;
+    enum Status {
+        OK("待传输"), SAME("需挂在不同方块上"), BOUND("货栈已绑定，仅支持物品"),
+        DISABLED("当前世界未启用折跃能"), INPUT("接收端需挂在加工机上"),
+        SOURCE("发送端缺少储能或发电机"), BANK("发送端缺少储能设备"),
+        TARGET("接收端缺少储能或加工机"), LOOP("两端共用同一储能设备"),
+        FACE("开启发电机挂洞面的送能"), EMPTY("发送端折跃能不足"),
+        FULL("接收端储能已满"), DEMAND("等待加工机用能"), FUEL("等待发电机送能");
+        boolean blocksSelection(){return this==BOUND||this==SAME||this==INPUT||this==DISABLED;}
+        final String text;
+        Status(String text){this.text=text;}
+    }
+    static Status status(ServerLevel level,ApertureManager data,Anchor from,Anchor to,SupplyMode mode){
+        if(mode==SupplyMode.BUFFER)return Status.OK;
+        if(bound(data,from)||bound(data,to))return Status.BOUND;
+        if(from.wall.pos().equals(to.wall.pos()))return Status.SAME;
         var input=workshop(level,to);
+        if(mode==SupplyMode.FEED)return input==null?Status.INPUT:Status.OK;
+        if(!FoldEnergy.enabled(level))return Status.DISABLED;
         var output=workshop(level,from);
-        boolean supply=FoldEnergy.linkBank(level,from)!=null||output!=null&&output.generator();
-        boolean consumer=FoldEnergy.linkBank(level,to)!=null||input!=null&&!input.generator();
-        boolean feed=input!=null;
-        if(cycle)return from.mode.next(supply&&consumer,feed);
-        return SupplyMode.preferred(supply,consumer,feed);
+        boolean generator=mode==SupplyMode.POWER&&output!=null&&output.generator();
+        var source=generator?null:FoldEnergy.routeBank(level,from);
+        if(mode==SupplyMode.EXPRESS)return source==null?Status.BANK:
+            source.balance.amount()<SupplyMode.EXPRESS_COST?Status.EMPTY:Status.OK;
+        if(!generator&&source==null)return Status.SOURCE;
+        if(generator&&(output.output.enabled()&(1<<from.wall.face().get3DDataValue()))==0)return Status.FACE;
+        if(input!=null&&!input.generator()){
+            if(input.powerDemand()==0)return Status.DEMAND;
+        }else{
+            var target=FoldEnergy.routeBank(level,to);
+            if(target==null)return Status.TARGET;
+            if(target==source)return Status.LOOP;
+            if(target.balance.amount()>=target.balance.capacity())return Status.FULL;
+        }
+        return generator?Status.FUEL:source.balance.amount()==0?Status.EMPTY:Status.OK;
     }
     static void configure(ApertureManager data,Anchor from,Anchor to,SupplyMode mode){
         from.mode=to.mode=mode;
@@ -42,14 +67,14 @@ final class MachineLink {
         data.changed(from,to);
     }
     private static Anchor destination(ServerLevel level,ApertureManager data,Anchor a){
-        if(a==null||a.natural()||a.worm()||!a.source||a.paused||a.mode==SupplyMode.BUFFER||
+        if(a==null||a.natural()||a.worm()||!a.source||a.paused||a.mode.freight()||
                 !data.ready(level,a))return null;
         Anchor b=data.peer(a);
         if(b==null||b.paused||!data.ready(level,b)||a.wall.pos().equals(b.wall.pos())||
                 a.wall.pos().distSqr(b.wall.pos())>Rules.RANGE*Rules.RANGE)return null;
         return b;
     }
-    private static int record(ServerLevel level,Anchor a,Anchor b,int amount){
+    static int record(ServerLevel level,Anchor a,Anchor b,int amount){
         if(amount>0){
             a.lastDelivery=b.lastDelivery=level.getGameTime();
             a.delivered=b.delivered=amount;
@@ -67,8 +92,9 @@ final class MachineLink {
         return b==null?0:deliver(level,a,b,null,offered);
     }
     private static int deliver(ServerLevel level,Anchor a,Anchor b,FoldEnergy.Bank source,int offered){
-        var bank=FoldEnergy.linkBank(level,b);
-        var machine=bank==null?workshop(level,b):null;
+        var machine=workshop(level,b);
+        if(machine!=null&&machine.generator())machine=null;
+        var bank=machine==null?FoldEnergy.routeBank(level,b):null;
         if(bank==null&&machine==null)return 0;
         var balance=bank!=null?bank.balance:machine.received;
         int limit=bank!=null?offered:Math.min(offered,machine.powerDemand());
@@ -83,7 +109,9 @@ final class MachineLink {
         var b=destination(level,data,a);
         if(b==null)return;
         if(a.mode==SupplyMode.POWER){
-            var source=FoldEnergy.linkBank(level,a);
+            var output=workshop(level,a);
+            if(output!=null&&output.generator())return; // Generator emissions own their face budget.
+            var source=FoldEnergy.routeBank(level,a);
             if(source!=null)deliver(level,a,b,source,SupplyMode.BANK_BATCH);
             return;
         }

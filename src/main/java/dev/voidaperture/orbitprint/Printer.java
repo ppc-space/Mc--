@@ -44,6 +44,47 @@ public final class Printer extends BlockEntity {
         built.set(0,SIZE);phase=Phase.FORMED;checked=true;formedAt=level.getGameTime();
         nextCheck=formedAt+40;sync();
     }
+    private int warpRefreshTicks;
+    void scheduleWarpRefresh(){warpRefreshTicks=3;}
+
+    // Replay only committed cells, grouped by section, to players tracking that chunk.
+    // Read the live section so a later block change can never be undone by this refresh.
+    private void refreshWarp(ServerLevel w){
+        var sections=new HashMap<SectionPos,it.unimi.dsi.fastutil.shorts.ShortSet>();
+        for(int i=-1;i<TOTAL;i++){
+            var at=i<0?worldPosition:target(i);
+            if(!w.hasChunkAt(at)||i>=0&&!ours(i))continue;
+            sections.computeIfAbsent(SectionPos.of(at),k->new it.unimi.dsi.fastutil.shorts.ShortOpenHashSet())
+                .add(SectionPos.sectionRelativePos(at));
+        }
+        var source=w.getChunkSource();
+        sections.forEach((key,cells)->{
+            var chunk=source.getChunkNow(key.x(),key.z());
+            if(chunk==null)return;
+            var viewers=source.chunkMap.getPlayers(chunk.getPos(),false);
+            if(viewers.isEmpty())return;
+            var section=chunk.getSection(w.getSectionIndexFromSectionY(key.y()));
+            var packet=new net.minecraft.network.protocol.game.ClientboundSectionBlocksUpdatePacket(key,cells,section);
+            for(var viewer:viewers)viewer.connection.send(packet);
+        });
+        var data=getUpdatePacket();
+        for(var viewer:source.chunkMap.getPlayers(new net.minecraft.world.level.ChunkPos(worldPosition),false))
+            viewer.connection.send(data);
+    }
+
+    static final Set<Printer> CLIENT_PRINTERS=Collections.newSetFromMap(new WeakHashMap<>());
+    int visualRefresh;
+    @Override public void onLoad(){
+        super.onLoad();
+        if(level!=null&&level.isClientSide){
+            CLIENT_PRINTERS.add(this);
+            if(phase==Phase.FORMED)visualRefresh=2;
+        }
+    }
+    @Override public void setRemoved(){
+        if(level!=null&&level.isClientSide)CLIENT_PRINTERS.remove(this);
+        super.setRemoved();
+    }
     void warpRemoval(boolean active){dismantling=active;}
     private boolean warpActive(ServerLevel world){
         if(!isWarp())return true;
@@ -109,6 +150,7 @@ public final class Printer extends BlockEntity {
         if(t.hasUUID("Owner"))owner=t.getUUID("Owner");
         migrateConsole=t.hasUUID("Station")&&!t.getBoolean("EmbeddedConsole");
         checked=false;nextCheck=0;
+        if(level!=null&&level.isClientSide)visualRefresh=phase==Phase.FORMED?2:0;
     }
     private void sync(){
         setChanged();level.sendBlockUpdated(worldPosition,getBlockState(),getBlockState(),Block.UPDATE_CLIENTS);
@@ -324,6 +366,8 @@ public final class Printer extends BlockEntity {
         built.clear(i);manual.clear(i);phase=Phase.PAUSED;nextCheck=0;sync();
     }
     void step(ServerLevel w){
+        if(warpRefreshTicks>0&&--warpRefreshTicks==0&&phase==Phase.FORMED&&built.cardinality()==SIZE)
+            refreshWarp(w);
         if(isWarp()){
             // Warp members never become hand repairs or fall back to the ordinary printing/refund path.
             if(phase==Phase.FORMED&&w.getGameTime()>=nextCheck){

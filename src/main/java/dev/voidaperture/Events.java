@@ -54,9 +54,14 @@ public final class Events {
     }
     @SubscribeEvent public static void tooltip(ItemTooltipEvent e) {
         var stack = e.getItemStack();
-        if(stack.is(VoidAperture.PORTABLE.get())){
-            e.getToolTip().add(Component.literal("贴在方块表面，空手右击配对 · 先发送后接收"));
-            e.getToolTip().add(Component.literal("仓储 / 供料 / 折能 · 同维度 256 格 · 每面独立"));
+        var mode=Anchor.portableMode(stack);
+        if(mode!=null){
+            e.getToolTip().add(Component.literal(switch(mode){
+                case BUFFER,EXPRESS->"九格仓互传 · 普通每秒 8 件，可切换耗能快运";
+                case POWER->"传输折跃能 · 发电机或储能设备 → 储能设备或加工机";
+                case FEED->"按订单自动补料 · 发送仓、单箱、木桶或机器输出 → 加工机";
+            }));
+            e.getToolTip().add(Component.literal("同类洞配对 · 空手右击先发后收 · 同维 256 格"));
         }
         if(stack.is(WarehouseBlocks.PORT.get().asItem()))
             e.getToolTip().add(Component.literal("主手持红石粉，潜行右击出货口切换自动弹出"));

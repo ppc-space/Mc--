@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "equipment",
+  "ingredients": [
+    {
+      "item": "void_aperture:portable_aperture"
+    },
+    {
+      "item": "void_aperture:simple_coil"
+    },
+    {
+      "item": "minecraft:redstone"
+    }
+  ],
+  "result": {
+    "item": "void_aperture:power_aperture"
+  }
+}

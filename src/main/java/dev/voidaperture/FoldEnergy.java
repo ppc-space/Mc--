@@ -114,6 +114,15 @@ public final class FoldEnergy {
         var bank=bankAt(level,p);
         return validSupply(level,p,bank,anchor.owner)?bank:null;
     }
+    // Opt-in portable routes may also use the bank immediately behind the mounting block.
+    static Bank routeBank(ServerLevel level,Anchor anchor){
+        var direct=linkBank(level,anchor);
+        if(direct!=null)return direct;
+        var pos=anchor.wall.pos().relative(anchor.wall.face().getOpposite());
+        if(!validConsumer(level,pos,anchor.owner))return null;
+        var bank=bankAt(level,pos);
+        return validSupply(level,pos,bank,anchor.owner)?bank:null;
+    }
     public static int availableAt(ServerLevel level, BlockPos target, UUID owner) {
         var bank = source(level,target,owner,1);
         return bank == null ? 0 : bank.balance.amount();

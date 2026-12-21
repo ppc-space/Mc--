@@ -30,11 +30,11 @@ public final class Client {
     }
 
     static final class BufferScreen extends AbstractContainerScreen<AnchorMenu> {
-        private final Button[] actions = new Button[4];
+        private final Button[] actions = new Button[3+SupplyMode.values().length];
         BufferScreen(AnchorMenu menu, Inventory inventory, Component title) {
             super(menu, inventory, title);
-            imageHeight = 156;
-            inventoryLabelY = 62;
+            imageHeight = 182;
+            inventoryLabelY = 88;
         }
         @Override protected void init() {
             super.init();
@@ -45,46 +45,58 @@ public final class Client {
                         btn -> minecraft.gameMode.handleInventoryButtonClick(menu.containerId, action))
                         .bounds(leftPos + 73 + i * 32, topPos + 3, 31, 15).build());
             }
-            actions[3]=addRenderableWidget(dev.voidaperture.DaylightButton.make(Component.literal("仓储"),
-                    btn->minecraft.gameMode.handleInventoryButtonClick(menu.containerId,3))
-                    .bounds(leftPos+28,topPos+20,70,16).build());
+            for(var mode:SupplyMode.values()){
+                if(!mode.freight())continue;
+                int id=3+mode.ordinal();
+                actions[id]=addRenderableWidget(DaylightButton.make(Component.literal(mode==SupplyMode.BUFFER?"普通传物":"耗能快运"),
+                    btn->minecraft.gameMode.handleInventoryButtonClick(menu.containerId,id))
+                    .bounds(leftPos+(mode==SupplyMode.BUFFER?7:89),topPos+20,80,16).build());
+            }
         }
         @Override protected void renderLabels(GuiGraphics g,int x,int y){
             g.drawString(font,title,titleLabelX,titleLabelY,ConsolePalette.TEXT,false);
             g.drawString(font,playerInventoryTitle,inventoryLabelX,inventoryLabelY,ConsolePalette.MUTED,false);
         }
         @Override protected void renderBg(GuiGraphics g, float partial, int x, int y) {
-            g.fill(leftPos,topPos,leftPos+176,topPos+156,ConsolePalette.EDGE);
-            g.fill(leftPos+1,topPos+1,leftPos+175,topPos+155,ConsolePalette.PANEL);
+            g.fill(leftPos,topPos,leftPos+176,topPos+182,ConsolePalette.EDGE);
+            g.fill(leftPos+1,topPos+1,leftPos+175,topPos+181,ConsolePalette.PANEL);
             g.fill(leftPos+2,topPos+19,leftPos+174,topPos+37,ConsolePalette.HEADER);
+            if(!menu.mode().freight()){
+                String caption=menu.mode()==SupplyMode.POWER?"折跃能传输 · 发电或储能":"按订单供料 · 每秒最多 8 件";
+                g.drawCenteredString(font,caption,leftPos+88,topPos+24,ConsolePalette.CYAN);
+            }
             for(var slot:menu.slots){
                 int sx=leftPos+slot.x,sy=topPos+slot.y;
                 g.fill(sx-1,sy-1,sx+17,sy+17,ConsolePalette.LINE);
                 g.fill(sx,sy,sx+16,sy+16,ConsolePalette.HEADER);
             }
-            int state = menu.state();
-            String key = Controls.TEXTURES[state];
-            g.blit(ResourceLocation.fromNamespaceAndPath(VoidAperture.ID, "textures/aperture/anchor_" + key + ".png"),
-                    leftPos + 9, topPos + 20, 0, 0, 16, 16, 16, 16);
-            String status = menu.synced() ? Controls.LABELS[state] : "同步中";
-            int w = font.width(status);
-            if (w > 52) {
-                status = switch (state) { case 5 -> "离线"; case 6 -> "满仓"; case 4 -> "失效"; default -> status; };
-                w = font.width(status);
+            int state=menu.state();
+            sprite(g,Controls.TEXTURES[state],leftPos+8,topPos+40,8,8);
+            String status=!menu.synced()?"同步中":!menu.linked()?"先配发送端，再配接收端":
+                (menu.source()?"发送":"接收")+" · "+menu.mode().label+" · "+Controls.LABELS[state];
+            g.drawString(font,status,leftPos+20,topPos+40,ConsolePalette.TEXT,false);
+            String line=!menu.linked()?"两端需同维，距离不超过 256 格":
+                state==5?"等待对端区块加载":menu.paused()?"恢复后继续传输":
+                state==6?"接收仓无可用空间":menu.recent()>0?
+                "上次传输 "+menu.recent()+(menu.mode()==SupplyMode.POWER?" 折跃能":" 件"):
+                menu.detail()!=MachineLink.Status.OK?menu.detail().text:switch(menu.mode()){
+                    case BUFFER->"普通传物 · 每秒最多 8 件";
+                    case EXPRESS->"每批 4 折跃能 · 最多 32 件";
+                    case POWER->"等待发送端供能";
+                    case FEED->"等待接收机订单和原料";
+                };
+            g.drawString(font,line,leftPos+8,topPos+53,ConsolePalette.MUTED,false);
+            if(!menu.acceptsItems())for(int i=0;i<9;i++)if(!menu.getSlot(i).hasItem())
+                g.fill(leftPos+8+i*18,topPos+67,leftPos+24+i*18,topPos+83,0x660c1824);
+            if(!menu.acceptsItems()&&menu.slots.subList(0,9).stream().noneMatch(s->s.hasItem())){
+                g.fill(leftPos+7,topPos+66,leftPos+169,topPos+84,ConsolePalette.HEADER);
+                String help=menu.mode()==SupplyMode.POWER?"发电机需开启挂洞面送能":"接收端请挂在加工机上";
+                g.drawCenteredString(font,help,leftPos+88,topPos+71,ConsolePalette.MUTED);
+                return;
             }
-            int textX = leftPos + 164 - w;
-            sprite(g, key, textX - 10, topPos + 24, 8, 8);
-            g.drawString(font, status, textX, topPos + 24, ConsolePalette.TEXT, false);
-            if(menu.mode()!=SupplyMode.BUFFER){
-                String line=menu.paused()?"已暂停":state==5?"等待加载":menu.recent()>0?
-                        "上次 "+menu.recent()+(menu.mode()==SupplyMode.POWER?" 点":" 件"):"等待需求";
-                g.drawString(font,line,leftPos+62,topPos+62,ConsolePalette.TEXT,false);
-                if(!menu.acceptsItems())for(int i=0;i<9;i++)if(!menu.getSlot(i).hasItem())
-                    g.fill(leftPos+8+i*18,topPos+41,leftPos+24+i*18,topPos+57,0x660c1824);
-            }
-            int used = 0;
-            for (int i = 0; i < 9; i++) if (menu.getSlot(i).hasItem()) used++;
-            g.drawString(font, used + " / 9", leftPos + 140, topPos + 62, ConsolePalette.TEXT, false);
+            int used=0;
+            for(int i=0;i<9;i++)if(menu.getSlot(i).hasItem())used++;
+            g.drawString(font,used+" / 9",leftPos+140,topPos+88,ConsolePalette.TEXT,false);
         }
         private void sprite(GuiGraphics g, String name, int x, int y, int width, int height) {
             var texture = ResourceLocation.fromNamespaceAndPath(VoidAperture.ID, "textures/gui/sprites/anchor_" + name + ".png");
@@ -95,26 +107,27 @@ public final class Client {
             actions[1].active = menu.synced() && (!menu.paused() || menu.linked());
             actions[1].setMessage(Component.literal(menu.paused() && menu.linked() ? "恢复" : "暂停"));
             actions[2].active = menu.synced() && menu.linked() && menu.paused();
-            actions[3].active=menu.synced()&&menu.linked()&&menu.state()!=5&&menu.getCarried().isEmpty();
-            var mode=menu.mode();
-            String tone=mode==SupplyMode.POWER?"§e":mode==SupplyMode.FEED?"§a":"§b";
-            actions[3].setMessage(Component.literal(menu.linked()?tone+mode.label+" §f"+(menu.source()?"发 →":"→ 收"):"自动识别"));
+            for(var mode:SupplyMode.values()){
+                if(!mode.freight())continue;
+                var button=(DaylightButton)actions[3+mode.ordinal()];
+                button.visible=menu.synced()&&menu.mode().freight();
+                button.selected(menu.linked()&&menu.mode()==mode);
+                button.active=menu.synced()&&menu.linked()&&menu.state()!=5&&menu.getCarried().isEmpty()
+                    &&!menu.blocked(mode).blocksSelection();
+            }
             renderBackground(g);
-            super.render(g, x, y, partial);
-            renderTooltip(g, x, y);
-            if(actions[3].isHovered()){
-                String hint=switch(mode){
-                    case BUFFER->"两端九格仓之间每秒传送 8 件";
-                    case FEED->"按接收机订单补料，每秒最多 8 件";
-                    case POWER->"向储能设备或有材料的运行中机器送能";
-                };
-                String help=!menu.linked()?"在发送端和接收端依次点配对":switch(mode){
-                    case BUFFER->"点击切换此连接支持的模式";
-                    case FEED->"从发送仓、单箱、木桶或机器成品槽取料";
-                    case POWER->"发电机须启用挂洞面的自动送能";
-                };
+            super.render(g,x,y,partial);
+            renderTooltip(g,x,y);
+            for(var mode:SupplyMode.values())if(mode.freight()&&menu.mode().freight()&&actions[3+mode.ordinal()].isHovered()){
+                String hint=mode==SupplyMode.BUFFER?"每秒传送最多 8 件，不耗能":"每秒最多 32 件，成功一批扣 4 折跃能";
+                String help=mode==SupplyMode.BUFFER?"发送端放入物品，到接收端取出":"从发送端储能设备扣能，空仓或满仓不扣";
+                String extra=!menu.linked()?"先配对发送端，再配对接收端":
+                    menu.state()==5?"等待对端加载":!menu.getCarried().isEmpty()?"先放下鼠标上的物品":
+                    menu.blocked(mode).blocksSelection()?"§c"+menu.blocked(mode).text:
+                    mode==SupplyMode.EXPRESS?
+                    "储能设备可直接挂洞，也可紧贴支撑方块背面":"同维度 256 格内，两端需加载";
                 g.renderComponentTooltip(font,java.util.List.of(Component.literal(hint),Component.literal(help),
-                    Component.literal("§7同维度 256 格 · 两端需加载")),x,y);
+                    Component.literal("§7"+extra)),x,y);
             }
         }
     }

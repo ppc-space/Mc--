@@ -17,7 +17,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.PushReaction;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.*;
-import net.minecraftforge.event.BuildCreativeModeTabContentsEvent;
 import net.minecraftforge.registries.*;
 
 /** Structural parts contain no inventory, ticking entity or stored upgrade rights. */
@@ -72,9 +71,6 @@ final class WarpPart extends Block {
                 }
             });
         }
-    }
-    static void tab(BuildCreativeModeTabContentsEvent event){
-        if(event.getTabKey()==CreativeModeTabs.FUNCTIONAL_BLOCKS)for(var b:BLOCKS)event.accept(b);
     }
     @Override public VoxelShape getShape(BlockState state,BlockGetter world,BlockPos pos,CollisionContext context){
         int turn=state.getValue(TURN);

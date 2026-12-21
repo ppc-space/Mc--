@@ -74,7 +74,7 @@ final class ApertureManager extends SavedData {
 
     void connect(Anchor first, Anchor second) {
         if (first.worm() || second.worm() || first == second || !live(first) || !live(second) || first.peer != null || second.peer != null ||
-                first.natural() != second.natural()) throw new IllegalStateException("Invalid link");
+                first.natural() != second.natural() || !first.mode.compatible(second.mode)) throw new IllegalStateException("Invalid link");
         first.link = second.link = UUID.randomUUID();
         first.peer = second.id;
         second.peer = first.id;
@@ -103,14 +103,14 @@ final class ApertureManager extends SavedData {
         Anchor b = peer(a);
         if (b != null) {
             b.link = b.peer = null;
-            b.mode = SupplyMode.BUFFER;
+            b.mode = b.mode.kind();
             b.lastTransfer = b.delivered = 0;
             b.source = false;
             b.broken = broken;
             b.paused = true;
         }
         a.link = a.peer = null;
-        a.mode = SupplyMode.BUFFER;
+        a.mode = a.mode.kind();
         a.lastTransfer = a.delivered = 0;
         a.source = false;
         a.paused = true;

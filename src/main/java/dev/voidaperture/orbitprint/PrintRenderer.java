@@ -7,6 +7,9 @@ import net.minecraft.client.renderer.*;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.util.RandomSource;
+import net.minecraft.core.SectionPos;
+import net.minecraftforge.client.event.RenderLevelStageEvent;
+import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.client.model.data.ModelData;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
@@ -111,35 +114,83 @@ public final class PrintRenderer implements BlockEntityRenderer<Printer> {
             if(p.phase!=Printer.Phase.FORMED||p.built.cardinality()!=SIZE){
                 construction(p,pose,buffers,time);return;
             }
-            // The solid blocks, controller label and construction guides are not particles.
-            var particles=Minecraft.getInstance().options.particles().get();
-            if(particles==ParticleStatus.MINIMAL)return;
-            boolean reduced=particles==ParticleStatus.DECREASED;
-            int stride=reduced?2:1;
-            double age=max(0,(p.getLevel().getGameTime()-p.formedAt+(double)partial)/20d);
-            // Luminous orbit trails are particles only. No rotating solids intersect the hub.
-            var trail=buffers.getBuffer(RenderType.lightning());
-            for(int band=0;band<2;band++)for(int i=0;i<144;i+=stride){
-                double a=i*PI/72+(band==0?time:-time)*.35;
-                double r=8.2+band*2.3,tilt=band==0?1.22:-.98;
-                double u=a+(PI/72)*stride;
-                var m=pose.last().pose();
-                for(int j=0;j<4;j++){
-                    double theta=j==0||j==3?a:u,rad=r+(j<2?-.026:.026);
-                    light(trail,m,rad*cos(theta),16+rad*sin(theta)*sin(tilt),
-                        rad*sin(theta)*cos(tilt),band==0?0xd9ffff:0x78dae0,166);
-                }
-                cube(trail,pose.last().pose(),r*cos(a),16+r*sin(a)*sin(tilt),r*sin(a)*cos(tilt),
-                    i%12==0?.13:.052,band==0?0xbeffff:0x6fced4,182);
-            }
-            effects(buffers.getBuffer(RenderType.lightning()),pose.last().pose(),time,age,reduced,p.isWarp());
         }finally{pose.popPose();}
     }
-    private static void effects(VertexConsumer b,Matrix4f m,double t,double age,boolean reduced,boolean warp){
+
+    // A tall array can be visible while its controller at the south foot is culled.
+    @Mod.EventBusSubscriber(modid=OrbitPrint.ID,value=Dist.CLIENT)
+    public static final class Formed {
+        private static final MultiBufferSource.BufferSource buffers=MultiBufferSource.immediate(new BufferBuilder(65536));
+        private static boolean active(Minecraft mc,Printer p){
+            return !p.isRemoved()&&p.getLevel()==mc.level&&p.phase==Printer.Phase.FORMED
+                &&p.built.cardinality()==SIZE&&mc.level.hasChunkAt(p.getBlockPos())
+                &&mc.level.getBlockEntity(p.getBlockPos())==p;
+        }
+        @SubscribeEvent public static void tick(TickEvent.ClientTickEvent e){
+            if(e.phase!=TickEvent.Phase.END)return;
+            var mc=Minecraft.getInstance();
+            if(mc.level==null)return;
+            // Identical state packets do not invalidate an already baked chunk mesh.
+            for(var p:Printer.CLIENT_PRINTERS){
+                if(p.visualRefresh<=0||--p.visualRefresh!=0||!active(mc,p))continue;
+                var sections=new java.util.HashSet<SectionPos>();
+                sections.add(SectionPos.of(p.getBlockPos()));
+                for(int i=0;i<TOTAL;i++)sections.add(SectionPos.of(p.target(i)));
+                for(var section:sections)if(mc.level.hasChunkAt(section.origin()))
+                    mc.levelRenderer.setSectionDirty(section.x(),section.y(),section.z());
+            }
+        }
+        @SubscribeEvent public static void render(RenderLevelStageEvent e){
+            if(e.getStage()!=RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES)return;
+            var mc=Minecraft.getInstance();
+            if(mc.level==null||Printer.CLIENT_PRINTERS.isEmpty())return;
+            var camera=e.getCamera().getPosition();
+            var pose=e.getPoseStack();
+            for(var p:Printer.CLIENT_PRINTERS){
+                if(!active(mc,p))continue;
+                var center=p.center();
+                if(camera.distanceToSqr(center.getX()+.5,center.getY()+16.5,center.getZ()+.5)>=128*128)continue;
+                pose.pushPose();
+                try{
+                    pose.translate(center.getX()+.5-camera.x,center.getY()+.5-camera.y,center.getZ()+.5-camera.z);
+                    pose.mulPose(new Quaternionf().rotationY((float)(-p.turns*PI/2)));
+                    drawLights(p,e.getPartialTick(),pose,buffers);
+                }finally{pose.popPose();}
+            }
+            buffers.endBatch();
+        }
+    }
+    private static void drawLights(Printer p,float partial,PoseStack pose,MultiBufferSource buffers){
+        long now=p.getLevel().getGameTime();
+        double time=(now+(double)partial)/20d;
+        var particles=Minecraft.getInstance().options.particles().get();
+        boolean minimal=particles==ParticleStatus.MINIMAL;
+        boolean reduced=particles==ParticleStatus.DECREASED;
+        int stride=minimal?4:reduced?2:1;
+        double age=p.formedAt>now?3:(now-p.formedAt+(double)partial)/20d;
+        // Keep the continuous tracks and beam even with decorative particles off.
+        var trail=buffers.getBuffer(RenderType.lightning());
+        for(int band=0;band<2;band++)for(int i=0;i<144;i+=stride){
+            double a=i*PI/72+(band==0?time:-time)*.35;
+            double r=8.2+band*2.3,tilt=band==0?1.22:-.98;
+            double u=a+(PI/72)*stride;
+            var m=pose.last().pose();
+            for(int j=0;j<4;j++){
+                double theta=j==0||j==3?a:u,rad=r+(j<2?-.026:.026);
+                light(trail,m,rad*cos(theta),16+rad*sin(theta)*sin(tilt),
+                    rad*sin(theta)*cos(tilt),band==0?0xd9ffff:0x78dae0,166);
+            }
+            if(!minimal)cube(trail,pose.last().pose(),r*cos(a),16+r*sin(a)*sin(tilt),r*sin(a)*cos(tilt),
+                i%12==0?.13:.052,band==0?0xbeffff:0x6fced4,182);
+        }
+        effects(buffers.getBuffer(RenderType.lightning()),pose.last().pose(),time,age,reduced,minimal);
+    }
+    private static void effects(VertexConsumer b,Matrix4f m,double t,double age,boolean reduced,boolean minimal){
         // Counter-rotating particle paths run outside all four towers.
         float distance=m.getTranslation(new org.joml.Vector3f()).length();
         int samples=distance>80?48:distance>45?96:176;
-        if(reduced)samples/=2;
+        if(minimal)samples=0;
+        else if(reduced)samples/=2;
         for(int band=0;band<2;band++){
             int dir=band==0?-1:1;
             for(int j=0;j<samples;j++){
@@ -155,7 +206,7 @@ public final class PrintRenderer implements BlockEntityRenderer<Printer> {
             double a=j*2.4+.35*t,y=(j*11.127+t*(1.6+j%5*.28))%33,r=16.18+.72*sin(5*j+t);
             cube(b,m,r*sin(a),y,r*cos(a),.046,j%2==0?0xbeebf2:0x78bfcf,136);
         }
-        double h=warp?11.5:min(100,(age-.5)*42);
+        double h=min(100,(age-.5)*42);
         if(h<=0)return;
         for(int layer=0;layer<4;layer++){
             int c=layer==0?0xf2ffff:layer==1?0x9cebed:0x4eafc8;

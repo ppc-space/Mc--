@@ -184,6 +184,7 @@ public final class WarpSurvival {
                 }
             }
             if(clean&&e!=null)book.finish(link,e);
+            if(committed)printer.scheduleWarpRefresh();
         }
     }
 

@@ -53,6 +53,19 @@ final class Anchor {
         return ForgeRegistries.BLOCKS.getKey(block).toString();
     }
 
+    static SupplyMode portableMode(ItemStack stack){
+        if(stack.is(VoidAperture.PORTABLE.get()))return SupplyMode.BUFFER;
+        if(stack.is(VoidAperture.POWER_APERTURE.get()))return SupplyMode.POWER;
+        if(stack.is(VoidAperture.FEED_APERTURE.get()))return SupplyMode.FEED;
+        return null;
+    }
+    ItemStack portableItem(){
+        return new ItemStack(switch(mode){
+            case BUFFER,EXPRESS->VoidAperture.PORTABLE.get();
+            case POWER->VoidAperture.POWER_APERTURE.get();
+            case FEED->VoidAperture.FEED_APERTURE.get();
+        });
+    }
     boolean natural() { return owner == null; }
     boolean valid(ServerLevel level) {
         // The saved host IDs of a natural pair describe the generation site only.
@@ -76,7 +89,8 @@ final class Anchor {
         t.putString("Host", host);
         t.putString("Upper", upper);
         t.putString("Roll", roll.name());
-        if (mode != SupplyMode.BUFFER) t.putString("Supply", mode.name());
+        // Preserve the old paired format. Detached specialty apertures retain their hardware.
+        if (mode != SupplyMode.BUFFER) t.putString(peer==null?"PortableKind":"Supply", mode.name());
         t.putLong("Revision", revision);
         if (worm()) {
             t.put("Tank", tank.save());
@@ -112,6 +126,10 @@ final class Anchor {
             a.link = t.getUUID("Link");
         }
         a.source = t.getBoolean("Source");
+        if(t.contains("PortableKind")){
+            a.mode=SupplyMode.valueOf(t.getString("PortableKind"));
+            if(a.mode.freight()||a.peer!=null||a.natural()||a.worm())throw new IllegalStateException("Invalid aperture kind");
+        }
         if (t.contains("Supply")) {
             a.mode = SupplyMode.valueOf(t.getString("Supply"));
             if (a.worm() || a.natural() || a.peer == null) throw new IllegalStateException("Invalid supply link");

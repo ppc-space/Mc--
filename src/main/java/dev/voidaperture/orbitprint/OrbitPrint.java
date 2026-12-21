@@ -16,7 +16,6 @@ import net.minecraft.world.level.block.entity.*;
 import net.minecraft.world.level.block.state.*;
 import net.minecraft.world.level.material.PushReaction;
 import net.minecraft.world.phys.BlockHitResult;
-import net.minecraftforge.event.BuildCreativeModeTabContentsEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.registries.*;
@@ -50,9 +49,6 @@ public final class OrbitPrint {
             ()->printerType=BlockEntityType.Builder.of(Printer::new,core).build(null));
         event.register(ForgeRegistries.Keys.BLOCK_ENTITY_TYPES,id("orbit_printed_shell"),
             ()->memberType=BlockEntityType.Builder.of(Member::new,part,console).build(null));
-    }
-    @SubscribeEvent public static void tab(BuildCreativeModeTabContentsEvent event){
-        if(event.getTabKey()==CreativeModeTabs.FUNCTIONAL_BLOCKS)event.accept(core);
     }
     static class Core extends Block implements EntityBlock {
         @Override public MutableComponent getName(){return Component.translatableWithFallback(getDescriptionId(),"穹轨打印核心");}

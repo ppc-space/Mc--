@@ -11,7 +11,9 @@ import net.minecraft.world.item.ItemStack;
 final class AnchorMenu extends AbstractContainerMenu {
     private final ServerLevel level;
     private final Anchor anchor;
-    private final long revision;
+    private long revision;
+    private final DataSlot detail=DataSlot.standalone();
+    private final DataSlot blocked=DataSlot.standalone();
     private final DataSlot state = DataSlot.standalone();
     private final DataSlot actions = DataSlot.standalone();
     private final DataSlot flow = DataSlot.standalone();
@@ -22,15 +24,17 @@ final class AnchorMenu extends AbstractContainerMenu {
         this.anchor = anchor;
         this.revision = anchor == null ? -1 : anchor.revision;
         SimpleContainer buffer = anchor == null ? new SimpleContainer(9) : anchor.buffer;
-        for (int x = 0; x < 9; x++) addSlot(new Slot(buffer, x, 8 + x * 18, 41) {
+        for (int x = 0; x < 9; x++) addSlot(new Slot(buffer, x, 8 + x * 18, 67) {
             @Override public boolean mayPlace(ItemStack stack) { return acceptsItems() && MachineBoundary.mayHaul(stack); }
         });
         for (int y = 0; y < 3; y++) for (int x = 0; x < 9; x++)
-            addSlot(new Slot(inv, 9 + y * 9 + x, 8 + x * 18, 73 + 18 * y));
-        for (int x = 0; x < 9; x++) addSlot(new Slot(inv, x, 8 + x * 18, 131));
+            addSlot(new Slot(inv, 9 + y * 9 + x, 8 + x * 18, 99 + 18 * y));
+        for (int x = 0; x < 9; x++) addSlot(new Slot(inv, x, 8 + x * 18, 157));
         addDataSlot(state);
         addDataSlot(actions);
         addDataSlot(flow);
+        addDataSlot(detail);
+        addDataSlot(blocked);
         refresh();
     }
 
@@ -41,7 +45,11 @@ final class AnchorMenu extends AbstractContainerMenu {
     boolean source() { return (actions.get() & 8) != 0; }
     SupplyMode mode() { return SupplyMode.values()[(actions.get()>>4)&3]; }
     int recent() { return flow.get(); }
-    boolean acceptsItems(){return mode()==SupplyMode.BUFFER||mode()==SupplyMode.FEED&&source();}
+    boolean acceptsItems(){return mode().freight()||mode()==SupplyMode.FEED&&source();}
+    MachineLink.Status detail(){return MachineLink.Status.values()[detail.get()];}
+    MachineLink.Status blocked(SupplyMode mode){
+        return MachineLink.Status.values()[(blocked.get()>>>(mode.ordinal()*4))&15];
+    }
     private void refresh() {
         if (level == null) return;
         var data = ApertureManager.get(level);
@@ -49,6 +57,21 @@ final class AnchorMenu extends AbstractContainerMenu {
         actions.set(1 | (anchor.paused ? 2 : 0) | (data.peer(anchor) != null ? 4 : 0)
                 | (anchor.source?8:0) | anchor.mode.ordinal()<<4);
         flow.set(MachineLink.recent(anchor,level.getGameTime()));
+        var other=data.peer(anchor);
+        var status=MachineLink.Status.OK;
+        int reasons=0;
+        if(other!=null&&other.wall.loaded(level)){
+            var from=anchor.source?anchor:other;
+            var to=anchor.source?other:anchor;
+            for(var mode:SupplyMode.values()){
+                if(!anchor.mode.compatible(mode))continue;
+                var check=MachineLink.status(level,data,from,to,mode);
+                if(mode==anchor.mode)status=check;
+                if(check.blocksSelection())reasons|=check.ordinal()<<(mode.ordinal()*4);
+            }
+        }
+        blocked.set(reasons);
+        detail.set(status.ordinal());
     }
     @Override public void broadcastChanges() {
         refresh();
@@ -61,14 +84,13 @@ final class AnchorMenu extends AbstractContainerMenu {
                 && level.mayInteract(p, anchor.wall.pos()) && ApertureManager.get(level).ready(level, anchor);
     }
     @Override public boolean clickMenuButton(Player p, int id) {
-        if (id < 0 || id > 3 || !(p instanceof ServerPlayer sp) || !stillValid(p)) return false;
-        if(id==3){
-            if(!getCarried().isEmpty()||!linked())return false;
-            Controls.execute(sp,anchor,"mode");
-            if(revision!=anchor.revision){
-                sp.closeContainer();
-                Controls.execute(sp,anchor,"open");
-            }
+        if (id < 0 || id >= 3+SupplyMode.values().length || !(p instanceof ServerPlayer sp)
+                || sp.containerMenu!=this || !stillValid(p) || !getCarried().isEmpty()) return false;
+        if(id>=3){
+            if(!linked()||!anchor.mode.freight()||!anchor.mode.compatible(SupplyMode.values()[id-3]))return false;
+            Controls.execute(sp,anchor,"mode",SupplyMode.values()[id-3]);
+            revision=anchor.revision;
+            broadcastChanges();
             return true;
         }
         String name = id == 0 ? "link" : id == 1 ? (anchor.paused ? "resume" : "pause") : "unlink";
