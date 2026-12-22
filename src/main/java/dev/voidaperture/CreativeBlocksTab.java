@@ -25,7 +25,7 @@ final class CreativeBlocksTab {
     private static final String[] ORDER=("""
         portable_aperture power_aperture feed_aperture anchor_key wormhole_upgrade wormhole_portable wormhole_vial
         goggles black_hole_compass crystal stable_shard assimilated_shard
-        warp_station warp_station_prism link_station field_crystal warp_foot warp_conduit warp_repeater warp_prism warp_focus warp_crown
+        warp_station_prism link_station field_crystal warp_foot warp_conduit warp_repeater warp_prism warp_focus warp_crown
         orbit_printer_core orbit_controller orbit_beacon orbit_lens
         warehouse_controller relay_controller critical_ring_controller singularity_core reality_frame reality_port
         route_observation_port route_stop_interlock

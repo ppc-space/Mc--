@@ -170,7 +170,31 @@ final class Workshop extends BlockEntity {
         slots.setStackInSlot(OUT,result.copyWithCount(produced));
         finish();return true;
     }
+    // In a loaded border chunk vanilla can skip block-entity ticks. Index only live
+    // server instances and deduplicate against the normal ticker by game time.
+    private static final Map<ServerLevel,Set<Workshop>> LOADED=new WeakHashMap<>();
+    private long lastStep=Long.MIN_VALUE;
+    @Override public void onLoad(){
+        super.onLoad();
+        if(level instanceof ServerLevel w)
+            LOADED.computeIfAbsent(w,k->Collections.newSetFromMap(new WeakHashMap<>())).add(this);
+    }
+    static void finishTick(ServerLevel w){
+        var machines=LOADED.get(w);
+        if(machines==null)return;
+        for(var m:List.copyOf(machines)){
+            if(m.isRemoved()||m.level!=w){machines.remove(m);continue;}
+            if(m.lastStep==w.getGameTime())continue;
+            var at=m.worldPosition;
+            var chunk=w.getChunkSource().getChunkNow(at.getX()>>4,at.getZ()>>4);
+            if(chunk!=null&&chunk.getBlockEntity(at,net.minecraft.world.level.chunk.LevelChunk.EntityCreationType.CHECK)==m)
+                m.step(w);
+        }
+    }
     private void step(ServerLevel w){
+        if(lastStep==w.getGameTime())return;
+        lastStep=w.getGameTime();
+        if(!w.getWorldBorder().isWithinBounds(worldPosition))return;
         if(retired||owner==null||!active(w)||!MachineBoundary.permits(w,worldPosition)){status=6;return;}
         if((w.getGameTime()+worldPosition.asLong())%10==0){
             energy=received.amount()+FoldEnergy.availableAt(w,worldPosition,owner);

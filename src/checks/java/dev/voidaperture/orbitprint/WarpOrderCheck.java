@@ -118,39 +118,12 @@ public final class WarpOrderCheck {
         require(round(many).save(new CompoundTag()).getList("Orders",Tag.TAG_COMPOUND).size()==total);
         reject(()->new WarpBook.Key(link,WarpKind.RING,-1));
         reject(()->new WarpBook.Key(link,WarpKind.RING,WarpBook.MAX_SLOT+1));
-        require(WarpUpgrade.PLAN.size()==24&&WarpUpgrade.complete(0)==0);
         int[] counts=new int[6];
         var occupied=new java.util.HashSet<String>();
-        for(var c:WarpUpgrade.PLAN){
-            require(occupied.add(c.x()+","+c.y()+","+c.z()));
-            require(Math.max(Math.abs(c.x()),Math.abs(c.z()))==1&&c.tier()==c.y()+1);
-            require(c.tier()==1?c.part()==(c.x()*c.z()==0?1:0):c.x()*c.z()!=0&&c.part()==c.tier());
-            int px=c.part()==1?0:-1,pz=-1;
-            for(int t=0;t<c.turn();t++){int next=-pz;pz=px;px=next;}
-            require(c.turn()>=0&&c.turn()<4&&px==c.x()&&pz==c.z());
-            counts[c.part()]++;
-        }
         require(java.util.Set.of(WarpUpgrade.PARTS).size()==6);
-        for(int count:counts)require(count==4);
-        int mask=0;
-        for(int i=0;i<24;i++){
-            var cell=WarpUpgrade.PLAN.get(i);
-            require(WarpUpgrade.complete(mask)==cell.tier()-1);mask|=1<<i;
-        }
-        require(WarpUpgrade.complete(mask)==5);
-        require(!WarpUpgrade.powersCrystals(0,mask));
-        require(FieldCrystal.Mode.of(false,false)==FieldCrystal.Mode.UNLINKED);
         require(FieldCrystal.Mode.of(false,true)==FieldCrystal.Mode.UNLINKED);
-        for(int rank=1;rank<=5;rank++){
-            for(int i=0;i<24;i++){
-                int damaged=mask^(1<<i);
-                boolean lost=WarpUpgrade.PLAN.get(i).tier()<=rank;
-                var mode=FieldCrystal.Mode.of(true,WarpUpgrade.powersCrystals(rank,damaged));
-                require(mode==(lost?FieldCrystal.Mode.STANDBY:FieldCrystal.Mode.ACTIVE));
-                require(FieldCrystal.Mode.of(true,WarpUpgrade.powersCrystals(rank,damaged|(1<<i)))==FieldCrystal.Mode.ACTIVE);
-            }
-        }
-        for(int i=0;i<24;i++)require(WarpUpgrade.complete(mask^(1<<i))==WarpUpgrade.PLAN.get(i).tier()-1);
+        require(FieldCrystal.Mode.of(true,true)==FieldCrystal.Mode.ACTIVE);
+        require(FieldCrystal.Mode.of(true,false)==FieldCrystal.Mode.STANDBY);
         var prism=WarpUpgrade.PRISM;
         require(prism.size()==57);
         occupied.clear();Arrays.fill(counts,0);
@@ -164,11 +137,6 @@ public final class WarpOrderCheck {
             var job=new StationLift.Job(tier,bits,123L,owner,true);
             job.write(tag,true);
             require(job.equals(StationLift.read(tag,prism)));
-            require(StationLift.read(tag,WarpUpgrade.PLAN)==null);
-            long oldBits=StationLift.layerMask(WarpUpgrade.PLAN,tier);
-            var oldJob=new StationLift.Job(tier,oldBits,123L,owner,true);
-            oldJob.write(tag,true);
-            require(oldJob.equals(StationLift.read(tag,WarpUpgrade.PLAN)));
         }
         long wire=0;
         for(int i=0;i<5;i++)wire|=((prismMask>>>(12*i))&4095L)<<(12*i);

@@ -37,14 +37,13 @@ final class WarpPart extends Block {
         };
     }
     @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b){b.add(TURN);}
-    private static final List<WarpUpgrade.Cell> CELLS=java.util.stream.Stream.concat(
-        WarpUpgrade.PRISM.stream(),WarpUpgrade.PLAN.stream()).toList();
+    private static final List<WarpUpgrade.Cell> CELLS=WarpUpgrade.PRISM;
     @Override public BlockState getStateForPlacement(BlockPlaceContext ctx){
         var level=ctx.getLevel();var pos=ctx.getClickedPos();
         for(var c:CELLS){
             if(c.part()!=type)continue;
             var at=pos.offset(-c.x(),-c.y(),-c.z());
-            if(level.hasChunkAt(at)&&level.getBlockState(at).is(WarpPreview.DEVICES[c.variant()==0?0:3]))
+            if(level.hasChunkAt(at)&&level.getBlockState(at).is(WarpPreview.DEVICES[0]))
                 return defaultBlockState().setValue(TURN,c.turn());
         }
         return defaultBlockState();
@@ -99,7 +98,7 @@ final class WarpPart extends Block {
             for(var cell:CELLS){
                 if(cell.part()!=type)continue;
                 var at=pos.offset(-cell.x(),-cell.y(),-cell.z());
-                if(level.hasChunkAt(at)&&level.getBlockState(at).is(WarpPreview.DEVICES[cell.variant()==0?0:3])
+                if(level.hasChunkAt(at)&&level.getBlockState(at).is(WarpPreview.DEVICES[0])
                     &&level.getBlockEntity(at) instanceof WarpPreview.Node n&&n.allowed(p)&&at.distToCenterSqr(p.position())<=36)
                     return n.getBlockState().use(level,p,hand,new BlockHitResult(hit.getLocation(),hit.getDirection(),at,false));
             }

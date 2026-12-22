@@ -221,8 +221,8 @@ final class Relay {
     /** A nonce lives on the chosen vanilla barrel itself: a replacement at the same coordinates is not trusted. */
     static BarrelBlockEntity barrel(ServerLevel l, Station s, int i, ServerPlayer owner, boolean configure) {
         var p = s.portPos(i).relative(s.side(i)); var c = chunk(l,p);
-        if (owner == null || !owner.mayBuild() || c == null
-                || !l.mayInteract(owner,p) || !l.getWorldBorder().isWithinBounds(p)
+        if (c==null || !l.getWorldBorder().isWithinBounds(p) || !MachineBoundary.permits(l,p)
+                || (owner==null ? configure : !owner.mayBuild()||!l.mayInteract(owner,p))
                 || !c.getBlockState(p).is(Blocks.BARREL)
                 || !(c.getBlockEntity(p,LevelChunk.EntityCreationType.CHECK) instanceof BarrelBlockEntity b)
                 || b.getClass() != BarrelBlockEntity.class || b.isRemoved()) return null;
@@ -279,10 +279,10 @@ final class Relay {
             }
         }
         private static boolean ready(ServerLevel l, Station s, Anchor a,WormRoute r,ServerPlayer owner) {
-            if (s == null || !s.enabled || !s.matches(a,r) || owner == null) return false;
+            if (s == null || !s.enabled || !s.matches(a,r)) return false;
             var data = ApertureManager.get(l); var registry = data.relay;
             if (data.locked() || !registry.inspect(l,s).ok()) return false;
-            for (var p : s.plan.claims()) if (!l.mayInteract(owner,pos(p)) || registry.station(pos(p)) != s) return false;
+            for (var p : s.plan.claims()) if ((owner!=null&&!l.mayInteract(owner,pos(p))) || !MachineBoundary.permits(l,pos(p)) || registry.station(pos(p)) != s) return false;
             return true;
         }
         boolean permits(boolean fluid) {
@@ -312,8 +312,9 @@ final class Relay {
                 remaining = push(l,dst,anchor,i,owner,remaining);
         }
     }
-    static Flow flow(MinecraftServer server,Wormholes net,WormRoute r,ServerPlayer owner) {
-        return flow(server,net,r,owner,true);
+    // The caller has checked both loaded endpoints. Exports still require a bound barrel nonce.
+    static Flow automatedFlow(MinecraftServer server,Wormholes net,WormRoute r) {
+        return flow(server,net,r,null,true);
     }
     static Flow observeFlow(MinecraftServer server,Wormholes net,WormRoute r,ServerPlayer owner) {
         return flow(server,net,r,owner,false);

@@ -201,7 +201,6 @@ public final class Singularity extends SavedData {
     }
     boolean ready(ServerLevel l,Station a){
         if(a==null||locked||!a.formed||cores.get(a.pos)!=a||!a.live||inspect(l,a,null)!=null)return false;
-        for(var p:a.cells.keySet())if(!l.isPositionEntityTicking(p))return false;
         return true;
     }
     private void resetPorts(ServerLevel l,Station a){
@@ -321,7 +320,7 @@ public final class Singularity extends SavedData {
             };
         }
         boolean valid=f==null;
-        boolean ready=valid && a.formed && a.live && a.cells.keySet().stream().allMatch(l::isPositionEntityTicking);
+        boolean ready=valid && a.formed && a.live;
         if(valid && a.formed && !ready)fault=12;
         int flags=(a.formed?1:0)|(ready?2:0)|(a.stable()?4:0)|(ENTRY.get()?8:0)|(PRODUCTION.get()?16:0)
                 |(p.getMainHandItem().isEmpty()?32:0)
@@ -460,9 +459,6 @@ public final class Singularity extends SavedData {
             if(!a.formed)continue;
             var trouble=inspect(l,a,null);
             if(trouble!=null){suspend(l,a,!trouble.sleeping());continue;}
-            boolean eligible=true;
-            for(var p:a.cells.keySet())if(!l.isPositionEntityTicking(p)){eligible=false;break;}
-            if(!eligible){suspend(l,a,false);continue;}
             if(!a.live){a.live=true;resetPorts(l,a);display(l,a);}
             if(a.phase!=Phase.WHITE&&a.phase!=Phase.GATE&&(l.getGameTime()+a.pos.asLong())%18==0)
                 l.sendParticles(FormationFx.dust(0x6e99ff,.8f),a.mouth.getX()+.5,a.mouth.getY()+.5,a.mouth.getZ()+.5,3,.24,.24,.24,0);

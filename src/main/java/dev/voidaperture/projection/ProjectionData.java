@@ -179,10 +179,10 @@ final class ProjectionData extends SavedData {
             }
             var job=conditioning(a);
             if(job!=null && !job.paused() && !job.ready() && ConditionerMenu.allows(a)
-                    && dev.voidaperture.FoldEnergy.processingEnabled(l) && l.isPositionEntityTicking(pos(a.origin))
+                    && dev.voidaperture.FoldEnergy.processingEnabled(l)
                     && dev.voidaperture.FoldEnergy.tryWork(l,pos(a.origin),a.owner,ConditioningRecipe.ENERGY_PER_TICK,job::step))
                 setDirty();
-            boolean push=direction(a)>0&&!a.isolated()&&l.getGameTime()%10==0&&l.isPositionEntityTicking(pos(a.origin));
+            boolean push=direction(a)>0&&!a.isolated()&&l.getGameTime()%10==0;
             var face=push?net.minecraft.core.Direction.from3DDataValue(direction(a)-1):null;
             if(push&&job!=null&&job.ready()&&ConditionerMenu.allows(a)){
                 var stack=new net.minecraft.world.item.ItemStack(ConditioningRecipe.output(),job.remaining());
@@ -194,12 +194,11 @@ final class ProjectionData extends SavedData {
             }
             if(a.size()==0 && a.load()==0)continue;
             int band=a.band();
-            if(!l.isPositionEntityTicking(pos(a.origin)))continue;
             boolean live=true;
             for(Group g:a.groups()){
                 for(Cell c:g.cells){
                     BlockPos p=pos(c);
-                    if(!loaded(l,p)||!l.isPositionEntityTicking(p)||!ProjectionRules.isImage(l.getBlockState(p))){live=false;break;}
+                    if(!loaded(l,p)||!ProjectionRules.isImage(l.getBlockState(p))){live=false;break;}
                 }
                 if(!live)break;
             }

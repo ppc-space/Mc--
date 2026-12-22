@@ -50,14 +50,10 @@ final class StationLift {
     private static BlockPos blocked(ServerLevel w,Node n,ServerPlayer p,long mask,int layer){
         var plan=n.plan();
         // The crown occupies Y5. On prism stations the four Y3 arms are paid cells.
-        int ceiling=n.prism()?Math.min(4,layer):layer;
+        int ceiling=Math.min(4,layer);
         for(int y=1;y<=ceiling;y++){
             var centre=n.getBlockPos().above(y);
             if(!w.hasChunkAt(centre)||w.isOutsideBuildHeight(centre)||!w.getBlockState(centre).isAir())return centre;
-            if(!n.prism()&&y==3&&layer>=4)for(var side:Direction.Plane.HORIZONTAL){
-                var rail=centre.relative(side);
-                if(!w.hasChunkAt(rail)||!w.getBlockState(rail).isAir())return rail;
-            }
         }
         for(int i=0;i<plan.size();i++)if((mask&(1L<<i))!=0){
             var pos=at(n,plan.get(i));
@@ -116,6 +112,13 @@ final class StationLift {
         var w=(ServerLevel)n.getLevel();var job=n.lift;long age=w.getGameTime()-job.start;
         if(age>=0&&age<DURATION)return;
         var p=job.buyer==null?null:w.getServer().getPlayerList().getPlayer(job.buyer);
+        if(p==null||p.serverLevel()!=w||!n.allowed(p)||!job.paid&&!p.isCreative()){
+            p=w.players().stream().filter(q->n.allowed(q)&&(job.paid?WarpSurvival.survival(q):q.isCreative())
+                &&n.getBlockPos().distToCenterSqr(q.position())<=64
+                &&blocked(w,n,q,job.mask,job.layer)==null)
+                .min(java.util.Comparator.comparingDouble(q->n.getBlockPos().distToCenterSqr(q.position()))).orElse(null);
+            if(p!=null)say(p,"已接管升阶施工，使用已提交的构件。");
+        }
         // Claim the payment before Forge callbacks can remove the controller.
         n.lift=null;n.setChanged();
         var before=new ArrayList<BlockSnapshot>();

@@ -17,7 +17,7 @@ public final class OrbitScreen extends AbstractContainerScreen<OrbitMenu> {
     private Button layers,orderPage;
     private final Button[] orderControls=new Button[15];
     private final EditBox[] orderInput=new EditBox[4];
-    private boolean orders,lend,guarantee,confirmMove,confirmPreset;
+    private boolean orders,lend,guarantee,confirmPreset;
     private int preset, strategy;
     private static final String[] INPUT_LABELS={"目标量","折能预算","补库低位","补库高位"};
     private static final String[] INPUT_DEFAULTS={"6","180","0","0"};
@@ -33,7 +33,7 @@ public final class OrbitScreen extends AbstractContainerScreen<OrbitMenu> {
         int flags=menu.orderValue(31+4*id);
         lend=(flags&1)!=0;guarantee=(flags&2)!=0;
         for(int i=0;i<4;i++)orderInput[i].setValue(draft[id]==null?INPUT_DEFAULTS[i]:draft[id][i]);
-        confirmMove=false;confirmPreset=false;updateButtons();
+        confirmPreset=false;updateButtons();
     }
     private final Button[] eject=new Button[4];
     private final Button[] operations=new Button[7];
@@ -71,7 +71,7 @@ public final class OrbitScreen extends AbstractContainerScreen<OrbitMenu> {
                 if(minecraft.gameMode!=null)minecraft.gameMode.handleInventoryButtonClick(menu.containerId,44+(menu.command()?chosen:id));
             });
         }
-        orderPage=action("工单管理",8,196,78,()->{orders=!orders;confirmMove=false;confirmPreset=false;if(orders)choose(chosen);else updateButtons();});
+        orderPage=action("工单管理",8,196,78,()->{orders=!orders;confirmPreset=false;if(orders)choose(chosen);else updateButtons();});
         for(int i=0;i<4;i++){
             int j=i;
             var box=new EditBox(font,leftPos+8+j*61,topPos+160,57,15,Component.literal(INPUT_LABELS[j]));
@@ -89,7 +89,7 @@ public final class OrbitScreen extends AbstractContainerScreen<OrbitMenu> {
         orderControls[8]=action("保存预设",69,214,58,()->sendOrder(4));
         orderControls[9]=action("换样预览",130,214,58,()->{sendOrder(confirmPreset?13:5);confirmPreset=!confirmPreset;updateButtons();});
         orderControls[10]=action("返回基片",191,214,58,()->sendOrder(8));
-        orderControls[11]=action("封存拆迁",167,109,82,()->{if(confirmMove){sendOrder(7);confirmMove=false;}else confirmMove=true;updateButtons();});
+        orderControls[11]=action("封存拆迁",167,109,82,()->sendOrder(7));
         orderControls[12]=action("同时开工",8,130,78,()->{strategy=(strategy+1)%3;updateButtons();});
         orderControls[13]=action("应用排程",90,130,78,()->sendOrder(strategy==0?11:strategy==1?9:10));
         orderControls[14]=action("分批供货",171,130,78,()->sendOrder(12));
@@ -161,7 +161,7 @@ public final class OrbitScreen extends AbstractContainerScreen<OrbitMenu> {
         orderControls[12].setMessage(Component.literal(new String[]{"同时开工","首批优先","本臂先做完整单"}[strategy]));
         orderControls[13].active=owner&&enabled;
         orderControls[14].setMessage(Component.literal((menu.orderValue(31+4*chosen)&4)!=0?"分批供货✓":"分批供货×"));
-        orderControls[11].setMessage(Component.literal(confirmMove?"确认清空并拆迁":"封存拆迁"));
+        orderControls[11].setMessage(Component.literal(menu.orderValue(66)!=0?"确认清空并拆迁":"封存拆迁"));
         layers.visible=menu.layers();layers.active=menu.layers();
         for(int i=8;i<16;i++){
             controls[i].visible=menu.printing();

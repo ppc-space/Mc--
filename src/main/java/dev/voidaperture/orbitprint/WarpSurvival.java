@@ -117,6 +117,14 @@ public final class WarpSurvival {
     static void complete(Node n){
         var w=(ServerLevel)n.getLevel();
         var p=n.operator==null?null:w.getServer().getPlayerList().getPlayer(n.operator);var entry=n.pending;
+        // Only the shared order and bank pay for a deployment. Recheck all placement rights.
+        var actor=station(w,n,p)?p:w.players().stream().filter(q->station(w,n,q))
+            .sorted(java.util.Comparator.comparingDouble(q->n.getBlockPos().distToCenterSqr(q.position())))
+            .filter(q->site(w,n,q)).findFirst().orElse(null);
+        if(actor!=null&&actor!=p){n.operator=actor.getUUID();say(actor,"已接管折跃施工，仅使用链接站订单和折能。");}
+        finish(n,w,actor,entry);
+    }
+    private static void finish(Node n,ServerLevel w,ServerPlayer p,WarpBook.Entry entry){
         boolean ok=false;
         try{
             if(w.getGameTime()<n.started||w.getGameTime()-n.started>64||!station(w,n,p)||entry.pending!=n
@@ -128,6 +136,10 @@ public final class WarpSurvival {
         }finally{
             cancel(n);if(ok)n.clearTarget();else n.stage=Stage.PLAN;
             if(!n.isRemoved())n.sync();
+            if(!ok&&p==null)for(var other:w.players()){
+                if(other.isAlive()&&n.allowed(other)&&n.getBlockPos().distToCenterSqr(other.position())<=1024)
+                    say(other,"无人可接管，已保留投影和订单，请靠近折跃站重新部署。");
+            }
             if(!ok&&p!=null)say(p,entry.interrupted?"施工异常，订单冻结，请核查。":"折跃取消，未扣折能。请检查站点、供能、保护规则和周围空间。");
         }
     }

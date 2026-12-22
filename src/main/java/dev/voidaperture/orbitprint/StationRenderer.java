@@ -4,7 +4,6 @@ import com.mojang.blaze3d.vertex.*;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.*;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.resources.ResourceLocation;
 import org.joml.Matrix4f;
 import static java.lang.Math.*;
 import static dev.voidaperture.orbitprint.WarpPreview.Node;
@@ -12,8 +11,6 @@ import static dev.voidaperture.orbitprint.WarpPreview.Node;
 /** Time is shared with the server. All geometry here is local to the core centre. */
 final class StationRenderer {
     private static final double TAU=2*PI;
-    private static final RenderType DARK=RenderType.entityCutoutNoCull(ResourceLocation.parse("minecraft:textures/block/black_concrete.png"));
-    private static final double[] HEIGHT={.95,1.46,1.84,2.66,4.10,4.55};
     private static double ease(double x){x=max(0,min(1,x));return x*x*(3-2*x);}
     private static void point(VertexConsumer b,Matrix4f m,double x,double y,double z,int c,int alpha){
         b.vertex(m,(float)x,(float)y,(float)z).color(c>>16&255,c>>8&255,c&255,alpha).endVertex();
@@ -38,29 +35,6 @@ final class StationRenderer {
     private static void star(VertexConsumer b,Matrix4f m,double x,double y,double z,double size,int rgb){
         beam(b,m,x,z,y-size,y+size,size*.29,rgb,229);
         beam(b,m,x,z,y-size*.24,y+size*.24,size*.86,rgb,185);
-    }
-    private static void aperture(PoseStack pose,MultiBufferSource buffers,double h,double time,double scale){
-        pose.pushPose();
-        pose.translate(0,h,0);
-        pose.mulPose(Minecraft.getInstance().gameRenderer.getMainCamera().rotation());
-        pose.scale((float)scale,(float)scale,(float)scale);
-        var m=pose.last().pose();
-        var black=buffers.getBuffer(DARK);
-        for(int i=0;i<48;i++)for(int j=0;j<4;j++){
-            double a=TAU*(i+(j==1?1:0))/48,r=j<2?.435:0;
-            black.vertex(m,(float)(r*cos(a)),(float)(r*sin(a)),0).color(6,13,26,255).uv(.5f,.5f)
-                .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(LightTexture.FULL_BRIGHT).normal(0,0,1).endVertex();
-        }
-        pose.mulPose(com.mojang.math.Axis.XP.rotationDegrees(-90));
-        var b=buffers.getBuffer(RenderType.lightning());m=pose.last().pose();
-        arc(b,m,-.008,.398,0,.104,0,TAU,0,0x0769eb,113,56);
-        arc(b,m,-.013,.419,0,.025,0,TAU,0,0x65faff,235,56);
-        for(int i=0;i<7;i++){
-            double a=time*1.82+i*TAU/7;
-            arc(b,m,-.016,.449,.305,.094,a,-3.52,0,i%2==0?0x22acff:0x2858c9,155,32);
-            arc(b,m,-.019,.466,.235,.017,a+.08,-2.32,0,0xb1ffff,225,24);
-        }
-        pose.popPose();
     }
     private static void unfolding(Node n,PoseStack pose,MultiBufferSource buffers,double q){
         var job=n.lift;
@@ -128,49 +102,15 @@ final class StationRenderer {
         double time=(world.getGameTime()%24000+partial)/20.;
         double q=job==null?1:max(0,min(1,(world.getGameTime()-job.start()+partial)/StationLift.DURATION));
         int tier=job==null?rank:job.layer();
-        double rise=ease((q-.16)/.7),h=HEIGHT[rank]+(HEIGHT[tier]-HEIGHT[rank])*rise+.034*sin(time*2.5);
+        double rise=ease((q-.16)/.7);
         pose.pushPose();
         try{
             pose.translate(.5,0,.5);
             if(job!=null)unfolding(n,pose,buffers,q);
-            if(n.prism()){
-                var light=buffers.getBuffer(RenderType.lightning());
-                double top=1+rank+(tier-rank)*rise;
-                prismBeam(light,pose.last().pose(),min(5,top),time,rank==5);
-                if(job!=null)arc(light,pose.last().pose(),.15+q*tier,2.3,0,.05,time,TAU,0,0x22d3ee,(int)(185*sin(q*PI)),72);
-                return;
-            }
-            if(tier==5&&rise>.01)aperture(pose,buffers,h,time,rise);
-            var b=buffers.getBuffer(RenderType.lightning());var m=pose.last().pose();
-            double top=tier==5?h-.38*rise:h;
-            beam(b,m,0,0,1,top,.044,0x83f7ff,207);
-            beam(b,m,0,0,1,top,.18,0x1675ff,61);
-            if(tier<5||rise<.4)star(b,m,0,h,0,.12+.029*tier,0xc4ffff);
-            double r=.16+.13*rank+rise*.13*(tier-rank);
-            for(int i=0;i<4;i++){
-                double a=time*1.24+i*PI/2;
-                arc(b,m,h-.09,r,0,.033,a,1.29,.047,0x4cebff,208,16);
-                if(tier>=3)arc(b,m,h-.14,r+.14,0,.023,-a,.88,-.125,0x436dff,181,13);
-                if(tier>=4)arc(b,m,h-.21,r+.22,0,.021,a,.49,.13,0xffbc60,184,10);
-            }
-            if(distance<40*40)for(int i=0;i<6+tier*3;i++){
-                double f=(time*.27+i*.618)%1,a=TAU*f+i*2.4,rho=r+.16+.09*sin(i);
-                star(b,m,cos(a)*rho,h+.54*(f-.5)+sin(a)*.16,sin(a)*rho,.036*sin(PI*f),i%4==0?0xffcf81:0x74faff);
-            }
-            if(job==null)return;
-            double sweep=ease(q*2.5),height=.12+(tier+.24)*ease((q-.14)/.82);
-            int opacity=(int)(217*sin(PI*q));
-            arc(b,m,height,.22+1.8*sweep,0,.043,0,TAU,0,0x55faff,opacity,84);
-            arc(b,m,height+.1,.22+1.82*sweep,0,.12,0,TAU,0,0x167aff,opacity/3,84);
-            for(int i=0;i<4;i++){
-                double a=i*PI/2+PI/4;
-                beam(b,m,cos(a)*1.41,sin(a)*1.41,.18,height,.032,0x56caff,opacity);
-                arc(b,m,.18,1.96*sweep,0,.08,a+q*TAU,1.2,0,0x37baff,opacity,18);
-            }
-            for(int i=0;i<40;i++){
-                double f=(q*1.8+i*.618)%1,a=i*2.4+q*4;
-                star(b,m,cos(a)*1.83*sweep,height*f,sin(a)*1.83*sweep,.072*sin(PI*q)*sin(PI*f),0xb2ffff);
-            }
+            var light=buffers.getBuffer(RenderType.lightning());
+            double top=1+rank+(tier-rank)*rise;
+            prismBeam(light,pose.last().pose(),min(5,top),time,rank==5);
+            if(job!=null)arc(light,pose.last().pose(),.15+q*tier,2.3,0,.05,time,TAU,0,0x22d3ee,(int)(185*sin(q*PI)),72);
         }finally{pose.popPose();}
     }
 }

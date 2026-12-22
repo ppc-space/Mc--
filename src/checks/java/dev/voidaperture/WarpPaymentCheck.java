@@ -3,6 +3,14 @@ package dev.voidaperture;
 /** Uses the same reservation as FoldEnergy.tryWork. */
 public final class WarpPaymentCheck {
     public static void main(String[] args)throws Exception{
+        Object station=new Object(),replacement=new Object();
+        var a=new MoveConfirmation();
+        var other=new MoveConfirmation();
+        if(a.confirm(station,0)||other.confirm(station,1)||!a.confirm(station,99)
+            ||a.confirm(station,99)||a.confirm(station,199)||a.confirm(replacement,200)
+            ||a.confirm(replacement,100)||!a.confirm(replacement,101)||a.pending(replacement,101))
+            throw new AssertionError("confirmation must be local, expiring and single use");
+        System.out.println("Console confirmation: independent viewers, expiry, replacement and replay passed");
         var b=new FoldEnergyBalance(6400);
         b.accept(4799);
         if(b.payFor(4800,()->{throw new AssertionError();})||b.amount()!=4799)throw new AssertionError("short");

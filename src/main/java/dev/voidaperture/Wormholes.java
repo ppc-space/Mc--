@@ -2,7 +2,6 @@ package dev.voidaperture;
 
 import java.nio.file.Files;
 import java.util.*;
-import java.util.function.Function;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.*;
@@ -172,19 +171,16 @@ final class Wormholes extends SavedData {
         var node = nodes.get(a.id);
         return node == null || node.anchor != a || node.recovery ? null : server.getLevel(node.dim);
     }
-    static ServerPlayer online(MinecraftServer server, UUID id) {
-        ServerPlayer player = server.getPlayerList().getPlayer(id);
-        if (player != null) return player;
-        for (ServerLevel level : server.getAllLevels())
-            for (ServerPlayer candidate : level.players()) if (candidate.getUUID().equals(id)) return candidate;
-        return null;
+    private boolean loadedEndpoint(MinecraftServer server,Anchor anchor){
+        var world=level(server,anchor);
+        var pos=anchor.wall.pos();
+        return world!=null&&anchor.wall.loaded(world)&&world.getWorldBorder().isWithinBounds(pos)
+            &&MachineBoundary.permits(world,pos)&&ApertureManager.get(world).ready(world,anchor);
     }
-    ServerPlayer operator(MinecraftServer server,WormRoute route){
-        if(route==null||locked)return null;
-        for(var p:server.getPlayerList().getPlayers()){
-            if((p.serverLevel()==level(server,route.first)||p.serverLevel()==level(server,route.second))&&check(server,route,p))return p;
-        }
-        return null;
+    boolean automated(MinecraftServer server,WormRoute route){
+        return server.isSameThread()&&!locked&&route!=null&&routes.get(route.id)==route
+            &&loadedEndpoint(server,route.first)&&loadedEndpoint(server,route.second)
+            &&!locked&&routes.get(route.id)==route;
     }
     boolean check(MinecraftServer server, WormRoute route, ServerPlayer p) {
         return !locked && usable(server, route.first, p) && usable(server, route.second, p)
@@ -210,23 +206,20 @@ final class Wormholes extends SavedData {
     }
 
     static void tick(MinecraftServer server) {
-        get(server).advance(server, id -> online(server,id));
+        get(server).advance(server);
     }
-    void advance(MinecraftServer server, Function<UUID,ServerPlayer> players) {
+    private void advance(MinecraftServer server) {
         if (locked || !server.isSameThread()) return;
         for (var route : List.copyOf(routes.values())) {
             if (routes.get(route.id) != route) continue;
-            var owner = players.apply(route.first.owner);
-            if(owner==null)owner=players.apply(route.second.owner);
-            if(!check(server,route,owner))owner=operator(server,route);
-            route.runnable = owner!=null;
+            route.runnable = automated(server,route);
             if (!route.runnable) continue;
             if (route.pending) {
                 route.pending = false;
                 route.changed();
                 setDirty();
             }
-            var flow = Relay.flow(server,this,route,owner);
+            var flow = Relay.automatedFlow(server,this,route);
             if (!route.stopped()) {
                 route.advance(flow);
                 setDirty();
@@ -410,6 +403,11 @@ final class Wormholes extends SavedData {
         var n = nodes.get(start);
         if (n == null || n.recovery
                 || byAnchor.containsKey(n.anchor.id)) { selected.remove(p.getUUID(),start); note(p,"首端已失效，请重新登记空闲虫洞"); return; }
+        // Authorize both ends now, even when the first chunk is unloaded.
+        var first=level(p.getServer(),n.anchor);
+        if(first==null||!first.mayInteract(p,n.anchor.wall.pos())||!p.serverLevel().mayInteract(p,a.wall.pos())){
+            note(p,"请检查两端的操作权限");return;
+        }
         var route = new WormRoute(UUID.randomUUID(), n.anchor, a);
         index(route);
         route.runnable = check(p.getServer(), route, p);

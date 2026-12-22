@@ -12,33 +12,18 @@ final class WarpUpgrade {
     static final String[] PARTS={"warp_foot","warp_conduit","warp_repeater","warp_prism","warp_focus","warp_crown"};
     static final String[] NAMES={"折跃基座","折能导轨","中继线圈柱","相位棱镜","引力聚束器","穹轨天线"};
     static String hint(int part){
-        return "经典 "+Math.max(1,part)+" 阶 · 棱镜 "+Math.min(5,part+1)+" 阶 · 背包自动装配";
+        return "虚空棱镜 "+Math.min(5,part+1)+" 阶 · 背包自动装配";
     }
     record Cell(int tier,int x,int y,int z,int part,int variant){
-        Cell(int tier,int x,int y,int z,int part){this(tier,x,y,z,part,0);}
         net.minecraft.world.level.block.state.BlockState state(){
             return block().defaultBlockState().setValue(WarpPart.TURN,turn());
         }
         boolean matches(net.minecraft.world.level.block.state.BlockState s){
             return accepts(s.getBlock())&&s.getValue(WarpPart.TURN)/4==variant/4;
         }
-        // The authored corner is NW, the authored rail faces north.
-        int turn(){
-            if(variant!=0)return variant;
-            if(part==1)return z<0?0:x>0?1:z>0?2:3;
-            return z<0?(x<0?0:1):(x<0?3:2);
-        }
+        int turn(){return variant;}
         Block block(){return WarpPart.BLOCKS[part];}
         boolean accepts(Block b){return b!=null&&b==block();}
-    }
-    static final List<Cell> PLAN=plan();
-    private static List<Cell> plan(){
-        var list=new ArrayList<Cell>();
-        for(int t=1;t<=5;t++)for(int z=-1;z<=1;z++)for(int x=-1;x<=1;x++){
-            if(x==0&&z==0||t>1&&x*z==0)continue;
-            list.add(new Cell(t,x,t-1,z,t==1?(x*z==0?1:0):t));
-        }
-        return List.copyOf(list);
     }
     // Groups of four TURN values select a housing, then its clockwise rotation.
     static final List<Cell> PRISM=prismPlan();
@@ -75,13 +60,9 @@ final class WarpUpgrade {
         }
         return mask;
     }
-    static int complete(int mask){return complete(PLAN,mask);}
     static int complete(List<Cell> PLAN,long mask){
         for(int i=0;i<PLAN.size();i++)if((mask&(1L<<i))==0)return PLAN.get(i).tier-1;
         return 5;
-    }
-    static boolean powersCrystals(int rank,int mask){
-        return rank>=1&&complete(mask)>=rank;
     }
     static boolean permits(ServerLevel w,Node n,ServerPlayer p){
         int required=n.kind.tier();

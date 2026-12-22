@@ -146,9 +146,9 @@ final class MachineLink {
     // No external inventory callbacks. Never generate loot, open locks or follow a double chest into another chunk.
     private static Container storage(ServerLevel level,Anchor a){
         var pos=a.wall.pos();
+        if(!level.hasChunkAt(pos)||!level.getWorldBorder().isWithinBounds(pos)||!MachineBoundary.permits(level,pos))return null;
         var state=level.getBlockState(pos);
         if(!state.is(Blocks.BARREL)&&!(state.is(Blocks.CHEST)&&state.getValue(ChestBlock.TYPE)==ChestType.SINGLE))return null;
-        if(level.players().stream().noneMatch(p->p.isAlive()&&!p.isSpectator()&&p.mayBuild()&&level.mayInteract(p,pos)))return null;
         if(!(level.getBlockEntity(pos) instanceof BaseContainerBlockEntity box)||box.isRemoved())return null;
         var tag=box.saveWithoutMetadata();
         return tag.contains("LootTable")||!tag.getString("Lock").isEmpty()?null:box;

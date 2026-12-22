@@ -35,6 +35,30 @@ public final class Printer extends BlockEntity {
     BlockPos warpLink;
     long recoveryUntil;
     UUID confirming,operator;
+    // Volunteering is scoped to this print and this connected player instance.
+    private ServerPlayer standby;
+    boolean eligible(Player p){
+        return p instanceof ServerPlayer sp&&(!freePrinting||sp.isCreative())
+            &&mayUse(sp,sp.isCreative()?GameType.CREATIVE:GameType.SURVIVAL)&&!sp.isRemoved()
+            &&sp.serverLevel().getServer().getPlayerList().getPlayer(sp.getUUID())==sp;
+    }
+    int standbyState(Player p){
+        if(phase!=Phase.PRINTING||isWarp()||p.getUUID().equals(operator)||!eligible(p))return 0;
+        return standby==p?2:standby==null?1:0;
+    }
+    boolean volunteer(ServerPlayer p){
+        int state=standbyState(p);
+        if(state==0)return false;
+        if(state==1&&!freePrinting&&!enough(remaining(built),count(p))){tell(p,"接班需要备齐剩余材料");return false;}
+        standby=state==1?p:null;
+        tell(p,standby==null?"已取消接班":"已登记，原施工者离开后自动接班。离开 32 格范围即取消。");
+        return true;
+    }
+    private void nearby(String msg){
+        if(level instanceof ServerLevel w)for(var player:w.players())
+            if(player.isAlive()&&controls(player)&&worldPosition.distToCenterSqr(player.position())<=1024)
+                tell(player,worldPosition.toShortString()+" · "+msg);
+    }
     private boolean warpVisual;
     public boolean isWarp(){return warpLink!=null||warpVisual;}
     void beginWarp(Player owner,int facing,BlockPos link){
@@ -160,7 +184,7 @@ public final class Printer extends BlockEntity {
     }
     private void pause(Player p,String why){
         if(phase==Phase.FORMED)resetShell=true;
-        phase=Phase.PAUSED;sync();tell(p,why+"。处理后在核心面板继续打印。");
+        standby=null;phase=Phase.PAUSED;sync();tell(p,why+"。处理后在核心面板继续打印。");
     }
     int[] count(Player p){
         int[] have=new int[3];
@@ -247,7 +271,7 @@ public final class Printer extends BlockEntity {
         if(problem!=null){pause(p,problem);return;}
         freePrinting=true;needsConfirmation=false;
         if(built.cardinality()==SIZE){form(p);return;}
-        operator=p.getUUID();phase=Phase.PRINTING;sync();tell(p,"创造模式免材料施工已开始。请留在核心 32 格内。");
+        standby=null;operator=p.getUUID();phase=Phase.PRINTING;sync();tell(p,"创造模式免材料施工已开始。请留在核心 32 格内。");
     }
     void use(Player p,boolean hide){
         if(isWarp())return;
@@ -268,7 +292,7 @@ public final class Printer extends BlockEntity {
         }
         for(Material m:Material.values())if(item(m)==null){pause(p,"找不到材料 "+m.path);return;}
         if(!enough(remaining(built),count(p))){pause(p,"材料不足，未扣料");return;}
-        operator=p.getUUID();phase=Phase.PRINTING;sync();tell(p,"开始打印，面板可暂停。请留在核心 32 格内。");
+        standby=null;operator=p.getUUID();phase=Phase.PRINTING;sync();tell(p,"开始打印，面板可暂停。请留在核心 32 格内。");
     }
     private boolean resetShell,needsConfirmation;
     private void skinFrame(boolean formed){
@@ -284,7 +308,7 @@ public final class Printer extends BlockEntity {
     }
     void volumeBroken(){
         if(phase!=Phase.FORMED)return;
-        phase=Phase.PAUSED;resetShell=true;needsConfirmation=true;sync();
+        phase=Phase.PAUSED;resetShell=true;needsConfirmation=true;sync();nearby("结构缺件，请核验并修复");
     }
     private void clearVolume(){
         for(int i=SIZE;i<TOTAL;i++){
@@ -358,11 +382,12 @@ public final class Printer extends BlockEntity {
         needsConfirmation=false;resetShell=false;
         skinFrame(true);
         if(phase!=Phase.FORMED){formedAt=level.getGameTime();tell(p,"结构核验通过，已切换为整机模型");}
-        phase=Phase.FORMED;nextCheck=level.getGameTime()+40;sync();
+        standby=null;phase=Phase.FORMED;nextCheck=level.getGameTime()+40;sync();
     }
     void damaged(int i){
+        if(phase==Phase.FORMED||phase==Phase.PRINTING)nearby("结构缺件，请检查 "+target(i).toShortString());
         if(phase==Phase.FORMED)resetShell=true;
-        needsConfirmation=false;
+        standby=null;needsConfirmation=false;
         built.clear(i);manual.clear(i);phase=Phase.PAUSED;nextCheck=0;sync();
     }
     void step(ServerLevel w){
@@ -411,19 +436,25 @@ public final class Printer extends BlockEntity {
             var previousManual=(BitSet)manual.clone();
             inspect(null);
             if(built.cardinality()!=SIZE){
-                resetShell=true;pause(owner==null?null:w.getPlayerByUUID(owner),"检测到结构缺件");
+                resetShell=true;pause(null,"检测到结构缺件");nearby("检测到结构缺件，请在核心面板继续打印");
             }else{
                 for(int i=SIZE;i<TOTAL;i++)if(!ours(i)){volumeBroken();return;}
                 if(!previousManual.equals(manual))sync();
             }
             return;
         }
-        if(phase!=Phase.PRINTING)return;
+        if(phase!=Phase.PRINTING){standby=null;return;}
         Player p=operator==null?null:w.getPlayerByUUID(operator);
-        if(p==null||p.distanceToSqr(worldPosition.getX()+.5,worldPosition.getY()+.5,worldPosition.getZ()+.5)>1024){
-            pause(p,"玩家离开施工范围");return;
+        if(standby!=null&&!eligible(standby))standby=null;
+        if(!eligible(p)){
+            var next=standby;standby=null;
+            if(next==null||!freePrinting&&!enough(remaining(built),count(next))){
+                pause(null,"施工者离开");nearby("施工已暂停，可从核心面板接手续打");return;
+            }
+            String issue=inspect(next);
+            if(issue!=null){pause(next,issue);return;}
+            p=next;operator=p.getUUID();sync();tell(p,"已自动接班，继续打印");
         }
-        if(freePrinting&&!p.isCreative()){pause(p,"免材料施工需要创造模式");return;}
         if(!loaded()){pause(p,"施工区块未加载");return;}
         if(!checked){
             // 从世界重新读取构件归属，避免仅凭缓存进度认定结构完整。

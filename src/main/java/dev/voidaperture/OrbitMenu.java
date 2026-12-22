@@ -21,7 +21,7 @@ final class OrbitMenu extends AbstractContainerMenu {
     private final BlockPos origin;
     private final boolean command;
     private final Player viewer;
-    private final SimpleContainerData data=new SimpleContainerData(66);
+    private final SimpleContainerData data=new SimpleContainerData(67);
     OrbitMenu(int id,Inventory inv){this(id,inv,null,null);}
     OrbitMenu(int id,Inventory inv,ServerLevel level,BlockPos origin){
         super(TYPE.get(),id);this.level=level;this.origin=origin;command=level!=null&&dev.voidaperture.orbitprint.OrbitPrint.isConsole(level.getBlockState(origin));this.viewer=inv.player;addDataSlots(data);
@@ -32,6 +32,7 @@ final class OrbitMenu extends AbstractContainerMenu {
         p.openMenu(new SimpleMenuProvider((id,inv,viewer)->new OrbitMenu(id,inv,l,pos),dev.voidaperture.orbitprint.OrbitPrint.isConsole(l.getBlockState(pos))?Component.literal("穹轨主控器  /  四臂生产"):Component.translatable("orbit.va.title")));
     }
     private static final int UNFORMED=0, OWNER=1, READ_ONLY=2, UNAVAILABLE=3;
+    private final MoveConfirmation move=new MoveConfirmation();
     private Arm selected=Arm.E;
     private int previousAccess=-1;
     private OrbitMachine.Station previousStation;
@@ -44,11 +45,15 @@ final class OrbitMenu extends AbstractContainerMenu {
         int access=d==null||d.invalid!=null?UNAVAILABLE:s==null?UNFORMED:OWNER;
         if(s!=null&&s.printed!=command){access=UNAVAILABLE;s=null;}
         String witness=!command&&access==UNFORMED&&BuildPrinter.AVAILABLE?d.constructionWitness(origin,viewer):null;
-        if(!periodic&&previousAccess==access&&previousStation==s&&Objects.equals(previousWitness,witness))return;
+        int pending=move.pending(s,level.getGameTime())?1:0;
+        if(!periodic&&previousAccess==access&&previousStation==s&&Objects.equals(previousWitness,witness)){
+            data.set(66,pending);return;
+        }
         if(access>=READ_ONLY||previousStation!=null&&previousStation!=s)selected=Arm.E;
         previousAccess=access;previousStation=s;previousWitness=witness;
 
         for(int i=0;i<data.getCount();i++)data.set(i,0);
+        data.set(66,pending);
         if(access==OWNER)data.set(57,s.ejectMask);
         var attached=command&&d!=null?OrbitMachine.command(level,origin,viewer.getUUID()):null;
         data.set(24,attached!=null&&attached.isWarp()?2:command?1:0);data.set(0,access);data.set(13,1);
@@ -108,8 +113,13 @@ final class OrbitMenu extends AbstractContainerMenu {
         var d=OrbitMachine.get(level);var s=d.stations.get(origin);
         if(d.invalid!=null||s==null||!s.printed||!OrbitMoving.active(level,s))return;
         var arm=Arm.values()[e.arm()];var a=s.arms.get(arm);
-        if(a==null||!d.gate(level,new OrbitMachine.PortKey(s,arm)))return;
+        if(a==null||!d.playerGate(level,new OrbitMachine.PortKey(s,arm),p))return;
+        if(e.op()!=7)move.clear();
         if(e.op()==7){
+            if(!move.confirm(s,level.getGameTime())){
+                p.displayClientMessage(Component.literal("5 秒内再次点击确认拆迁"),true);
+                broadcastChanges();return;
+            }
             var printer=OrbitMachine.command(level,origin,p.getUUID());
             if(printer!=null&&printer.isWarp()){
                 p.closeContainer();
@@ -195,7 +205,7 @@ final class OrbitMenu extends AbstractContainerMenu {
         if(action>=44&&action<48&&s!=null){
             var arm=Arm.values()[action-44];
             int bit=1<<arm.ordinal();
-            if(!s.arms.containsKey(arm)||s.printed&&(s.outputMask&bit)==0||!d.gate(level,new OrbitMachine.PortKey(s,arm)))return false;
+            if(!s.arms.containsKey(arm)||s.printed&&(s.outputMask&bit)==0||!d.playerGate(level,new OrbitMachine.PortKey(s,arm),sp))return false;
             s.ejectMask^=bit;
             d.setDirty();refresh(sp,true);super.broadcastChanges();return true;
         }

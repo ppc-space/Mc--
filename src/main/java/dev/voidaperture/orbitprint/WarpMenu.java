@@ -14,10 +14,8 @@ import net.minecraftforge.registries.ForgeRegistries;
 import static dev.voidaperture.orbitprint.WarpOrder.BILL;
 
 final class WarpMenu extends AbstractContainerMenu {
-    static MenuType<WarpMenu> type,prismType;
+    static MenuType<WarpMenu> prismType;
     static final int BAG_X=80,BAG_Y=157,EXT=WarpMenu.PART_COUNT+6;
-    private final boolean prismUI;
-    static WarpMenu prismClient(int id,Inventory inv){return new WarpMenu(id,inv,null,true);}
     static int bagY(int row){return BAG_Y+row*18+(row==3?3:0);}
     static final int POWER=16,STATE=17,NOTICE=18,FOUND=19,KIND=35,SLOT=36,UPGRADE=37,RANK=38,LOW=39,HIGH=40,PHASE=41,PREVIEW=42,CORE=43,HEADING=49,PAGE=50,LINK=51,OUTSIDE=52,TX=53,SX=TX+6,PAIR=SX+6,INDUSTRY=PAIR+1,LIFT=INDUSTRY+1,PART_COUNT=LIFT+1;
     private final SimpleContainerData data;
@@ -34,12 +32,11 @@ final class WarpMenu extends AbstractContainerMenu {
             &&node.getBlockPos().distSqr(node.link)<=256*256?(WarpPreview.Node)p.serverLevel().getBlockEntity(node.link):null;
     }
     private final Map<Item,Integer> ingredients=new IdentityHashMap<>();
-    WarpMenu(int id,Inventory inv){this(id,inv,null,false);}
-    private WarpMenu(int id,Inventory inv,WarpPreview.Node n,boolean prism){
-        super(prism?prismType:type,id);
-        prismUI=prism;
-        data=new SimpleContainerData(prism?EXT+3:EXT);
-        if(prism)for(int row=0;row<4;row++)for(int col=0;col<9;col++)
+    WarpMenu(int id,Inventory inv){this(id,inv,null);}
+    private WarpMenu(int id,Inventory inv,WarpPreview.Node n){
+        super(prismType,id);
+        data=new SimpleContainerData(EXT+3);
+        for(int row=0;row<4;row++)for(int col=0;col<9;col++)
             addSlot(new Slot(inv,(row==3?0:(row+1)*9)+col,BAG_X+18*col,bagY(row)));
         viewer=inv.player;node=n;if(n!=null)rememberSelection();
         if(n!=null&&station())page=viewer.isShiftKeyDown()||!viewer.isCreative()&&n.rank==0?2:n.target!=null?1:0;
@@ -47,10 +44,8 @@ final class WarpMenu extends AbstractContainerMenu {
         addDataSlots(data);refresh();
     }
     static void open(ServerPlayer p,WarpPreview.Node n){
-        var master=n.station()?n:selectedStation(p,n);
-        boolean prism=master!=null&&master.prism();
-        p.openMenu(new SimpleMenuProvider((id,inv,v)->new WarpMenu(id,inv,n,prism),
-            Component.literal(n.station()?prism?"折跃站 · 虚空棱镜":"折跃站":"链接站")));
+        p.openMenu(new SimpleMenuProvider((id,inv,v)->new WarpMenu(id,inv,n),
+            Component.literal(n.station()?"折跃站 · 虚空棱镜":"链接站")));
     }
     int value(int i){return data.get(i);}
     static Item item(int i){return ForgeRegistries.ITEMS.getValue(ResourceLocation.parse(BILL.get(i).id()));}
@@ -89,7 +84,7 @@ final class WarpMenu extends AbstractContainerMenu {
         if(node.station()){
             data.set(UPGRADE,1);data.set(RANK,node.rank);data.set(PHASE,node.stage.ordinal());data.set(HEADING,node.turns);
             long mask=WarpUpgrade.filled(w,node,p);
-            if(prismUI)for(int i=0;i<3;i++)data.set(EXT+i,(int)(mask>>>(24+12*i))&4095);
+            for(int i=0;i<3;i++)data.set(EXT+i,(int)(mask>>>(24+12*i))&4095);
             data.set(LIFT,node.lift==null?0:node.lift.layer());
             if(page==2)for(int i=0;i<6;i++)data.set(PART_COUNT+i,StationLift.count(p,i));
             data.set(LOW,(int)mask&4095);data.set(HIGH,(int)(mask>>>12)&4095);data.set(OUTSIDE,node.outside.cardinality());
@@ -99,10 +94,8 @@ final class WarpMenu extends AbstractContainerMenu {
             for(int i=0;i<3;i++){data.set(TX+i*2,xyz[i]&32767);data.set(TX+i*2+1,xyz[i]>>15);}
             var store=store(p);data.set(LINK,store==null?0:1);
             if(store==null){
-                if(prismUI){
-                    int[] bag=inventory();
-                    for(int i=0;i<BILL.size();i++){data.set(i,0);data.set(FOUND+i,bag[i]);}
-                }
+                int[] bag=inventory();
+                for(int i=0;i<BILL.size();i++){data.set(i,0);data.set(FOUND+i,bag[i]);}
                 data.set(STATE,0);data.set(POWER,0);return;}
             pos=store.getBlockPos();
         }
@@ -115,7 +108,6 @@ final class WarpMenu extends AbstractContainerMenu {
             e.order.stage==WarpOrder.Stage.SEALED?3:e.order.ready()?1:0;
         data.set(STATE,status);data.set(NOTICE,notice);
         data.set(POWER,Math.min(4800,FoldEnergy.availableAt(w,pos,p.getUUID())));
-        if(station()&&!prismUI)return;
         int[] bag=inventory();
         for(int i=0;i<BILL.size();i++){data.set(i,e==null?0:e.order.count(i));data.set(FOUND+i,bag[i]);}
     }
@@ -128,7 +120,7 @@ final class WarpMenu extends AbstractContainerMenu {
     }
     @Override public void broadcastChanges(){refresh();super.broadcastChanges();}
     @Override public ItemStack quickMoveStack(Player p,int slot){
-        if(!prismUI||slot<0||slot>=slots.size())return ItemStack.EMPTY;
+        if(slot<0||slot>=slots.size())return ItemStack.EMPTY;
         Slot from=slots.get(slot);
         var stack=from.getItem();var copy=stack.copy();
         if(stack.isEmpty()||!moveItemStackTo(stack,slot<27?27:0,slot<27?36:27,false))return ItemStack.EMPTY;
@@ -170,7 +162,7 @@ final class WarpMenu extends AbstractContainerMenu {
             if(action>=20){
                 if(page!=2||!getCarried().isEmpty())return false;
                 return StationLift.start(node,p,action-19);
-            }else if(page!=1&&!(prismUI&&page==0&&action==8))return false;
+            }else if(page!=1&&!(page==0&&action==8))return false;
             else if(action==9){
                 if(node.stage==WarpPreview.Stage.STILL){node.stage=WarpPreview.Stage.OUT;node.started=world.getGameTime();}
                 else node.clearTarget();

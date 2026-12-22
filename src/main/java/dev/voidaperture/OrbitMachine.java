@@ -106,11 +106,14 @@ public final class OrbitMachine extends SavedData {
     final Map<BlockPos,Station> claims=new HashMap<>();
     final Map<BlockPos,PortKey> ports=new HashMap<>();
     // Unformed construction is deliberately session-only; no production station or saved claim.
-    static ServerPlayer operator(ServerLevel l,Station s){
-        var original=l.getServer().getPlayerList().getPlayer(s.owner);
-        if(original!=null&&original.serverLevel()==l&&original.isAlive()&&!original.isSpectator()&&original.mayBuild()&&l.mayInteract(original,s.origin))return original;
-        return l.players().stream().filter(p->p.isAlive()&&!p.isSpectator()&&p.mayBuild()&&l.mayInteract(p,s.origin))
-            .min(java.util.Comparator.comparingDouble(p->s.origin.distToCenterSqr(p.position()))).orElse(null);
+    // Production uses the registered structure, never a borrowed player's permissions.
+    private static boolean operational(ServerLevel l,Station s,Arm arm){
+        var port=portPos(s,arm);
+        return l.getServer().isSameThread()&&!invalidPosition(l,s.origin)&&!invalidPosition(l,port)
+            &&l.getWorldBorder().isWithinBounds(s.origin)&&l.getWorldBorder().isWithinBounds(port);
+    }
+    boolean playerGate(ServerLevel l,PortKey k,ServerPlayer p){
+        return l.mayInteract(p,k.station.origin)&&l.mayInteract(p,portPos(k.station,k.arm))&&gate(l,k);
     }
     final Map<BlockPos,UUID> constructionOwners=new HashMap<>();
     record ConstructionPermit(UUID owner,UUID serial) {}
@@ -405,9 +408,8 @@ public final class OrbitMachine extends SavedData {
     }
     boolean gate(ServerLevel l,PortKey k) {
         if(invalid!=null||stations.get(k.station.origin)!=k.station||!OrbitMoving.active(l,k.station))return false;
-        var s=k.station;var owner=operator(l,s);
-        return owner!=null&&owner.isAlive()&&!owner.isSpectator()&&owner.getAbilities().mayBuild
-            && l.mayInteract(owner,s.origin) && l.mayInteract(owner,portPos(s,k.arm))
+        var s=k.station;
+        return operational(l,s,k.arm)
             &&audit(l,s,Set.of(k.arm)).permits(k.arm);
     }
     static List<Set<Long>> chunks(Station station) {
@@ -452,7 +454,7 @@ public final class OrbitMachine extends SavedData {
             return d.tryAdvance(l,now,s,ARM_ORDER[index],metered,mustMeter,fluidPrice,attached,printedAudit)?1:0;
         });
         if(now%10==0){
-            for(var s:d.stations.values())if(s.ejectMask!=0&&l.isPositionEntityTicking(s.origin))eject(l,s);
+            for(var s:d.stations.values())if(s.ejectMask!=0&&loaded(l,s.origin))eject(l,s);
             d.display.sync(l,d,now);
             for(var station:d.stations.values())station.workSinceDisplay=0;
         }
@@ -465,7 +467,7 @@ public final class OrbitMachine extends SavedData {
             if((s.ejectMask&(1<<arm.ordinal()))==0||a==null||a.ledger().buffer()==0)continue;
             var face=OrbitForgeWorld.direction(arm);
             var at=s.printed?printer.outputPosition(face):portPos(s,arm);
-            if(!l.hasChunkAt(at)||!l.isPositionEntityTicking(at))continue;
+            if(!loaded(l,at))continue;
             var be=l.getBlockEntity(at);
             if(s.printed?be instanceof dev.voidaperture.orbitprint.Member:be instanceof Port)
                 AutoOutput.pushPort(l,be,face);
@@ -480,9 +482,7 @@ public final class OrbitMachine extends SavedData {
         if(sample==null||sample.capacity()-a.ledger.buffer()<sample.batch())return false;
         if(s.printed&&!attached.computeIfAbsent(s,v->command(l,v.origin,v.owner)!=null))return false;
         if(sample.medium()==Medium.ITEM?!itemAllowed(item(sample,1)):!fluidAllowed(fluid(sample,1)))return false;
-        var owner=operator(l,s);
-        if(owner==null||!owner.isAlive()||owner.isSpectator()||!owner.getAbilities().mayBuild||
-            metered&&owner.serverLevel()!=l||!l.mayInteract(owner,s.origin)||!l.mayInteract(owner,portPos(s,arm)))return false;
+        if(!operational(l,s,arm))return false;
         var k=new PortKey(s,arm);
         if(!chunksLoaded(l,cachedChunks.computeIfAbsent(s,v->chunks(s)).get(arm.ordinal()))){verified.remove(k);return false;}
         if(a.ledger.progress()+1==OrbitProduction.PERIOD || !verified.containsKey(k)){
@@ -553,7 +553,7 @@ public final class OrbitMachine extends SavedData {
         var d=get(l);return sample(l,p,at,face,hand,d.ports.get(at));
     }
     private static boolean sample(ServerLevel l,ServerPlayer p,BlockPos at,Direction face,ItemStack hand,PortKey k){
-        var d=get(l); if(face!=Direction.UP||k==null||!may(l,p,at)||!d.gate(l,k))return false;
+        var d=get(l); if(face!=Direction.UP||k==null||!may(l,p,at)||!d.playerGate(l,k,p))return false;
         var arm=k.station.arms.get(k.arm); if(arm.ledger.sample()!=null||hand.isEmpty()||arm.ledger.port().version()==Long.MAX_VALUE)return false;
         Sample s=OrbitForgeBoundary.item(hand,stack->k.station.program.enabled()?programSampleAllowed(stack):itemAllowed(stack));
         ItemStack returned=ItemStack.EMPTY;
@@ -571,7 +571,7 @@ public final class OrbitMachine extends SavedData {
     }
     private static boolean withdrawManual(ServerLevel l,ServerPlayer p,BlockPos at,Direction face,ItemStack hand,PortKey k){
         var d=get(l);
-        if(k==null||face!=OrbitForgeWorld.direction(k.arm)||!may(l,p,at)||!d.gate(l,k))return false;
+        if(k==null||face!=OrbitForgeWorld.direction(k.arm)||!may(l,p,at)||!d.playerGate(l,k,p))return false;
         var arm=k.station.arms.get(k.arm);var s=arm.ledger.sample();if(s==null)return false;
         if(s.medium()==Medium.FLUID && hand.is(Items.BUCKET)&&hand.getCount()==1&&!hand.hasTag()&&arm.ledger.buffer()>=1000){
             var f=fluid(s,1000);if(f.isEmpty())return false;
@@ -591,7 +591,7 @@ public final class OrbitMachine extends SavedData {
     }
     private static boolean retire(ServerLevel l,ServerPlayer p,BlockPos at,Direction face,ItemStack hand,PortKey k){
         var d=get(l);
-        if(k==null||face!=Direction.UP||!may(l,p,at)||!d.gate(l,k)
+        if(k==null||face!=Direction.UP||!may(l,p,at)||!d.playerGate(l,k,p)
            ||k.station.program.enabled()&&k.station.program.armBusy(k.arm))return false;
         var arm=k.station.arms.get(k.arm);var s=arm.ledger.sample();
         if(s==null||arm.enabled||arm.ledger.buffer()!=0)return false;

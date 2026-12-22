@@ -27,7 +27,7 @@ public final class PrintScreen extends AbstractContainerScreen<PrintMenu> {
     @Override protected void init(){
         super.init();
         go=addRenderableWidget(dev.voidaperture.DaylightButton.make(Component.empty(),b->send(menu.get(0))).bounds(leftPos+12,topPos+135,105,20).build());
-        hide=addRenderableWidget(dev.voidaperture.DaylightButton.make(Component.literal("收起投影"),b->send(5)).bounds(leftPos+121,topPos+135,103,20).build());
+        hide=addRenderableWidget(dev.voidaperture.DaylightButton.make(Component.literal("收起投影"),b->send(menu.get(0)==2?PrintMenu.STANDBY:5)).bounds(leftPos+121,topPos+135,103,20).build());
         creative=addRenderableWidget(dev.voidaperture.DaylightButton.make(Component.literal("免材料自动成型"),
             b->send(PrintMenu.CREATIVE_FORM)).bounds(leftPos+12,topPos+163,212,20)
             .tooltip(Tooltip.create(Component.literal("仅创造模式。不消耗材料，仍需有效施工区域。"))).build());
@@ -40,7 +40,9 @@ public final class PrintScreen extends AbstractContainerScreen<PrintMenu> {
     @Override public void render(GuiGraphics g,int x,int y,float t){
         int state=menu.get(0);
         go.setMessage(Component.literal(state==3&&menu.get(1)==Blueprint.SIZE?"重新成型":ACTION[state]));go.active=menu.get(3)!=0;
-        hide.active=go.active&&(state==1||state==3);
+        int relief=menu.get(PrintMenu.RELIEF);
+        hide.setMessage(Component.literal(state!=2?"收起投影":relief==2?"取消接班":"登记接班"));
+        hide.active=go.active&&(state==1||state==3||state==2&&relief!=0);
         creative.visible=menu.get(PrintMenu.MODE)==PrintMenu.CREATIVE;
         survival.visible=menu.get(PrintMenu.MODE)==PrintMenu.SURVIVAL;
         creative.active=creative.visible&&go.active&&state!=Printer.Phase.FORMED.ordinal();
@@ -66,7 +68,7 @@ public final class PrintScreen extends AbstractContainerScreen<PrintMenu> {
             g.drawString(font,""+have,84,row,white,false);
             g.drawString(font,""+need,151,row,have>=need?mint:ConsolePalette.ALERT,false);
         }
-        g.drawString(font,menu.get(3)==0?"当前无法操作":menu.get(0)==4?"生产请右击上方横梁的穹轨主控器":"缺件可原位补回，也可从背包续打",12,117,soft,false);
+        g.drawString(font,menu.get(PrintMenu.RELIEF)!=0?"非免料施工接班后使用你的背包材料":menu.get(3)==0?"当前无法操作":menu.get(0)==4?"生产请右击上方横梁的穹轨主控器":"缺件可原位补回，也可从背包续打",12,117,soft,false);
         if(menu.get(PrintMenu.MODE)==PrintMenu.CREATIVE)
             g.drawString(font,"创造：免费成型，仍会检查施工区域",12,189,soft,false);
         else if(menu.get(PrintMenu.MODE)==PrintMenu.SURVIVAL)

@@ -92,25 +92,20 @@ public final class Member extends BlockEntity {
         IItemHandler items(){return OrbitMachine.memberOutputItems(world,console,arm,owner,live);}
         IFluidHandler fluids(){return OrbitMachine.memberOutputFluids(world,console,arm,owner,live);}
     }
-    private boolean ownerCanUse(ServerLevel world,UUID owner){
-        var player=world.getServer().getPlayerList().getPlayer(owner);
-        // Machine-wide claim and world-border checks remain in the production gate, even offline.
-        return player==null||world.mayInteract(player,worldPosition);
-    }
     private Output output(ServerLevel world,Direction side,UUID identity,long generation){
         if(!world.getServer().isSameThread()||outputGeneration!=generation||level!=world
             ||!identity.equals(station)||!valid()||!world.hasChunkAt(origin)
             ||!(world.getBlockEntity(origin) instanceof Printer printer)
             ||!liveOutput(world,side,printer,identity))return null;
         UUID owner=printer.productionOwner();
-        if(owner==null||!ownerCanUse(world,owner))return null;
+        if(owner==null)return null;
         Arm arm=switch(side){
             case EAST->Arm.E;case NORTH->Arm.N;case WEST->Arm.W;case SOUTH->Arm.S;
             default->throw new IllegalStateException("Orbit output must face horizontally");
         };
         return new Output(world,printer.target(Blueprint.CONSOLE).immutable(),arm,owner,
             ()->outputGeneration==generation&&liveOutput(world,side,printer,identity)
-                &&owner.equals(printer.productionOwner())&&ownerCanUse(world,owner));
+                &&owner.equals(printer.productionOwner()));
     }
     @Override public <T> LazyOptional<T> getCapability(Capability<T> cap,Direction side){
         if(cap!=ForgeCapabilities.ITEM_HANDLER&&cap!=ForgeCapabilities.FLUID_HANDLER)

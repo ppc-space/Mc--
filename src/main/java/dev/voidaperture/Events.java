@@ -81,6 +81,7 @@ public final class Events {
     }
     @SubscribeEvent public static void levelTick(TickEvent.LevelTickEvent e) {
         if (e.phase != TickEvent.Phase.END || !(e.level instanceof ServerLevel level)) return;
+        Workshop.finishTick(level);
         ApertureManager manager = ApertureManager.get(level);
         if (level.dimension() == Level.OVERWORLD) {
             manager.natural.tick(level, manager);
