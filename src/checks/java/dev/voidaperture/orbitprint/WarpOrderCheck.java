@@ -22,6 +22,27 @@ public final class WarpOrderCheck {
     public static void main(String[] args)throws Exception{
         WarpLayoutCheck.main(args);
         PrismEffectsCheck.run();
+        require(StationLift.rise(64,65)==1&&StationLift.rise(64,64.75)==.75);
+        require(StationLift.rise(64,66)==0&&StationLift.rise(64,64)==0);
+        require(WarpUpgrade.PRISM.stream().allMatch(c->c.y()>=0));
+        var view=new WarpDiagram(WarpKind.ORBIT);
+        view.press(0,0);
+        require(view.drag(28,10,28,10)&&view.release(28,10)&&view.layer==-1);
+        view.press(0,0);
+        require(view.release(0,0)&&view.layer==0);
+        view.reset();
+        float normal=view.scale(0);
+        view.zoom(100);
+        require(view.layer==-1&&Math.abs(view.scale(0)-normal*3)<.001);
+        view.zoom(-100);
+        require(view.scale(0)==normal*.5f);
+        for(var kind:WarpKind.values())for(int y=0;y<kind.height;y++){
+            double landing=WarpLayout.landing(-2,y,3,kind.height);
+            require(WarpLayout.drop(-2,y,3,kind.height,0)<0);
+            require(WarpLayout.drop(-2,y,3,kind.height,landing-.4)>WarpLayout.drop(-2,y,3,kind.height,landing-.1));
+            require(WarpLayout.drop(-2,y,3,kind.height,2.2)==0);
+            if(y>0)require(landing>WarpLayout.landing(-2,y-1,3,kind.height));
+        }
         UUID owner=UUID.randomUUID(),other=UUID.randomUUID();
         int[] bill={400,370,36,16,26,90,44,22,8,8,7,18,4,4,1,1};
         require(WarpOrder.BILL.stream().map(WarpOrder.Ingredient::id).distinct().count()==16);

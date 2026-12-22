@@ -89,42 +89,72 @@ public final class WarpRenderer implements BlockEntityRenderer<Node> {
     private static void glow(VertexConsumer b,Matrix4f m,double x,double y,double z,int rgb,int alpha){
         b.vertex(m,(float)x,(float)y,(float)z).color(rgb>>16&255,rgb>>8&255,rgb&255,alpha).endVertex();
     }
-    private static void body(Node n,PoseStack pose,MultiBufferSource buffers,double scan){
-        var cells=WarpPattern.layout(n.kind);
+    // Both the console and the world use the same block states, skins and exposed faces.
+    static void solid(WarpKind kind,PoseStack pose,MultiBufferSource buffers,double scan,int layer,double time){
+        var cells=WarpPattern.layout(kind);
         var m=pose.last().pose();
-        boolean ghost=n.stage==Stage.AIM||n.stage==Stage.PLAN||n.stage==Stage.PROJECT;
-        if(!ghost&&n.kind!=WarpKind.ORBIT){
-            var pattern=WarpPattern.of(n.kind);
+        if(kind!=WarpKind.ORBIT){
+            var pattern=WarpPattern.of(kind);
             var renderer=Minecraft.getInstance().getBlockRenderer();
             for(var piece:pattern.pieces(net.minecraft.core.BlockPos.ZERO,0)){
-                if(piece.state()==null||piece.at().getY()<scan)continue;
+                if(piece.state()==null||piece.at().getY()<scan||layer>=0&&piece.at().getY()!=layer)continue;
                 pose.pushPose();
                 try{
-                    pose.translate(piece.at().getX()-.5,piece.at().getY()-.5,piece.at().getZ()+pattern.shift-.5);
+                    double dy=time<0?0:WarpLayout.drop(piece.at().getX(),piece.at().getY(),piece.at().getZ()+pattern.shift,kind.height,time);
+                    if(dy<0)continue;
+                    pose.translate(piece.at().getX()-.5,piece.at().getY()+dy-.5,piece.at().getZ()+pattern.shift-.5);
                     renderer.renderSingleBlock(piece.state(),pose,buffers,LightTexture.FULL_BRIGHT,OverlayTexture.NO_OVERLAY);
                 }finally{pose.popPose();}
             }
-        }else if(!ghost){
+        }else{
             for(int j=0;j<SKINS.length;j++){
                 var b=buffers.getBuffer(RenderType.entityCutoutNoCull(SKINS[j]));
                 for(var c:cells){
-                    if(c.skin()!=9+j||c.y()<scan)continue;
+                    if(c.skin()!=9+j||c.y()<scan||layer>=0&&c.y()!=layer)continue;
+                    double dy=time<0?0:WarpLayout.drop(c.x(),c.y(),c.z(),kind.height,time);
+                    if(dy<0)continue;
+                    boolean separated=time>=0&&time<WarpLayout.landing(c.x(),c.y(),c.z(),kind.height)+.36;
                     for(int f=0;f<6;f++){
-                        if((c.faces()&(1<<f))==0&&!(f==2&&c.y()-1<scan))continue;
+                        if(!separated&&(c.faces()&(1<<f))==0&&!(f==2&&c.y()-1<scan)&&!(layer>=0&&(f==2||f==3)))continue;
                         int shade=c.y()-scan<1.5?255:f==3?245:f==2?134:f<2?185:221;
                         for(int k=0;k<4;k++){
                             int p=FACES[f][k];
-                            vertex(b,m,c.x()+(p&1)-.5f,c.y()+((p>>1)&1)-.5f,c.z()+((p>>2)&1)-.5f,
+                            vertex(b,m,c.x()+(p&1)-.5f,c.y()+(float)dy+((p>>1)&1)-.5f,c.z()+((p>>2)&1)-.5f,
                                 k==1||k==2?1:0,k>=2?1:0,shade);
                         }
                     }
                 }
             }
         }
+    }
+    private static void body(Node n,PoseStack pose,MultiBufferSource buffers,double scan,double t){
+        var cells=WarpPattern.layout(n.kind);
+        var m=pose.last().pose();
+        boolean ghost=n.stage==Stage.AIM||n.stage==Stage.PLAN||n.stage==Stage.PROJECT;
+        boolean building=n.stage==Stage.IN;
+        if(!ghost)solid(n.kind,pose,buffers,building?Double.NEGATIVE_INFINITY:scan,-1,building?t:-1);
         if(n.stage==Stage.STILL)return;
         var b=buffers.getBuffer(RenderType.lightning());
         for(int i=0;i<cells.length;i++){
             var c=cells[i];
+            if(building){
+                double dy=WarpLayout.drop(c.x(),c.y(),c.z(),n.kind.height,t);
+                if(dy<0)continue;
+                double age=t-WarpLayout.landing(c.x(),c.y(),c.z(),n.kind.height);
+                if(age>=.13)continue;
+                // Short, crossed amber trails in flight and a gold flash on contact.
+                if(dy>0){
+                    for(int axis=0;axis<2;axis++)for(int j=0;j<4;j++){
+                        boolean tip=j==1||j==2;
+                        double w=(j<2?-1:1)*(tip?.025:.21);
+                        glow(b,m,c.x()+(axis==0?w:0),c.y()+dy+(tip?2.1:.42),c.z()+(axis==1?w:0),
+                            tip?0xff6c14:0xffdf76,tip?0:164);
+                    }
+                }else for(int f=0;f<6;f++)for(int p:FACES[f])
+                    glow(b,m,c.x()+((p&1)-.5)*1.012,c.y()+(((p>>1)&1)-.5)*1.012,
+                        c.z()+(((p>>2)&1)-.5)*1.012,0xffbd47,(int)(112*(1-age/.13)));
+                continue;
+            }
             boolean bad=ghost&&n.outside.get(i);
             if(n.stage==Stage.PROJECT?c.y()<scan:c.y()>=scan)continue;
             if(ghost&&!bad){
@@ -146,7 +176,7 @@ public final class WarpRenderer implements BlockEntityRenderer<Node> {
     private static void curtain(VertexConsumer b,Matrix4f m,double rx,double rz,double dz,double top,double scan,double t,boolean printing){
         double fade=max(0,min(1,min((t-.08)*6,(2.03-t)*5)));
         if(fade==0)return;
-        int shade=printing?0xffce6f:0x45eaff,edge=printing?0xffedbf:0x99ffff;
+        int shade=printing?0xff921e:0x45eaff,edge=printing?0xffeb98:0x99ffff;
         double base=max(-.46,top*(1-min(1,(t-.08)*5)));
         for(int side=0;side<4;side++){
             double x=side==0||side==3?-rx:rx,z=dz+(side<2?-rz:rz);
@@ -157,12 +187,37 @@ public final class WarpRenderer implements BlockEntityRenderer<Node> {
                 int alpha=(int)(fade*(j==0||j==bands-1?74:19+12*sin(12*t+j)));
                 double u=x+a*dx,v=z+a*dzStep,r=x+c*dx,s=z+c*dzStep;
                 glow(b,m,u,base,v,shade,alpha);glow(b,m,r,base,s,shade,alpha);
-                glow(b,m,r,top,s,0x3265ff,alpha/4);glow(b,m,u,top,v,0x3265ff,alpha/4);
+                glow(b,m,r,top,s,printing?0xff5430:0x3265ff,alpha/4);glow(b,m,u,top,v,printing?0xff5430:0x3265ff,alpha/4);
                 if(scan>=base&&scan<top){
                     glow(b,m,u,scan,v,edge,195);glow(b,m,r,scan,s,edge,195);
-                    glow(b,m,r,scan+.12,s,0x20bddd,120);glow(b,m,u,scan+.12,v,0x20bddd,120);
+                    glow(b,m,r,scan+.12,s,printing?0xff801c:0x20bddd,120);glow(b,m,u,scan+.12,v,printing?0xff801c:0x20bddd,120);
                 }
             }
+        }
+    }
+    private static void constructionBeam(VertexConsumer b,Matrix4f m,double radius,double height,double t){
+        double fade=min(1,min(t*5,(2.2-t)*4));
+        if(fade<=0)return;
+        // White-hot centre with six orbiting amber filaments flowing down towards the foundation.
+        for(int i=-1;i<7;i++){
+            double width=i<=0?.035:.013;
+            for(int k=0;k<48;k++){
+                for(int j=0;j<4;j++){
+                    double u=(k+(j==1||j==2?1:0))/48.;
+                    double a=i*PI/3+u*4.8+t*3.2;
+                    double r=i<=0?0:radius*(.28+.12*sin(6*u+5*t));
+                    double offset=(j<2?-1:1)*width*radius;
+                    double side=i<=0?i*PI/2:a+PI/2;
+                    double x=r*cos(a)+offset*cos(side),z=r*sin(a)+offset*sin(side);
+                    double y=u*height-.45;
+                    int alpha=(int)(fade*(i<=0?95:60+45*sin(17*u+t*10)));
+                    glow(b,m,x,y,z,i<=0?0xffe9a0:0xff851b,alpha);
+                }
+            }
+        }
+        for(int i=0;i<4;i++){
+            double q=(t*.85+i*.25)%1;
+            ring(b,m,(1-q)*height-.45,radius*(.12+.55*q),.07,0xffac35);
         }
     }
     private static void beam(PoseStack pose,MultiBufferSource buffers,double t){
@@ -198,10 +253,10 @@ public final class WarpRenderer implements BlockEntityRenderer<Node> {
         var delta=n.center().subtract(n.getBlockPos());
         pose.pushPose();
         try{
-            pose.translate(.5+delta.getX(),.5,.5+delta.getZ());
+            pose.translate(.5+delta.getX(),.5+delta.getY(),.5+delta.getZ());
             pose.pushPose();
             pose.mulPose(new Quaternionf().rotationY((float)(-n.turns*PI/2)));
-            body(n,pose,buffers,scan);
+            body(n,pose,buffers,scan,t);
             if(n.stage==Stage.AIM||n.stage==Stage.PLAN){
                 var lines=buffers.getBuffer(RenderType.lines());
                 LevelRenderer.renderLineBox(pose,lines,-.505,-.49,-.505,.505,.505,.505,1f,.74f,.11f,1f);
@@ -213,10 +268,16 @@ public final class WarpRenderer implements BlockEntityRenderer<Node> {
             pose.translate(Blueprint.rotatedX(n.turns,0,1)*dz,0,Blueprint.rotatedZ(n.turns,0,1)*dz);
             if(n.stage!=Stage.STILL){
                 var b=buffers.getBuffer(RenderType.lightning());var m=pose.last().pose();
-                ring(b,m,-.45,radius,.11,0x36bedc);
+                boolean building=n.stage==Stage.IN;
+                ring(b,m,-.45,radius,.11,building?0xff9220:0x36bedc);
                 if(n.busy()){
                     if(scan>-.5&&scan<size.height()+.5){
-                        ring(b,m,scan,radius*1.06,.17,0xa1ffff);ring(b,m,scan+.39,radius*1.11,.075,0x62d9fb);
+                        ring(b,m,scan,radius*1.06,.17,building?0xffefac:0xa1ffff);
+                        ring(b,m,scan+.39,radius*1.11,.075,building?0xff7923:0x62d9fb);
+                    }
+                    if(building){
+                        constructionBeam(b,m,radius,size.height()+max(6,rx),t);
+                        return;
                     }
                     float width=(float)(radius/15);
                     pose.scale(width,(float)((size.height()+max(6,rx))/40.5),width);

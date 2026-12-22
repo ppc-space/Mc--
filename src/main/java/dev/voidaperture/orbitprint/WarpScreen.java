@@ -20,14 +20,14 @@ public final class WarpScreen extends AbstractContainerScreen<WarpMenu> {
     private static final int BG=0xff100d1b,CARD=0xff191728,LINE=0xff282c45,SLOT_BG=0xff07080e,
         EDGE=0xff2e3350,CYAN=0xff22d3ee,VIOLET=0xffa78bfa,PINK=0xfff472b6,TEXT=0xffedeaff,MUTE=0xffa29fbd;
     private static final String[] STATES={"备料中","可折跃","已部署","已封存","折跃中","已冻结"};
-    private static final String[] PHASES={"待机","已锁定","进入","驻留","退出","瞄准","投影中"};
+    private static final String[] PHASES={"待机","已锁定","建造中","驻留","退出","瞄准","投影中"};
     private static final String[] NOTICES={"普通材料可分批提交","已提交","无可交材料","背包已满","需工业模式","已撤回"};
     private static final String[] FACES={"北","东","南","西"};
     private record Hit(int x,int y,int w,int h,Runnable action){
         boolean has(double a,double b){return a>=x&&b>=y&&a<x+w&&b<y+h;}
     }
     private final ArrayList<Hit> hits=new ArrayList<>();
-    private int mx,my,page,selection=-1,layer=-1,rank;
+    private int mx,my,page,selection=-1,rank;
     private long mask;
     private boolean station,creative,busy;
     private String tip;
@@ -40,7 +40,26 @@ public final class WarpScreen extends AbstractContainerScreen<WarpMenu> {
     private int number(int i){return v(i)|(v(i+1)<<15);}
     private String coords(int i){return number(i)+"  "+number(i+2)+"  "+number(i+4);}
     private void send(int id){if(minecraft.gameMode!=null)minecraft.gameMode.handleInventoryButtonClick(menu.containerId,id);}
+    private boolean overModel(double x,double y){
+        return page==0&&v(PAGE)==0&&diagram!=null&&x>=leftPos+70&&x<leftPos+190&&y>=topPos+36&&y<topPos+114;
+    }
+    @Override public boolean mouseDragged(double x,double y,int button,double dx,double dy){
+        if(button==0&&diagram!=null&&diagram.drag(x,y,dx,dy))return true;
+        return super.mouseDragged(x,y,button,dx,dy);
+    }
+    @Override public boolean mouseReleased(double x,double y,int button){
+        if(button==0&&diagram!=null&&diagram.release(x,y))return true;
+        return super.mouseReleased(x,y,button);
+    }
+    @Override public boolean mouseScrolled(double x,double y,double amount){
+        if(overModel(x,y)){diagram.zoom(amount);return true;}
+        return super.mouseScrolled(x,y,amount);
+    }
     @Override public boolean mouseClicked(double x,double y,int button){
+        if(overModel(x,y)&&menu.getCarried().isEmpty()&&(button==0||button==1)){
+            if(button==0)diagram.press(x,y);else diagram.reset();
+            return true;
+        }
         if(button==0&&page==v(PAGE))for(var hit:hits)if(hit.has(x-leftPos,y-topPos)){
             if(hit.action!=null){
                 minecraft.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(
@@ -120,14 +139,16 @@ public final class WarpScreen extends AbstractContainerScreen<WarpMenu> {
         g.pose().popPose();
     }
     private void target(GuiGraphics g,WarpKind k){
-        if(diagram==null||diagram.kind!=k){diagram=new WarpDiagram(k);layer=-1;}
+        if(diagram==null||diagram.kind!=k){diagram=new WarpDiagram(k);}
         panel(g,70,36,120,78,LINE,SLOT_BG);
         for(int i=0;i<9;i++)g.fill(78+13*i,38,79+13*i,112,0xff141a2d);
         for(int i=0;i<6;i++)g.fill(72,43+13*i,188,44+13*i,0xff141a2d);
-        diagram.hologram(g,130,75,v(HEADING),layer);
-        text(g,layer<0?"ISO":"Y"+layer,75,40,28,CYAN);
-        hits.add(new Hit(70,36,120,78,()->layer=layer+1>=k.height?-1:layer+1));
-        if(mx>=70&&mx<190&&my>=36&&my<114)tip="点击逐层查看结构";
+        diagram.render(g,leftPos,topPos,v(HEADING));
+        g.pose().pushPose();g.pose().translate(0,0,300);
+        text(g,diagram.layer<0?"3D":"Y"+diagram.layer,75,40,28,CYAN);
+        text(g,"拖动旋转",145,101,41,MUTE);
+        g.pose().popPose();
+        if(!diagram.dragging()&&mx>=70&&mx<190&&my>=36&&my<114)tip="左拖旋转 · 滚轮缩放 · 单击逐层 · 右键复位";
         button(g,70,115,120,"KIND  "+k.title,VIOLET,busy?null:()->selection=(k.ordinal()+1)%5);
         button(g,70,134,120,"HEADING   "+FACES[v(HEADING)],CYAN,station&&!busy?()->send(8):null);
         panel(g,194,36,120,76,LINE,CARD);
@@ -171,7 +192,7 @@ public final class WarpScreen extends AbstractContainerScreen<WarpMenu> {
             button(g,70,133,58,"选址",VIOLET,!busy&&(creative||rank>0)?()->send(17):null);
             button(g,131,133,58,"转向 "+FACES[v(HEADING)],VIOLET,!busy?()->send(8):null);
             button(g,192,133,58,"收起投影",PINK,!busy&&v(PHASE)!=0?()->send(9):null);
-            button(g,253,133,61,creative?"直接建造":"确认部署",CYAN,ready?()->send(18):null);
+            button(g,253,133,61,creative?"折跃建造":"确认部署",CYAN,ready?()->send(18):null);
         }else{
             button(g,70,133,120,"提交所需材料",CYAN,!creative&&state==0&&v(INDUSTRY)!=0?()->send(0):null);
             button(g,194,133,120,"撤回全部材料",PINK,!creative&&state<2&&any?()->send(1):null);

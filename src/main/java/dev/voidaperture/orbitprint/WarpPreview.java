@@ -139,6 +139,8 @@ public final class WarpPreview {
         Stage stage=Stage.OFF;
         BlockPos link;
         WarpBook.Entry pending;
+        // A creative build has no ledger entry. Never restore creative authority from NBT.
+        UUID creativeBuilder;
         @Override public void onChunkUnloaded(){
             WarpSurvival.cancel(this);
             super.onChunkUnloaded();
@@ -212,6 +214,7 @@ public final class WarpPreview {
             if(stage==Stage.AIM&&(now<started||now-started>2400||operator==null||level.getPlayerByUUID(operator)==null)){clearTarget();sync();return;}
             if(busy()&&(now<started||now-started>=44)){
                 if(pending!=null){WarpSurvival.complete(this);return;}
+                if(stage==Stage.IN&&creativeBuilder!=null){WarpSurvival.completeDirect(this);return;}
                 if(stage==Stage.OUT)clearTarget();
                 else if(stage==Stage.PROJECT)stage=Stage.PLAN;
                 else clearTarget();
@@ -243,7 +246,7 @@ public final class WarpPreview {
             super.saveAdditional(t);t.merge(getUpdateTag());if(lift!=null)lift.write(t,true);t.remove("Ranges");
             // Never resume an unpaid animation or turn it into a creative display on reload.
             if(stage==Stage.AIM)t.putInt("Stage",Stage.OFF.ordinal());
-            if(pending!=null)t.putInt("Stage",Stage.PLAN.ordinal());
+            if(stage==Stage.IN)t.putInt("Stage",Stage.PLAN.ordinal());
             if(owner!=null)t.putUUID("Owner",owner);
             if(!parents.isEmpty())t.putLongArray("CrystalStations",parents.stream().mapToLong(BlockPos::asLong).toArray());
             if(link!=null)t.putLong("Link",link.asLong());t.putLongArray("Crystals",crystals.stream().mapToLong(BlockPos::asLong).toArray());

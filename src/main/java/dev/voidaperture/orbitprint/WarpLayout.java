@@ -4,6 +4,18 @@ import java.util.*;
 import static dev.voidaperture.orbitprint.Blueprint.*;
 
 final class WarpLayout {
+    // One delay per column keeps blocks in vertical order even on the tallest blueprint.
+    static double landing(int x,int y,int z,int height){
+        int hash=x*73856093 ^ z*19349663;
+        return .70 + .35*((hash^(hash>>>8))&255)/255. + y/(double)Math.max(1,height-1);
+    }
+    static double drop(int x,int y,int z,int height,double seconds){
+        double remaining=landing(x,y,z,height)-seconds;
+        if(remaining>.68)return -1; // waiting above the aperture
+        if(remaining<=0)return 0;
+        double u=1-remaining/.68;
+        return Math.max(9,height*.65)*(1-u*u);
+    }
     record Part(int x,int y,int z,int skin,int faces) {}
     static final Part[] CELLS=layout();
     record Footprint(double radiusX,double radiusZ,double offsetZ,int height){}

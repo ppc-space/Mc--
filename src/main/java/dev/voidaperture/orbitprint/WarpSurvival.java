@@ -54,18 +54,35 @@ public final class WarpSurvival {
             &&w.mayInteract(p,at)&&!ProjectionClaims.blocked(w,at)&&w.getBlockState(at).isAir()
             &&w.getBlockEntity(at)==null&&WarpBook.get(w).member(at)==null;
     }
+    private static boolean creativeStation(ServerLevel w,Node n,ServerPlayer p){
+        return p!=null&&p.isCreative()&&p.serverLevel()==w&&n.allowed(p)&&!n.isRemoved()
+            &&n.pending==null&&n.target!=null&&w.hasChunkAt(n.getBlockPos())&&w.getBlockEntity(n.getBlockPos())==n;
+    }
     static boolean directValid(ServerLevel w,Node n,ServerPlayer p){
-        return p.isCreative()&&p.serverLevel()==w&&n.allowed(p)&&!n.isRemoved()&&n.pending==null
-            &&w.getBlockEntity(n.getBlockPos())==n&&n.stage==Stage.PLAN&&n.target!=null;
+        return creativeStation(w,n,p)&&n.stage==Stage.IN&&p.getUUID().equals(n.creativeBuilder);
     }
     static void direct(Node n,ServerPlayer p){
         var w=p.serverLevel();
-        if(!directValid(w,n,p)||!site(w,n,p))return;
+        if(n.stage!=Stage.PLAN||!creativeStation(w,n,p)||!site(w,n,p))return;
+        n.creativeBuilder=p.getUUID();
+        n.stage=Stage.IN;n.started=w.getGameTime();n.sync();
+    }
+    static void completeDirect(Node n){
+        var w=(ServerLevel)n.getLevel();
+        var p=w.getServer().getPlayerList().getPlayer(n.creativeBuilder);
         var origin=core(n);
-        if(n.kind==WarpKind.ORBIT?place(w,p,n,null):WarpConstruction.place(w,p,n,null)){
-            say(p,n.kind.title+"已建造，核心坐标 "+origin.toShortString());
-            n.clearTarget();n.sync();
-        }else say(p,"建造失败，请检查场地和方块保护。");
+        boolean done=false;
+        try{
+            long age=w.getGameTime()-n.started;
+            if(age<44||age>64||!directValid(w,n,p)||!site(w,n,p))return;
+            done=n.kind==WarpKind.ORBIT?place(w,p,n,null):WarpConstruction.place(w,p,n,null);
+        }finally{
+            n.creativeBuilder=null;
+            if(done)n.clearTarget();else n.stage=Stage.PLAN;
+            if(!n.isRemoved())n.sync();
+            if(p!=null)say(p,done?n.kind.title+"已建造，核心坐标 "+origin.toShortString():
+                "建造中断，已保留投影。请检查场地、模式和方块保护。");
+        }
     }
     private static boolean site(ServerLevel w,Node n,ServerPlayer p){
         if(!p.isCreative()&&!WarpUpgrade.permits(w,n,p))return false;
@@ -110,6 +127,7 @@ public final class WarpSurvival {
         say(p,"请留在折跃站 8 格内。实体成型后扣 "+cost+" 折能。");
     }
     static void cancel(Node n){
+        if(n.creativeBuilder!=null){n.creativeBuilder=null;n.stage=Stage.PLAN;}
         if(n.pending==null)return;
         if(n.pending.pending==n)n.pending.pending=null;
         n.pending=null;n.operator=null;n.stage=Stage.PLAN;

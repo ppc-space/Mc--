@@ -8,7 +8,6 @@ import net.minecraft.server.level.*;
 import net.minecraft.sounds.*;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.phys.AABB;
 import net.minecraftforge.common.util.BlockSnapshot;
 import net.minecraftforge.event.ForgeEventFactory;
 import static dev.voidaperture.orbitprint.WarpPreview.*;
@@ -47,20 +46,40 @@ final class StationLift {
         return n;
     }
     private static BlockPos at(Node n,Cell c){return n.getBlockPos().offset(c.x(),c.y(),c.z());}
-    private static BlockPos blocked(ServerLevel w,Node n,ServerPlayer p,long mask,int layer){
+    // The support plane is below y=0. Test only the collision volumes being added.
+    // A player operating the console on flat ground may be standing on a future foot.
+    static double rise(double feet,double top){
+        double height=top-feet;
+        return height>0&&height<=1.00001?height:0;
+    }
+    private record Clearance(BlockPos obstruction,double rise){}
+    private static Clearance clearance(ServerLevel w,Node n,ServerPlayer p,long mask,int layer){
+        double up=0;
         var plan=n.plan();
         // The crown occupies Y5. On prism stations the four Y3 arms are paid cells.
         int ceiling=Math.min(4,layer);
         for(int y=1;y<=ceiling;y++){
             var centre=n.getBlockPos().above(y);
-            if(!w.hasChunkAt(centre)||w.isOutsideBuildHeight(centre)||!w.getBlockState(centre).isAir())return centre;
+            if(!w.hasChunkAt(centre)||w.isOutsideBuildHeight(centre)||!w.getBlockState(centre).isAir())return new Clearance(centre,0);
         }
         for(int i=0;i<plan.size();i++)if((mask&(1L<<i))!=0){
             var pos=at(n,plan.get(i));
-            if(!MachineBoundary.permits(w,pos)||!WarpSurvival.clear(w,pos,p)||!WarpMachines.available(w,pos,n.getBlockPos())
-                    ||!w.getEntities((net.minecraft.world.entity.Entity)null,new AABB(pos),e->!e.isSpectator()).isEmpty())return pos;
+            if(!MachineBoundary.permits(w,pos)||!WarpSurvival.clear(w,pos,p)||!WarpMachines.available(w,pos,n.getBlockPos()))
+                return new Clearance(pos,0);
+            for(var local:plan.get(i).state().getCollisionShape(w,pos).toAabbs()){
+                var box=local.move(pos);
+                if(!w.getEntities(p,box,e->!e.isSpectator()&&e.blocksBuilding).isEmpty())
+                    return new Clearance(pos,0);
+                if(!box.intersects(p.getBoundingBox()))continue;
+                double step=rise(p.getY(),box.maxY);
+                if(layer!=1||step==0||p.isPassenger()||p.isVehicle()||p.isSleeping())
+                    return new Clearance(pos,0);
+                up=Math.max(up,step);
+            }
         }
-        return null;
+        if(up>0&&!w.noCollision(p,p.getBoundingBox().expandTowards(0,up,0)))
+            return new Clearance(p.blockPosition().above(),0);
+        return new Clearance(null,up);
     }
     static boolean start(Node n,ServerPlayer p,int layer){
         var w=p.serverLevel();
@@ -77,7 +96,7 @@ final class StationLift {
             }
             if(missing.length()>0){say(p,"材料不足，还缺 "+missing+"。未扣除材料。");return false;}
         }
-        var obstruction=blocked(w,n,p,mask,layer);
+        var obstruction=clearance(w,n,p,mask,layer).obstruction();
         if(obstruction!=null){p.closeContainer();say(p,"无法展开，请检查空间、实体和保护区域 "+obstruction.toShortString());return false;}
         if(!p.isCreative()){
             for(int i=0;i<need.length;i++)for(var stack:p.getInventory().items){
@@ -115,7 +134,7 @@ final class StationLift {
         if(p==null||p.serverLevel()!=w||!n.allowed(p)||!job.paid&&!p.isCreative()){
             p=w.players().stream().filter(q->n.allowed(q)&&(job.paid?WarpSurvival.survival(q):q.isCreative())
                 &&n.getBlockPos().distToCenterSqr(q.position())<=64
-                &&blocked(w,n,q,job.mask,job.layer)==null)
+                &&clearance(w,n,q,job.mask,job.layer).obstruction()==null)
                 .min(java.util.Comparator.comparingDouble(q->n.getBlockPos().distToCenterSqr(q.position()))).orElse(null);
             if(p!=null)say(p,"已接管升阶施工，使用已提交的构件。");
         }
@@ -125,8 +144,9 @@ final class StationLift {
         var indices=new ArrayList<Integer>();
         boolean success=false;
         try{
-            if(p==null||age<0||p.serverLevel()!=w||!n.allowed(p)||(!job.paid&&!p.isCreative())
-                ||blocked(w,n,p,job.mask,job.layer)!=null)return;
+            if(p==null||age<0||p.serverLevel()!=w||!n.allowed(p)||(!job.paid&&!p.isCreative()))return;
+            var space=clearance(w,n,p,job.mask,job.layer);
+            if(space.obstruction()!=null){say(p,"施工位置被占用："+space.obstruction().toShortString());return;}
             var plan=n.plan();long existing=filled(w,n,p);
             if(complete(plan,existing)<job.layer-1||(layerMask(plan,job.layer)&~existing)!=job.mask)return;
             for(int i=0;i<plan.size();i++)if((job.mask&(1L<<i))!=0){
@@ -137,6 +157,11 @@ final class StationLift {
             }
             if(!before.isEmpty()&&ForgeEventFactory.onMultiBlockPlace(p,before,Direction.UP))return;
             if(n.isRemoved()||w.getBlockEntity(n.getBlockPos())!=n||!n.allowed(p)||complete(plan,filled(w,n,p))<job.layer)return;
+            if(space.rise()>0){
+                // Only after the placement event accepts the transaction. Never move bystanders.
+                if(!w.noCollision(p,p.getBoundingBox().move(0,space.rise(),0)))return;
+                p.teleportTo(p.getX(),p.getY()+space.rise(),p.getZ());
+            }
             boolean repair=job.layer<=n.rank;
             n.rank=Math.max(n.rank,job.layer);success=true;
             say(p,repair?"第 "+job.layer+" 层已修复。":"已升至 "+n.rank+" 级，解锁"+WarpKind.fromIndex(n.rank-1).title+"。");
