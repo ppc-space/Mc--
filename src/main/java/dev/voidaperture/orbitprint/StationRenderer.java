@@ -106,11 +106,15 @@ final class StationRenderer {
         pose.pushPose();
         try{
             pose.translate(.5,0,.5);
-            if(job!=null)unfolding(n,pose,buffers,q);
+            if(job==null){
+                PrismLight.draw(pose,buffers,rank,time,Math.sqrt(distance));
+                return;
+            }
+            unfolding(n,pose,buffers,q);
             var light=buffers.getBuffer(RenderType.lightning());
             double top=1+rank+(tier-rank)*rise;
             prismBeam(light,pose.last().pose(),min(5,top),time,rank==5);
-            if(job!=null)arc(light,pose.last().pose(),.15+q*tier,2.3,0,.05,time,TAU,0,0x22d3ee,(int)(185*sin(q*PI)),72);
+            arc(light,pose.last().pose(),.15+q*tier,2.3,0,.05,time,TAU,0,0x22d3ee,(int)(185*sin(q*PI)),72);
         }finally{pose.popPose();}
     }
 }

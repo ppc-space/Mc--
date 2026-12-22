@@ -21,6 +21,7 @@ public final class WarpOrderCheck {
     }
     public static void main(String[] args)throws Exception{
         WarpLayoutCheck.main(args);
+        PrismEffectsCheck.run();
         UUID owner=UUID.randomUUID(),other=UUID.randomUUID();
         int[] bill={400,370,36,16,26,90,44,22,8,8,7,18,4,4,1,1};
         require(WarpOrder.BILL.stream().map(WarpOrder.Ingredient::id).distinct().count()==16);
