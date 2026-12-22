@@ -2,15 +2,15 @@
   "parent": "minecraft:block/block",
   "ambientocclusion": false,
   "textures": {
-    "particle": "void_aperture:block/warp_steel",
-    "dark": "void_aperture:block/warp_dark",
-    "steel": "void_aperture:block/warp_steel",
+    "particle": "void_aperture:block/projector/base_collar",
+    "dark": "void_aperture:block/projector/base_channel_idle",
+    "steel": "void_aperture:block/projector/base_collar",
     "signal": "void_aperture:block/warp_signal",
-    "shell": "void_aperture:block/warp_shell",
-    "blue": "void_aperture:block/warp_blue",
-    "white": "void_aperture:block/warp_white",
+    "shell": "void_aperture:block/projector/terminal_armor",
+    "blue": "void_aperture:block/projector/base_channel_active",
+    "white": "void_aperture:block/projector/terminal_shell",
     "sapphire": "void_aperture:block/warp_sapphire",
-    "gem": "void_aperture:block/warp_gem"
+    "gem": "void_aperture:block/projector/base_crystal_active"
   },
   "elements": [
     {

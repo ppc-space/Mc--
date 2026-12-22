@@ -15,7 +15,7 @@ import net.minecraftforge.fml.common.Mod;
 
 @Mod.EventBusSubscriber(modid = VoidAperture.ID, value = Dist.CLIENT)
 public final class Overlay {
-    private static final String[] MAP = {"natural", "anchor_idle", "anchor_linked", "anchor_paused", "anchor_broken"};
+    private static final String[] MAP = {"anchor_idle", "anchor_linked", "anchor_paused", "anchor_broken"};
     private static final double[] SAMPLES = {0, -.92, .92};
     private static final ResourceLocation POWER_ICON=ResourceLocation.fromNamespaceAndPath(VoidAperture.ID,"textures/item/fold_energy_cell.png");
     private static final ResourceLocation FEED_ICON=ResourceLocation.fromNamespaceAndPath("minecraft","textures/item/hopper.png");
@@ -69,7 +69,7 @@ public final class Overlay {
                 PixelFxRenderer.drawNatural(mc,e,s,center.subtract(camera),back);
                 continue;
             }
-            var texture = ResourceLocation.fromNamespaceAndPath(VoidAperture.ID, "textures/aperture/" + MAP[d.base()] + ".png");
+            var texture = ResourceLocation.fromNamespaceAndPath(VoidAperture.ID, "textures/aperture/" + MAP[d.base()-1] + ".png");
             var buf = BUFFERS.getBuffer(RenderType.entityTranslucentCull(texture));
             var pose = e.getPoseStack().last();
             Vec3 c = center.subtract(camera);

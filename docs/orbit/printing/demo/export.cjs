@@ -43,4 +43,4 @@ for(let [i,roots] of parts.entries()){
  }
  integer(faces.length);chunks.push(...faces);console.log(i,faces.length)
 }
-fs.writeFileSync(__dirname+'/../../../../src/main/resources/assets/void_aperture/orbitprint/b.mesh.gz',zlib.gzipSync(Buffer.concat(chunks)));
+fs.writeFileSync(__dirname+'/../qa/fixtures/b.mesh.gz',zlib.gzipSync(Buffer.concat(chunks)));

@@ -2,13 +2,13 @@
   "parent": "minecraft:block/block",
   "textures": {
     "side": "void_aperture:block/projector/base_side",
-    "rear": "void_aperture:block/projector/base_rear",
+    "rear": "void_aperture:block/industrial_bottom",
     "deck": "void_aperture:block/projector/base_deck",
-    "sole": "void_aperture:block/projector/base_sole",
+    "sole": "void_aperture:block/projector/base_channel_idle",
     "copper": "void_aperture:block/projector/base_copper",
     "collar": "void_aperture:block/projector/base_collar",
     "front": "void_aperture:block/projector/base_front_idle",
-    "crystal": "void_aperture:block/projector/base_crystal_idle",
+    "crystal": "void_aperture:block/projector/base_collar",
     "channel": "void_aperture:block/projector/base_channel_idle",
     "particle": "void_aperture:block/projector/base_side"
   },

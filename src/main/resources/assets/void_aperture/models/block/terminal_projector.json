@@ -1,11 +1,11 @@
 {
   "textures": {
     "particle": "void_aperture:block/projector/terminal_shell",
-    "rim": "void_aperture:block/projector/terminal_rim",
+    "rim": "void_aperture:block/projector/base_collar",
     "shell": "void_aperture:block/projector/terminal_shell",
     "armor": "void_aperture:block/projector/terminal_armor",
-    "core": "void_aperture:block/projector/terminal_core",
-    "light": "void_aperture:block/projector/terminal_light"
+    "core": "void_aperture:block/projector/base_crystal_active",
+    "light": "void_aperture:block/projector/base_channel_active"
   },
   "elements": [
     {

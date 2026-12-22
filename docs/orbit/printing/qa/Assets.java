@@ -5,9 +5,9 @@ import java.util.*;
 import javax.imageio.ImageIO;
 class Assets {
     public static void main(String[] args)throws Exception{
-        Path path=Path.of("../../../src/main/resources/assets/void_aperture");
-        if(ImageIO.read(path.resolve("textures/block/orbit_print_white.png").toFile()).getRGB(0,0)!=0xffffffff)throw new AssertionError();
-        try(DataInputStream s=new DataInputStream(new BufferedInputStream(new GZIPInputStream(Files.newInputStream(path.resolve("orbitprint/b.mesh.gz")))))){
+        Path path=Path.of("qa/fixtures");
+        if(ImageIO.read(path.resolve("orbit_print_white.png").toFile()).getRGB(0,0)!=0xffffffff)throw new AssertionError();
+        try(DataInputStream s=new DataInputStream(new BufferedInputStream(new GZIPInputStream(Files.newInputStream(path.resolve("b.mesh.gz")))))){
             if(s.readInt()!=0x4f524231||s.readInt()!=13)throw new AssertionError();
             int total=0;
             for(int i=0;i<13;i++){

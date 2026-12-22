@@ -1,7 +1,7 @@
 {
   "parent": "minecraft:block/cube_bottom_top",
   "textures": {
-    "top": "void_aperture:block/fold_tower_cap",
+    "top": "void_aperture:block/lock",
     "side": "void_aperture:block/fold_tower",
     "bottom": "void_aperture:block/reality_cap"
   }

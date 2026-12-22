@@ -2,7 +2,7 @@
   "parent": "minecraft:block/cube_bottom_top",
   "textures": {
     "side": "void_aperture:block/orbit_core_shell",
-    "top": "void_aperture:block/orbit_core_cap",
+    "top": "void_aperture:block/lock",
     "bottom": "void_aperture:block/orbit_silver_cap"
   }
 }

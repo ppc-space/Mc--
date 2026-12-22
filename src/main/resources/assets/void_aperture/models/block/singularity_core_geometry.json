@@ -1,10 +1,10 @@
 {
   "parent": "minecraft:block/block",
   "textures": {
-    "side": "void_aperture:block/singularity/core_side",
+    "side": "void_aperture:block/orbit_core_shell",
     "top": "void_aperture:block/singularity/core_top_idle",
     "front": "void_aperture:block/singularity/core_front_idle",
-    "particle": "void_aperture:block/singularity/core_side"
+    "particle": "void_aperture:block/orbit_core_shell"
   },
   "elements": [
     {

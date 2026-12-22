@@ -2,7 +2,7 @@
   "parent": "void_aperture:block/basic_projector_geometry",
   "textures": {
     "front": "void_aperture:block/projector/base_front_idle",
-    "crystal": "void_aperture:block/projector/base_crystal_idle",
+    "crystal": "void_aperture:block/projector/base_collar",
     "channel": "void_aperture:block/projector/base_channel_idle"
   }
 }

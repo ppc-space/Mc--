@@ -3,7 +3,7 @@
   "textures": {
     "side": "void_aperture:block/singularity/lens_body",
     "top": "void_aperture:block/singularity/lens_top",
-    "front": "void_aperture:block/singularity/lens_front",
+    "front": "void_aperture:block/orbit_lens_face",
     "back": "void_aperture:block/singularity/lens_back",
     "particle": "void_aperture:block/singularity/lens_body"
   },

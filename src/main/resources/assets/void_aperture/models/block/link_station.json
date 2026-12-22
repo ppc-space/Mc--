@@ -2,12 +2,12 @@
   "parent": "minecraft:block/block",
   "ambientocclusion": false,
   "textures": {
-    "particle": "void_aperture:block/warp_dark",
-    "dark": "void_aperture:block/warp_dark",
-    "shell": "void_aperture:block/warp_shell",
-    "steel": "void_aperture:block/warp_steel",
-    "copper": "void_aperture:block/warp_copper",
-    "amber": "void_aperture:block/warp_amber"
+    "particle": "void_aperture:block/projector/base_channel_idle",
+    "dark": "void_aperture:block/projector/base_channel_idle",
+    "shell": "void_aperture:block/projector/terminal_armor",
+    "steel": "void_aperture:block/projector/base_collar",
+    "copper": "void_aperture:block/projector/base_copper",
+    "amber": "void_aperture:block/projector/base_channel_editing"
   },
   "elements": [
     {
