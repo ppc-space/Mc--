@@ -18,5 +18,10 @@
   "result": {
     "item": "void_aperture:wormhole_vial",
     "count": 1
-  }
+  },
+  "conditions": [
+    {
+      "type": "forge:false"
+    }
+  ]
 }

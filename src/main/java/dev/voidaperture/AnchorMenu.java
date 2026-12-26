@@ -45,7 +45,7 @@ final class AnchorMenu extends AbstractContainerMenu {
     boolean source() { return (actions.get() & 8) != 0; }
     SupplyMode mode() { return SupplyMode.values()[(actions.get()>>4)&3]; }
     int recent() { return flow.get(); }
-    boolean acceptsItems(){return mode().freight()||mode()==SupplyMode.FEED&&source();}
+    boolean acceptsItems(){return linked()&&(mode().freight()||mode()==SupplyMode.FEED&&source());}
     MachineLink.Status detail(){return MachineLink.Status.values()[detail.get()];}
     MachineLink.Status blocked(SupplyMode mode){
         return MachineLink.Status.values()[(blocked.get()>>>(mode.ordinal()*4))&15];

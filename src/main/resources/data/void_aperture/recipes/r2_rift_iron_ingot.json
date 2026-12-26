@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "void_aperture:rift_iron_block"
+    }
+  ],
+  "result": {
+    "item": "void_aperture:rift_iron_ingot",
+    "count": 9
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "lit=false": {
+      "model": "void_aperture:block/forge"
+    },
+    "lit=true": {
+      "model": "void_aperture:block/forge_lit"
+    }
+  }
+}

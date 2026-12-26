@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "lit=false": {
+      "model": "void_aperture:block/light_seeker"
+    },
+    "lit=true": {
+      "model": "void_aperture:block/light_seeker_lit"
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "lit=false": {
+      "model": "void_aperture:block/anneal"
+    },
+    "lit=true": {
+      "model": "void_aperture:block/anneal_lit"
+    }
+  }
+}

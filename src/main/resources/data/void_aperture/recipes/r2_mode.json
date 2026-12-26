@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "void_aperture:basic_projector"
+    },
+    {
+      "item": "void_aperture:real"
+    },
+    {
+      "item": "void_aperture:matrix"
+    },
+    {
+      "item": "void_aperture:anchor"
+    }
+  ],
+  "result": {
+    "item": "void_aperture:mode",
+    "count": 1
+  }
+}

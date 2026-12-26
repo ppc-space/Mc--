@@ -42,9 +42,13 @@ public final class HollowContent {
     private static final class Site extends Block {
         private final boolean exit;
         Site(boolean exit) {
-            super(Properties.of().strength(-1, 3600000).noLootTable().lightLevel(s -> 13)
+            super(Properties.of().strength(exit?-1:50, exit?3600000:1200).requiresCorrectToolForDrops().noLootTable().lightLevel(s -> 13)
                   .pushReaction(PushReaction.BLOCK).sound(SoundType.AMETHYST));
             this.exit = exit;
+        }
+        @Override public void playerDestroy(Level w,Player p,BlockPos pos,BlockState state,net.minecraft.world.level.block.entity.BlockEntity be,net.minecraft.world.item.ItemStack tool){
+            super.playerDestroy(w,p,pos,state,be,tool);
+            if(!w.isClientSide&&!exit)popResource(w,pos,new net.minecraft.world.item.ItemStack(dev.voidaperture.R2.BROKEN.get()));
         }
         @Override public InteractionResult use(BlockState state, Level level, BlockPos pos,
                 Player player, InteractionHand hand, BlockHitResult hit) {

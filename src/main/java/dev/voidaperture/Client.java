@@ -18,6 +18,10 @@ public final class Client {
     @SubscribeEvent public static void setup(FMLClientSetupEvent e) {
         e.enqueueWork(() -> {
             CompassClient.register();
+            MenuScreens.register(R2.VAULT.get(),R2VaultScreen::new);
+            MenuScreens.register(R2.GRID.get(),R2Screen::new);
+            net.minecraft.client.renderer.blockentity.BlockEntityRenderers.register(R2.MAP.get(),ctx->new R2Renderer());
+            net.minecraft.client.renderer.blockentity.BlockEntityRenderers.register(R2.TYPE.get(),ctx->new R2Renderer());
             MenuScreens.register(VoidAperture.SMITHING.get(), SmithingScreen::new);
             MenuScreens.register(VoidAperture.BUFFER.get(), BufferScreen::new);
             MenuScreens.register(VoidAperture.WORM_MENU.get(), WormScreen::new);

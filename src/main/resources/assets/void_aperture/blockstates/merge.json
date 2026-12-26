@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "lit=false": {
+      "model": "void_aperture:block/merge"
+    },
+    "lit=true": {
+      "model": "void_aperture:block/merge_lit"
+    }
+  }
+}

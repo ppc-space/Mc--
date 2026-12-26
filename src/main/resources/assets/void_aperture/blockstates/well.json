@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "lit=false": {
+      "model": "void_aperture:block/well"
+    },
+    "lit=true": {
+      "model": "void_aperture:block/well_lit"
+    }
+  }
+}

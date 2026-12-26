@@ -61,7 +61,14 @@ final class Freight {
                     ()->move(a.buffer,b.buffer,item->true,SupplyMode.EXPRESS_BATCH)>0))return;
             bank.setChanged();
             sent=beforeA-quantity(a.buffer);
-        }else sent=move(a.buffer,b.buffer);
+        }else {
+            int limit=Rules.BATCH;
+            for(var side:net.minecraft.core.Direction.values()){
+                var q=a.wall.pos().relative(side);
+                if(level.isLoaded(q)&&level.getBlockEntity(q) instanceof R2Device d&&d.boost()){limit*=4;break;}
+            }
+            sent=move(a.buffer,b.buffer,v->true,limit);
+        }
         MachineLink.record(level,a,b,sent);
         if (sent > 0) a.lastTransfer = b.lastTransfer = sent;
         if (sent > 0)

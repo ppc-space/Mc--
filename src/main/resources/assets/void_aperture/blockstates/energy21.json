@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "lit=false": {
+      "model": "void_aperture:block/energy21"
+    },
+    "lit=true": {
+      "model": "void_aperture:block/energy21_lit"
+    }
+  }
+}

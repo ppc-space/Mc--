@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "void_aperture:chart"
+    },
+    {
+      "item": "void_aperture:stable_shard"
+    },
+    {
+      "item": "void_aperture:stable_shard"
+    }
+  ],
+  "result": {
+    "item": "void_aperture:light_seeker",
+    "count": 1
+  }
+}

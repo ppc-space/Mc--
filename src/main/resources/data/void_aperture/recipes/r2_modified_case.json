@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "minecraft:chest"
+    },
+    {
+      "item": "void_aperture:stable_shard"
+    },
+    {
+      "item": "void_aperture:stable_shard"
+    }
+  ],
+  "result": {
+    "item": "void_aperture:modified_case",
+    "count": 1
+  }
+}

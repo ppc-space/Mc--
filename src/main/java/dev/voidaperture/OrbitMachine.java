@@ -491,6 +491,7 @@ public final class OrbitMachine extends SavedData {
             verified.put(k,ok);
         }
         if(!Boolean.TRUE.equals(verified.get(k)))return false;
+        if(R2Orbit.free(l,s)){metered=false;mustMeter=false;}
         if(metered){
             int fee=FoldOrbitWork.fee(sample,fluidPrice);
             var worked=FoldOrbitWork.advance(a.ledger,now,fee,FoldEnergy.availableAt(l,s.origin,s.owner),

@@ -44,13 +44,14 @@ final class BasicProjector extends Block {
         if(actor instanceof ServerPlayer p) {
             var plan=ProjectionBridge.open(p,pos);
             if(plan==null)ProjectionBridge.note(p,"确认建造权限、存档及距离");
-            else if(p.isShiftKeyDown())ProjectionBridge.menu(p,pos,plan.id,plan.revision(),plan.mode()==Mode.ACTIVE?10:9);
+            else if(!p.isShiftKeyDown())dev.voidaperture.R2.openGrid(p,pos);
+            else if(plan.mode()==Mode.ACTIVE)ProjectionBridge.menu(p,pos,plan.id,plan.revision(),plan.mode()==Mode.ACTIVE?10:9);
             else p.openMenu(new SimpleMenuProvider((id,inv,ignored)->new ProjectionMenu(id,inv,p.serverLevel(),pos.immutable()),Component.literal("基础物质投影仪")));
         }
         return InteractionResult.sidedSuccess(world.isClientSide);
     }
     @Override public void onRemove(BlockState old,Level level,BlockPos pos,BlockState next,boolean moving){
-        if(!next.is(this) && level instanceof ServerLevel l)ProjectionData.get(l).detach(pos);
+        if(!next.is(this) && level instanceof ServerLevel l){ProjectionData.get(l).detach(pos);dev.voidaperture.R2.forgetGrid(l,pos);}
         super.onRemove(old,level,pos,next,moving);
     }
 }

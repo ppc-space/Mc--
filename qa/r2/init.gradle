@@ -1,0 +1,17 @@
+allprojects {
+    afterEvaluate { proj ->
+        proj.sourceSets.main.java.srcDir('qa/r2/java')
+        proj.sourceSets.main.resources.srcDir('qa/r2/resources')
+        proj.tasks.matching { it.name == 'runGameTestServer' }.configureEach {
+            workingDir proj.file('build/r2-world-test')
+            doFirst { proj.file('build/r2-world-test').mkdirs() }
+        }
+    }
+}
+allprojects {
+    configurations.configureEach {
+        resolutionStrategy.eachDependency { d ->
+            if(d.requested.group=='net.minecraftforge' && d.requested.name=='srgutils' && d.requested.version=='0.4.11')d.useVersion('0.4.15')
+        }
+    }
+}

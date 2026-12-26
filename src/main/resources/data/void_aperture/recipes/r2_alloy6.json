@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "X X",
+    "XXX",
+    "XXX"
+  ],
+  "key": {
+    "X": {
+      "item": "void_aperture:phase_tungsten_ingot"
+    }
+  },
+  "result": {
+    "item": "void_aperture:alloy6"
+  }
+}

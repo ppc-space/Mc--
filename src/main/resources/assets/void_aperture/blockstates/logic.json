@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "lit=false": {
+      "model": "void_aperture:block/logic"
+    },
+    "lit=true": {
+      "model": "void_aperture:block/logic_lit"
+    }
+  }
+}

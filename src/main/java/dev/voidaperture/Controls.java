@@ -79,6 +79,12 @@ final class Controls {
         Surface s = new Surface(e.getPos(), e.getHitVec().getDirection());
         var data = ApertureManager.get(level);
         Anchor a = data.at(s);
+        if(hand.is(R2.item("signal"))&&s.equals(Surface.aim(p))&&R2Orbit.use(p,s.pos(),hand)){
+            e.setCanceled(true);e.setCancellationResult(InteractionResult.CONSUME);return;
+        }
+        if((hand.is(R2.item("latitude"))||hand.is(R2.item("tab"))||hand.is(PORTABLE.get()))&&s.equals(Surface.aim(p))&&R2.interact(p,s,a,data,hand)){
+            e.setCanceled(true);e.setCancellationResult(InteractionResult.CONSUME);return;
+        }
         var portable=Anchor.portableMode(hand);
         boolean smith = hand.is(CRYSTAL.get()) && level.getBlockState(s.pos()).is(Blocks.SMITHING_TABLE);
         boolean bucket = a != null && a.worm() && bucket(hand);

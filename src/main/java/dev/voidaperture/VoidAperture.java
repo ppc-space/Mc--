@@ -49,6 +49,7 @@ public final class VoidAperture {
         ProcessControls.register(bus);
         FoldEnergy.register(bus);
         Industry.register(bus);
+        R2.register(bus);
         dev.voidaperture.projection.ProjectionModule.register(bus);
         SingularityBlocks.register(bus,context);
         CriticalRing.register(bus);

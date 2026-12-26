@@ -76,6 +76,26 @@ public final class ShardGenerator extends ChunkGenerator {
             return b.defaultBlockState();
         }
     }
+    private static boolean present(BlockPos p,RandomState r){
+        return r.getOrCreateRandomFactory(HollowGate.KEY.location()).at(p.getX(),-4,p.getZ()).nextInt(10)<3;
+    }
+    private static boolean relic(BlockPos p,RandomState r){
+        return r.getOrCreateRandomFactory(HollowGate.KEY.location()).at(p.getX(),-5,p.getZ()).nextInt(1000)==0;
+    }
+    public static BlockPos nearest(net.minecraft.server.level.ServerLevel w,BlockPos pos){
+        var r=w.getChunkSource().randomState();BlockPos best=null;double dist=Double.MAX_VALUE;
+        for(int n=0;n<=88;n++){
+            if(dist<Math.pow(Math.max(0,n-2)*CELL,2))break;
+            for(int i=-n;i<=n;i++)for(int j=-n;j<=n;j++){
+                if(Math.max(Math.abs(i),Math.abs(j))!=n)continue;
+                var site=siteAt(pos.getX()+i*CELL,pos.getZ()+j*CELL,r);
+                if(!present(site,r)||!relic(site,r)||site.distSqr(pos)>=dist)continue;
+                if(w.isLoaded(site)&&!w.getBlockState(site).is(HollowContent.RELIC.get()))continue;
+                best=site;dist=site.distSqr(pos);
+            }
+        }
+        return best;
+    }
     private static Column column(int x, int z, RandomState r) {
         int u = x-8, v = z-8, a = Math.abs(u), b = Math.abs(v);
         if (a <= 10 && b <= 10 && a+b <= 15) {
@@ -108,11 +128,12 @@ public final class ShardGenerator extends ChunkGenerator {
         int dx = Math.abs(i), dz = Math.abs(j);
         boolean near = site.getY()==65 && site.getZ()==-24 &&
                        (site.getX()==-16||site.getX()==32);
+        if(!near&&!present(site,r))return null;
         boolean twins=near ? site.getX()<8 : ((site.getX()*31+site.getZ())&1)==0;
         int roughness=((i*31+j*17) ^ (i*j*7+site.getX()*11+site.getZ()*23))&3;
         int radius = near? 14 : 14-(roughness==0?2:0);
         if (dx > 9 || dz > 9 || dx+dz>radius) return null;
-        boolean signal = dx==0 && dz==0;
+        boolean signal = dx==0 && dz==0 && relic(site,r);
         // West has two isolated vertical prongs. East has a single transverse arch.
         // Put both behind their relics to leave the approach and interaction LOS empty.
         boolean pillar=twins ? dx==4 && j==-3 : dx==5 && j==-4;
@@ -135,10 +156,24 @@ public final class ShardGenerator extends ChunkGenerator {
         for(int i=0;i<16;i++)for(int j=0;j<16;j++){
             int x=c.getPos().getBlockX(i),z=c.getPos().getBlockZ(j);
             var col=column(x,z,r);
+            var site=siteAt(x,z,r);
+            int dx=x-site.getX(),dz=z-site.getZ(),sq=dx*dx+dz*dz;
+            boolean ship=site.getZ()!=-24&&sq<=100&&present(site,r)&&r.getOrCreateRandomFactory(HollowGate.KEY.location()).at(site.getX(),-6,site.getZ()).nextInt(25)==0;
+            if(ship){
+                for(int zoff=0;zoff<=5;zoff++){
+                    if(zoff>0&&zoff<5&&sq<78&&!(sq==0&&zoff==1)||zoff==5&&sq>49||dz>7&&Math.abs(dx)<2&&zoff>0)continue;
+                    var state=(sq==0&&zoff==1?dev.voidaperture.R2.CACHE.get():zoff==2?Blocks.SEA_LANTERN:Blocks.QUARTZ_BLOCK).defaultBlockState();
+                    int y=site.getY()+14+zoff;c.setBlockState(p.set(x,y,z),state,false);ocean.update(i,y,j,state);world.update(i,y,j,state);
+                }
+            }
             if(col==null)continue;
             for(int y=col.base;y<=col.end();y++) {
                 var block=col.at(y);
                 if(block.isAir())continue;
+                if(y>col.base&&y<col.floor-1){
+                    int ore=r.getOrCreateRandomFactory(HollowGate.KEY.location()).at(x,y,z).nextInt(1000);
+                    if(ore<34)block=(ore==0?Blocks.ANCIENT_DEBRIS:Block.byItem(dev.voidaperture.R2.item(ore<10?"refraction_ore":"rift_iron_ore"))).defaultBlockState();
+                }
                 c.setBlockState(p.set(x,y,z),block,false);
                 ocean.update(i,y,j,block);
                 world.update(i,y,j,block);

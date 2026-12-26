@@ -1,6 +1,7 @@
 {
   "replace": false,
   "values": [
-    "void_aperture:phase_tungsten_ore"
+    "void_aperture:phase_tungsten_ore",
+    "void_aperture:hollow_relic"
   ]
 }

@@ -45,7 +45,7 @@ final class CreativeBlocksTab {
             var id=entry.getKey().location();
             if(!id.getNamespace().equals(VoidAperture.ID))continue;
             // A functional terminal must be issued by the server with its ledger signature.
-            if(id.getPath().equals("terminal_projector"))continue;
+            if(id.getPath().equals("crystal")||id.getPath().startsWith("wormhole_")||id.getPath().equals("phase_tungsten_ore")||id.getPath().equals("raw_phase_tungsten")||id.getPath().equals("terminal_projector"))continue;
             Item item=entry.getValue();
             if(ProcessControls.hiddenInCreative(item)||FoldEnergy.hiddenInCreative(item))continue;
             entries.put(id.getPath(),item);

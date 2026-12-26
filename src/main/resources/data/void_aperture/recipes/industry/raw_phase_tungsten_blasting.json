@@ -6,5 +6,10 @@
   },
   "result": "void_aperture:phase_tungsten_ingot",
   "experience": 0.7,
-  "cookingtime": 100
+  "cookingtime": 100,
+  "conditions": [
+    {
+      "type": "forge:false"
+    }
+  ]
 }

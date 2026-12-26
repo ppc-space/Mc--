@@ -104,6 +104,14 @@ final class PixelFxRenderer extends RenderType {
         }finally{poses.popPose();}
     }
 
+    static void cavity(PoseStack pose,long tick,float partial){
+        var uv=HorizonAnimation.FRAMES[HorizonAnimation.frame(tick,partial)];
+        pose.pushPose();
+        pose.mulPose(Minecraft.getInstance().gameRenderer.getMainCamera().rotation());
+        paint(pose.last(),uv,BODY,1.32f,.78f,-1.12f,255,255);
+        paint(pose.last(),uv,GLOW,1.32f,.78f,-1.12f,185,255);
+        pose.popPose();
+    }
     private static void paint(PoseStack.Pose pose,HorizonAnimation.Uv uv,RenderType type,
                               float width,float top,float bottom,int rgb,int alpha){
         quad(pose,BATCH.getBuffer(type),uv,width,top,bottom,rgb,rgb,rgb,alpha);

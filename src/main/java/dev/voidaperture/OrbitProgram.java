@@ -147,7 +147,7 @@ final class OrbitProgram {
                 if(r!=rules[i]){rules[i]=r;machine.setDirty();}
             }
         }
-        int available=FoldEnergy.availableAt(level,station.origin,station.owner);
+        int available=R2Orbit.free(level,station)?Integer.MAX_VALUE:FoldEnergy.availableAt(level,station.origin,station.owner);
         int reserved=0,protectedMask=0,occupied=0,refills=0,priorityHeld=0;
         for(int i=0;i<4;i++){
             var b=batches[i];if(b==null)continue;
@@ -231,7 +231,7 @@ final class OrbitProgram {
         int fee=p.energy();
         if(liveFee(level,p,s)!=fee){station.waitPrice|=1<<arm;return 0;}
         if(!rules[arm].hasBudget(fee)){station.waitPrice|=1<<arm;return 0;}
-        if(FoldEnergy.availableAt(level,station.origin,station.owner)<fee){station.waitPower|=1<<arm;return 0;}
+        if(!R2Orbit.free(level,station)&&FoldEnergy.availableAt(level,station.origin,station.owner)<fee){station.waitPower|=1<<arm;return 0;}
         boolean counted=p.kind()!=Kind.REPLENISH&&p.kind()!=Kind.GUARANTEE;
         if(counted&&rules[arm].remaining()<p.units())return 0;
         if(b.progress+1<p.ticks()){
@@ -240,7 +240,7 @@ final class OrbitProgram {
             if(substrates<p.substrates()||!compatible(b,station)||!machine.gate(level,new OrbitMachine.PortKey(station,ARMS[arm])))return 0;
             var remaining=rules[arm].settled(p);
             var after=new Ledger(ledger.port(),s,ledger.buffer()+p.units(),0,now,ledger.completed()+1);
-            if(!FoldEnergy.tryWork(level,station.origin,station.owner,fee,()->{
+            if(!R2Orbit.pay(level,station,fee,()->{
                 station.arms.put(ARMS[arm],new OrbitMachine.ArmState(after,a.enabled()));
                 rules[arm]=remaining;
                 if(counted&&priority[arm]>0)priority[arm]=Math.max(0,priority[arm]-p.units());

@@ -1,5 +1,19 @@
 {
   "type": "minecraft:crafting_shapeless",
-  "ingredients": [{"item":"void_aperture:stable_shard"},{"item":"minecraft:netherite_upgrade_smithing_template"}],
-  "result": {"item":"void_aperture:crystal"}
+  "ingredients": [
+    {
+      "item": "void_aperture:stable_shard"
+    },
+    {
+      "item": "minecraft:netherite_upgrade_smithing_template"
+    }
+  ],
+  "result": {
+    "item": "void_aperture:crystal"
+  },
+  "conditions": [
+    {
+      "type": "forge:false"
+    }
+  ]
 }

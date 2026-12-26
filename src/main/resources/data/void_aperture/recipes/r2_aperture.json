@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:smithing_transform",
+  "template": {
+    "item": "void_aperture:latitude"
+  },
+  "base": {
+    "item": "void_aperture:modified_case"
+  },
+  "addition": {
+    "item": "void_aperture:virtual"
+  },
+  "result": {
+    "item": "void_aperture:portable_aperture",
+    "count": 4
+  }
+}

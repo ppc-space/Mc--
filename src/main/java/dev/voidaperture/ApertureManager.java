@@ -180,6 +180,11 @@ final class ApertureManager extends SavedData {
         if (!loaded) active.remove(key);
         else if (chunks.containsKey(key)) active.add(key);
     }
+    double nearestRift(net.minecraft.world.phys.Vec3 at) {
+        double best=Double.POSITIVE_INFINITY;
+        for(Anchor a:byId.values())if(a.natural())best=Math.min(best,a.wall.pos().distToCenterSqr(at));
+        return Math.sqrt(best);
+    }
     void near(BlockPos p, int radiusChunks, Consumer<Anchor> visitor) {
         for (int x = -radiusChunks; x <= radiusChunks; x++)
             for (int z = -radiusChunks; z <= radiusChunks; z++) {

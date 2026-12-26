@@ -1,4 +1,17 @@
 {
-  "type": "void_aperture:empty_anchor_projector",
-  "category": "misc"
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "void_aperture:plan"
+    },
+    {
+      "item": "void_aperture:raw_refraction"
+    },
+    {
+      "item": "minecraft:glass"
+    }
+  ],
+  "result": {
+    "item": "void_aperture:basic_projector"
+  }
 }

@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "lit=false": {
+      "model": "void_aperture:block/abyss"
+    },
+    "lit=true": {
+      "model": "void_aperture:block/abyss_lit"
+    }
+  }
+}

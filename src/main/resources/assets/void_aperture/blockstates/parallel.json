@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "lit=false": {
+      "model": "void_aperture:block/parallel"
+    },
+    "lit=true": {
+      "model": "void_aperture:block/parallel_lit"
+    }
+  }
+}

@@ -65,7 +65,7 @@ final class SingularityMenu extends AbstractContainerMenu {
         boolean operate=has(READY|STABLE);
         return switch(action){
             case FORM -> !has(FORMED)&&fault()==0;
-            case GATE -> operate&&has(ENTRY)&&phase()==IDLE&&item()==0&&stock()==0;
+            case GATE -> false;
             case WHITE -> operate&&has(PRODUCTION)&&phase()==IDLE;
             case PAUSE -> phase()==OPEN||phase()==PRODUCING;
             case SAMPLE -> operate&&has(PRODUCTION|SAMPLE_HAND)&&phase()==PRODUCING;

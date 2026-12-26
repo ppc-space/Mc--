@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "lit=false": {
+      "model": "void_aperture:block/polar"
+    },
+    "lit=true": {
+      "model": "void_aperture:block/polar_lit"
+    }
+  }
+}

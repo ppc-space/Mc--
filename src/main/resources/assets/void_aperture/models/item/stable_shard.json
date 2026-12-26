@@ -1,1 +1,6 @@
-{"parent":"minecraft:item/generated","textures":{"layer0":"void_aperture:item/stable_shard"}}
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "void_aperture:item/stable_shard"
+  }
+}

@@ -54,6 +54,11 @@ public final class Events {
     }
     @SubscribeEvent public static void tooltip(ItemTooltipEvent e) {
         var stack = e.getItemStack();
+        if(stack.is(R2.item("abyss"))){
+            e.getToolTip().add(Component.literal("§c第二格放入下界之星会开启范围吸收"));
+            e.getToolTip().add(Component.literal("§c每秒吸收周围 5×5 区块内部分低级机器的原料与能量"));
+        }
+        if(stack.is(VoidAperture.PORTABLE.get()))e.getToolTip().add(Component.literal("§b未配对时持纬图右击转化 · 可传输折光能"));
         var mode=Anchor.portableMode(stack);
         if(mode!=null){
             e.getToolTip().add(Component.literal(switch(mode){
@@ -82,6 +87,7 @@ public final class Events {
     @SubscribeEvent public static void levelTick(TickEvent.LevelTickEvent e) {
         if (e.phase != TickEvent.Phase.END || !(e.level instanceof ServerLevel level)) return;
         Workshop.finishTick(level);
+        for(var p:level.players())R2Player.tick(p);
         ApertureManager manager = ApertureManager.get(level);
         if (level.dimension() == Level.OVERWORLD) {
             manager.natural.tick(level, manager);

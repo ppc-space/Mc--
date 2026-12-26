@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "minecraft:compass"
+    },
+    {
+      "item": "void_aperture:raw_refraction"
+    }
+  ],
+  "result": {
+    "item": "void_aperture:guide",
+    "count": 1
+  }
+}

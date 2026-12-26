@@ -19,6 +19,7 @@ public final class JadeMachines implements IWailaPlugin {
     @Override public void register(IWailaCommonRegistration r){
         var provider=new Data();
         r.registerBlockDataProvider(provider,Workshop.class);
+        r.registerBlockDataProvider(provider,R2Device.class);
         r.registerBlockDataProvider(provider,WarehousePort.class);
         r.registerBlockDataProvider(provider,FoldEnergy.Bank.class);
         r.registerBlockDataProvider(provider,Printer.class);
@@ -36,7 +37,8 @@ public final class JadeMachines implements IWailaPlugin {
             var be=a.getBlockEntity();
             if(be==null||be.isRemoved())return;
             var t=new CompoundTag();
-            if(be instanceof WarehousePort){
+            if(be instanceof R2Device d){t.putString("LE",d.reading());}
+            else if(be instanceof WarehousePort){
                 var station=Singularity.get(w).claims.get(a.getPosition());
                 if(station==null)return;
                 t.putInt("Supply",FoldEnergy.availableAt(w,station.pos,station.owner));
@@ -103,6 +105,7 @@ public final class JadeMachines implements IWailaPlugin {
             var data=a.getServerData();
             if(!data.contains(KEY))return;
             var t=data.getCompound(KEY);
+            if(t.contains("LE"))tip.add(Component.literal(t.getString("LE")));
             int stored=t.getInt("Stored"),cap=t.getInt("Cap");
             bar(tip,stored,cap,"折能 "+stored+" / "+cap,0xff236fa2);
             if(t.contains("Supply"))tip.add(Component.literal("可用供能 "+t.getInt("Supply")+" 折能"));

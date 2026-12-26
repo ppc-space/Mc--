@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "lit=false": {
+      "model": "void_aperture:block/kettle"
+    },
+    "lit=true": {
+      "model": "void_aperture:block/kettle_lit"
+    }
+  }
+}

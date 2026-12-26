@@ -1,0 +1,8 @@
+{
+  "replace": false,
+  "values": [
+    "void_aperture:rift_iron_ore",
+    "void_aperture:deepslate_rift_iron_ore",
+    "void_aperture:refraction_ore"
+  ]
+}

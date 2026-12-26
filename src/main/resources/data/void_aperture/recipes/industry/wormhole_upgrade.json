@@ -23,5 +23,10 @@
   "result": {
     "item": "void_aperture:wormhole_upgrade",
     "count": 1
-  }
+  },
+  "conditions": [
+    {
+      "type": "forge:false"
+    }
+  ]
 }

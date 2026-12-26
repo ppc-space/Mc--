@@ -144,30 +144,23 @@ final class Gate {
     static boolean armored(ServerPlayer p) {
         for (EquipmentSlot slot : SLOTS) {
             ItemStack stack = p.getItemBySlot(slot);
-            if (!(stack.getItem() instanceof ArmorItem armor) || armor.getEquipmentSlot() != slot ||
-                    !Rules.qualifies(slot.getIndex(), armor.getDefense(), armor.getToughness())) return false;
+            if (stack.getItem() instanceof ArmorItem armor && armor.getEquipmentSlot()==slot &&
+                (armor.getDefense() > switch(slot){case CHEST->8;case LEGS->6;default->3;}||armor.getToughness()>2f)) return true;
         }
-        return true;
+        return false;
     }
 
     static void collapse(ServerLevel level, ServerPlayer player, Anchor a) {
-        int stable = Rules.shards(a.roll, level.random.nextInt(100), level.random.nextInt(6));
+        int stable = level.random.nextBoolean()?7:5;
         Vec3 pos = Vec3.atBottomCenterOf(a.wall.pos().relative(a.wall.face())).add(0, 0.4, 0);
-        for (EquipmentSlot slot : SLOTS) {
-            ItemStack gear = player.getItemBySlot(slot);
-            int damage = gear.getDamageValue() + Rules.WEAR;
-            if (damage >= gear.getMaxDamage()) {
-                player.broadcastBreakEvent(slot);
-                player.setItemSlot(slot, ItemStack.EMPTY);
-            } else gear.setDamageValue(damage);
-        }
-        player.setHealth(player.getHealth() - Rules.HEALTH);
-        if (player.getHealth() <= 0) player.die(level.damageSources().magic());
+        player.knockback(1.25,-a.wall.face().getStepX(),-a.wall.face().getStepZ());
+        player.hurtMarked=true;
+        player.hurt(level.damageSources().magic(),6);
         // A rejected spawn is not a reason to replay the job. Only rejected
         // shares enter the surviving player's private one-shot recovery ledger.
         Anchor rejected = Anchor.failedDrops(a, player.getUUID());
         if (stable > 0) drop(level, pos, STABLE.get(), stable, rejected);
-        drop(level, pos, ASSIMILATED.get(), 2, rejected);
+        drop(level, pos, R2.item("virtual"), 1, rejected);
         if (!rejected.buffer.isEmpty()) {
             ApertureManager data = ApertureManager.get(level);
             data.recovery.put(rejected.id, rejected);
@@ -176,7 +169,7 @@ final class Gate {
         }
         level.sendParticles(ParticleTypes.REVERSE_PORTAL, pos.x, pos.y, pos.z, 30, 0.25, 0.45, 0.25, 0.05);
         level.playSound(null, a.wall.pos(), SoundEvents.AMETHYST_BLOCK_BREAK, SoundSource.BLOCKS, 1f, 0.6f);
-        note(player, "四件护甲达标：空洞崩解 · 生命 −6 · 各件耐久 −32");
+        note(player, "裂隙崩塌 · 修饰碎片 ×"+stable+" · 虚拟稳定碎片 ×1");
         LOG.info("collapse job={} dim={} at={} A={} B={} stable={} assimilated=2 tick={}", a.link,
                 level.dimension().location(), a.wall, a.id, a.peer, stable, level.getGameTime());
     }

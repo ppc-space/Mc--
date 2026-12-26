@@ -2,6 +2,7 @@ package dev.voidaperture.hollow;
 
 import com.mojang.logging.LogUtils;
 import dev.voidaperture.VoidAperture;
+import dev.voidaperture.R2;
 import java.util.Locale;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
@@ -74,18 +75,7 @@ public final class HollowGate {
     /** Invoked by the authorized machine only after the player explicitly agreed.
      *  A one-use token is issued outside the 1-block trigger. No costs or tickets. */
     public static Result confirm(ServerPlayer p,UUID machine,BlockPos mouth,BlockPos home) {
-        if(!traveller(p)||mouth==null||home==null||p.serverLevel().dimension()==KEY)return Result.DENIED;
-        ServerLevel source=p.serverLevel();
-        var ledger=HollowLedger.get(source);
-        ledger.pending.remove(p.getUUID());
-        if(!ledger.writable())return Result.UNAVAILABLE;
-        if(touching(p,mouth)||!mouth.closerToCenterThan(p.position(),8)
-                ||home.equals(mouth)||!home.closerThan(mouth,9)
-                ||!authorized(source,machine,mouth,p.getUUID(),false))return Result.DENIED;
-        if(!source.isLoaded(home)||!safe(source,home))return Result.BLOCKED;
-        ledger.pending.put(p.getUUID(),new HollowLedger.Ticket(source.dimension(),machine,mouth.immutable(),
-                home.immutable(),source.getGameTime()+200L));
-        return Result.ARMED;
+        return Result.DENIED;
     }
     @SubscribeEvent public static void logout(PlayerEvent.PlayerLoggedOutEvent e){
         if(e.getEntity() instanceof ServerPlayer p)HollowLedger.get(p.serverLevel()).pending.remove(p.getUUID());
@@ -188,16 +178,45 @@ public final class HollowGate {
            ||!pos.equals(ShardGenerator.siteAt(pos.getX(),pos.getZ(),w.getChunkSource().randomState())))return Result.DENIED;
         var ledger=HollowLedger.get(w);
         if(!ledger.origins.containsKey(p.getUUID()))return Result.DENIED;
-        return ledger.award(p,pos);
+        Result r=ledger.award(p,pos);
+        if(r==Result.FOUND&&w.random.nextFloat()<.7f)p.getInventory().placeItemBackInInventory(new ItemStack(w.random.nextBoolean()?net.minecraft.world.item.Items.DIAMOND:R2.item("raw_refraction"),2));
+        return r;
+    }
+    private static final UUID SEEKER=new UUID(0,2);
+    public static String enter(ServerPlayer p,BlockPos pos){
+        ServerLevel w=p.serverLevel();
+        if(!traveller(p)||w.dimension()!=Level.OVERWORLD||!pos.closerToCenterThan(p.position(),6)||!R2.active(w,pos))return "仅能从主世界寻光台进入";
+        var d=w.getServer().getLevel(KEY);
+        var ledger=HollowLedger.get(w);
+        if(d==null||!ledger.writable())return "折光空腔未就绪";
+        var land=landing(d);
+        if(land==null)return "出生岛落点受阻";
+        BlockPos back=p.blockPosition();
+        if(!safe(w,back)){
+            back=pos.above();
+            if(!safe(w,back))return "请在安全地面上使用";
+        }
+        var old=ledger.origins.put(p.getUUID(),new HollowLedger.Origin(w.dimension(),SEEKER,pos.immutable(),back));
+        ledger.setDirty();
+        if(travel(p,d,land,180))return "折光空腔 · 在暗淡碑返回";
+        if(old==null)ledger.origins.remove(p.getUUID());else ledger.origins.put(p.getUUID(),old);
+        return "传送取消";
+    }
+    public static boolean broken(ServerPlayer p,BlockPos pos){
+        if(!traveller(p)||p.level().dimension()!=KEY||!p.level().getBlockState(pos).is(R2.BROKEN.get()))return false;
+        Result r=returnHome(p);return r==Result.RETURNED||r==Result.FALLBACK;
     }
     public static Result leave(ServerPlayer p,BlockPos pos){
         if(!traveller(p)||!ShardGenerator.EXIT.equals(pos)||!atSite(p,pos,true))return Result.DENIED;
+        return returnHome(p);
+    }
+    private static Result returnHome(ServerPlayer p){
         ServerLevel here=p.serverLevel();
         var ledger=HollowLedger.get(here);
         var from=ledger.origins.get(p.getUUID());
         var dest=from==null?null:here.getServer().getLevel(from.level());
         boolean original=dest!=null&&prepare(dest,from.mouth())
-                &&authorized(dest,from.gateId(),from.mouth(),p.getUUID(),true)
+                &&SEEKER.equals(from.gateId())&&R2.active(dest,from.mouth())
                 &&prepare(dest,from.home())&&safe(dest,from.home());
         if(!original)dest=here.getServer().overworld();
         var arrival=original?from.home():fallback(dest);

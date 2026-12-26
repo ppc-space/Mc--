@@ -350,8 +350,7 @@ public final class Singularity extends SavedData {
         }
         if(inspect(l,a,p)!=null||!ready(l,a)||!a.stable())return false;
         if(action==SingularityMenu.GATE && ENTRY.get() && a.phase==Phase.IDLE && a.empty()){
-            change(l,a,Phase.GATE);
-            note(p,"入口开放；关闭面板后，在核心非正面空手右击确认，再步入镜心。");return true;
+            note(p,"前往折光空腔请使用寻光台");return false;
         }
         if(action==SingularityMenu.WHITE && PRODUCTION.get() && a.phase==Phase.IDLE){
             change(l,a,Phase.WHITE);return true;
@@ -389,8 +388,7 @@ public final class Singularity extends SavedData {
         }
         if(a.phase==Phase.GATE){
             if(!hand.isEmpty()){note(p,"潜行空手关闭入口，方可切换生产");return;}
-            var result=HollowGate.confirm(p,a.id,a.mouth,p.blockPosition());
-            note(p,result==HollowGate.Result.ARMED?"入口已确认 · 10 秒内走进镜心；返回碑可撤离。":"确认失败 "+result+"，请站在安全地面并留足头顶空间。");return;
+            note(p,"前往折光空腔请使用寻光台");return;
         }
         if(a.phase==Phase.WHITE){
             if(!hand.isEmpty()&&a.specimen==null&&sample(hand)){
@@ -402,7 +400,7 @@ public final class Singularity extends SavedData {
         if(!a.empty()&&hand.isEmpty()&&!shift){note(p,"潜行空手先取净样本和库存，或持相同样本续产。");return;}
         if(hand.isEmpty()&&!shift){
             if(!ENTRY.get()){note(p,"服务端已关闭入口");return;}
-            change(l,a,Phase.GATE);note(p,"入口通往折隙维度。站稳后再次空手右击确认，或潜行空手关闭。");return;
+            note(p,"前往折光空腔请使用寻光台");return;
         }
         if(!PRODUCTION.get()||!hand.isEmpty()&&(!sample(hand)||a.specimen!=null&&a.specimen!=hand.getItem())){
             note(p,"仅支持普通铁锭、铜锭、煤、石头、稳定或同化碎片；禁用映像和探索专属物。");return;

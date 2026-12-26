@@ -29,7 +29,7 @@ public final class Industry {
         new MenuType<>(WorkshopMenu::new,FeatureFlags.DEFAULT_FLAGS));
     static void register(IEventBus bus){
         for(String id:IndustryCatalog.ORES){
-            var b=BLOCKS.register(id,()->new Block(Block.Properties.of().strength(3,4).requiresCorrectToolForDrops()));
+            var b=BLOCKS.register(id,()->new Block(Block.Properties.of().strength(3,4).requiresCorrectToolForDrops().lightLevel(state->id.contains("refraction")?1:0)));
             VoidAperture.ITEMS.register(id,()->new BlockItem(b.get(),new Item.Properties()));
         }
         for(String id:IndustryCatalog.MACHINES){

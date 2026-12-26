@@ -12,6 +12,7 @@
     "void_aperture:vacuum_furnace",
     "void_aperture:precision_assembler",
     "void_aperture:continuous_conditioner",
-    "void_aperture:fold_generator"
+    "void_aperture:fold_generator",
+    "void_aperture:light_seeker"
   ]
 }

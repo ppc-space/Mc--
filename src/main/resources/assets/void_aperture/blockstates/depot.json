@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "lit=false": {
+      "model": "void_aperture:block/depot"
+    },
+    "lit=true": {
+      "model": "void_aperture:block/depot_lit"
+    }
+  }
+}
