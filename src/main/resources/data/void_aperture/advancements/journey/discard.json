@@ -1,0 +1,27 @@
+{
+  "display": {
+    "icon": {
+      "item": "void_aperture:gap_shard"
+    },
+    "title": "抛却",
+    "description": "投影过载后用湮虚子点火，保护维持耗 2 LE/t。",
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": false
+  },
+  "criteria": {
+    "gap_shard": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "void_aperture:gap_shard"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "parent": "void_aperture:journey/lines"
+}

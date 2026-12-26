@@ -1,0 +1,2 @@
+1af74670615af0e00a17fccb4b9e4c3388fed93f92456bfa19c6ec54545717c6  void_aperture-0.2.0-dev.6.2.jar
+cc8a341c203a781bb80cecbab647800df8f571cefffcf49ee23bfb253ac8ea27  Dev.6.2-source.zip

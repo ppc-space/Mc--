@@ -32,7 +32,12 @@ final class R2VaultScreen extends AbstractContainerScreen<R2Vault>{
     @Override protected void renderLabels(GuiGraphics g,int x,int y){
         g.drawString(font,title,7,5,0xffdcf4ff);
         g.drawString(font,(menu.page.get(0)+1)+" / "+menu.page.get(1),25,20,0xff52eeff);
-        g.drawString(font,menu.page.get(0)==0?"中枢":"经洞节点",82,23,0xffa5bde2);
+        g.drawString(font,menu.page.get(0)==0?"离线 "+menu.page.get(2):"经洞节点",82,23,0xffa5bde2);
+        if(menu.page.get(57)>0){
+            g.fill(6,34,169,126,0xff252738);
+            g.drawCenteredString(font,"节点离线 · 禁止存取",88,63,0xffb3b7c4);
+            g.drawCenteredString(font,font.plainSubstrByWidth(menu.location(),158),88,81,0xff8f95a9);return;
+        }
         String s=filter.getValue().trim().toLowerCase(java.util.Locale.ROOT);
         if(!s.isEmpty())for(int i=0;i<45;i++){
             var slot=menu.slots.get(i);
@@ -40,5 +45,5 @@ final class R2VaultScreen extends AbstractContainerScreen<R2Vault>{
                 g.renderOutline(slot.x-1,slot.y-1,18,18,0xff53f9fb);
         }
     }
-    @Override public void render(GuiGraphics g,int x,int y,float t){renderBackground(g);super.render(g,x,y,t);renderTooltip(g,x,y);}
+    @Override public void render(GuiGraphics g,int x,int y,float t){renderBackground(g);super.render(g,x,y,t);renderTooltip(g,x,y);if(x>=leftPos+80&&x<leftPos+170&&y>=topPos+22&&y<topPos+34)g.renderTooltip(font,Component.literal(menu.location()),x,y);}
 }

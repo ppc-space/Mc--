@@ -1,0 +1,27 @@
+{
+  "display": {
+    "icon": {
+      "item": "void_aperture:startup"
+    },
+    "title": "穹轨",
+    "description": "凭三种核心构件制得凭证，绑定高贵电池后启动完整阵列。",
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": false
+  },
+  "criteria": {
+    "startup": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "void_aperture:startup"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "parent": "void_aperture:journey/discard"
+}

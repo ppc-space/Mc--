@@ -1,6 +1,12 @@
 {
-  "parent": "minecraft:block/cube_all",
+  "parent": "minecraft:block/cube",
   "textures": {
-    "all": "void_aperture:block/well"
+    "particle": "void_aperture:block/well",
+    "north": "void_aperture:block/well",
+    "south": "void_aperture:block/well",
+    "up": "void_aperture:block/r61/well_top",
+    "down": "void_aperture:block/r61/base",
+    "east": "void_aperture:block/r61/well_side",
+    "west": "void_aperture:block/r61/well_side"
   }
 }

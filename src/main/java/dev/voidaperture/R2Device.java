@@ -21,7 +21,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraftforge.common.ForgeHooks;
 import java.util.*;
 
-final class R2Device extends BaseContainerBlockEntity {
+final class R2Device extends BaseContainerBlockEntity implements WorldlyContainer {
     static final int[] RATE={2000,8000,30000,80000},CAP={20000,40000,80000,160000},
         BANK={1000000,7500000,20000000,64000000},COST={800,2000,6000,18000};
     static final class Housing extends BaseEntityBlock {
@@ -29,9 +29,14 @@ final class R2Device extends BaseContainerBlockEntity {
         Housing(String id){
             super(Properties.of().strength(3,8).lightLevel(s->s.getValue(BlockStateProperties.LIT)?9:0)
                     .sound(id.equals("modified_case")?SoundType.WOOD:SoundType.METAL));
-            this.id=id;registerDefaultState(defaultBlockState().setValue(BlockStateProperties.LIT,false));
+            this.id=id;registerDefaultState(defaultBlockState().setValue(BlockStateProperties.LIT,false).setValue(BlockStateProperties.HORIZONTAL_FACING,Direction.SOUTH));
         }
-        @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b){b.add(BlockStateProperties.LIT);}
+        @Override public void setPlacedBy(Level w,BlockPos pos,BlockState state,net.minecraft.world.entity.LivingEntity placer,ItemStack stack){
+            if(placer instanceof ServerPlayer p&&w.getBlockEntity(pos) instanceof R2Device d){
+                d.line.front=p.getDirection().getOpposite();w.setBlock(pos,state.setValue(BlockStateProperties.HORIZONTAL_FACING,d.line.front),2);d.line.owner=p.getUUID();d.setChanged();
+            }
+        }
+        @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b){b.add(BlockStateProperties.LIT,BlockStateProperties.HORIZONTAL_FACING);}
         @Override public RenderShape getRenderShape(BlockState s){return RenderShape.MODEL;}
         @Override public BlockEntity newBlockEntity(BlockPos p,BlockState s){return new R2Device(p,s);}
         @Override public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level l,BlockState s,BlockEntityType<T> t){
@@ -53,11 +58,22 @@ final class R2Device extends BaseContainerBlockEntity {
             super.onRemove(old,w,pos,next,move);
         }
     }
+    @Override public int[] getSlotsForFace(Direction side){
+        if(stacks.size()==45)return java.util.stream.IntStream.range(0,45).toArray();
+        return switch(line.mode(side)){case 1->new int[]{0,1,2,3};case 2->new int[]{8,7,6,5};case 3->new int[]{7};default->new int[0];};
+    }
+    @Override public boolean canPlaceItemThroughFace(int i,ItemStack v,Direction side){return stacks.size()==45||side!=null&&line.mode(side)==1&&line.accept(i,v);}
+    @Override public boolean canTakeItemThroughFace(int i,ItemStack v,Direction side){return stacks.size()==45||side!=null&&!line.paused&&line.output(i)&&v.getCount()>line.keep
+        &&(line.rule.isEmpty()||ItemStack.isSameItemSameTags(v,line.rule))
+        &&(line.filter==0||line.filter==1&&i==8||line.filter==2&&i==7)
+        &&(line.mode(side)==2||line.mode(side)==3&&i==7);}
+    final Production line=new Production(this);
     final NonNullList<ItemStack> stacks;
-    private int energy,burn,progress,rate;
-    private String job="",status="待机";
+    int energy,burn,progress,rate;
+    boolean shielding;
+    String job="",status="待机";
     private UUID link=UUID.randomUUID();
-    private boolean formed;
+    boolean formed;
     R2Device(BlockPos p,BlockState s){
         super(R2.TYPE.get(),p,s);
         stacks=NonNullList.withSize(switch(id()){case "modified_case","depot","vault"->45;default->9;},ItemStack.EMPTY);
@@ -67,12 +83,12 @@ final class R2Device extends BaseContainerBlockEntity {
     int tier(){return id().startsWith("energy")?id().charAt(6)-48:0;}
     boolean battery(){return id().startsWith("energy")&&id().endsWith("1");}
     boolean producer(){return id().equals("harvester")||id().equals("polar")||id().startsWith("energy")&&id().endsWith("0");}
-    int capacity(){return battery()?BANK[tier()]:producer()?CAP[tier()]:160000;}
+    int capacity(){return id().equals("abyss")?20000000:battery()?BANK[tier()]:producer()?CAP[tier()]:160000;}
     static String le(int n){return java.math.BigDecimal.valueOf(n,3).stripTrailingZeros().toPlainString();}
     String reading(){return status+" · "+le(energy)+" / "+le(capacity())+" LE · "+le(rate)+" LE/t"+(progress>0?" · "+progress+" t":"");}
     @Override protected Component getDefaultName(){return getBlockState().getBlock().getName();}
     @Override protected AbstractContainerMenu createMenu(int i,Inventory inv){
-        return stacks.size()==45?new ChestMenu(MenuType.GENERIC_9x5,i,inv,this,5):new ChestMenu(MenuType.GENERIC_9x1,i,inv,this,1);
+        return stacks.size()==45?new ChestMenu(MenuType.GENERIC_9x5,i,inv,this,5):new FactoryMenu(i,inv,this);
     }
     @Override public int getContainerSize(){return stacks.size();}
     @Override public boolean isEmpty(){return stacks.stream().allMatch(ItemStack::isEmpty);}
@@ -83,13 +99,14 @@ final class R2Device extends BaseContainerBlockEntity {
     @Override public void clearContent(){stacks.clear();setChanged();}
     @Override public boolean stillValid(Player p){return Container.stillValidBlockEntity(this,p);}
     @Override protected void saveAdditional(CompoundTag t){
-        super.saveAdditional(t);ContainerHelper.saveAllItems(t,stacks);t.putInt("LE",energy);t.putInt("Fuel",burn);
+        super.saveAdditional(t);line.save(t);ContainerHelper.saveAllItems(t,stacks);t.putInt("LE",energy);t.putInt("Fuel",burn);
         t.putInt("Work",progress);t.putString("Job",job);t.putUUID("Link",link);
     }
     @Override public void load(CompoundTag t){
-        super.load(t);stacks.clear();ContainerHelper.loadAllItems(t,stacks);
+        super.load(t);line.load(t);stacks.clear();ContainerHelper.loadAllItems(t,stacks);
         energy=Math.max(0,Math.min(capacity(),t.getInt("LE")));burn=Math.max(0,t.getInt("Fuel"));
         progress=t.getInt("Work");job=t.getString("Job");if(t.hasUUID("Link"))link=t.getUUID("Link");
+        if(!t.contains("Factory")&&progress>0&&line.recipe()!=null)line.legacy=true;
     }
     static void bind(ServerPlayer p,ItemStack stack,R2Device d){
         if(!d.canOpen(p))return;
@@ -140,12 +157,13 @@ final class R2Device extends BaseContainerBlockEntity {
             while(rate<limit){
                 if(burn==0){
                     var fuel=getItem(0);
-                    if(fuel.isEmpty())break;
-                    int ticks=fuel.is(R2.item("freq"))&&id().equals("polar")?160000:ForgeHooks.getBurnTime(fuel,RecipeType.SMELTING);
+                    if(fuel.isEmpty()||line.reserveFuel&&fuel.is(R2.item("freq"))&&fuel.getCount()==1)break;
+                    int ticks=fuel.is(R2.item("freq"))&&id().equals("polar")?1600000:ForgeHooks.getBurnTime(fuel,RecipeType.SMELTING);
                     if(ticks<200)break;
                     var remainder=fuel.getCraftingRemainingItem();
                     if(!remainder.isEmpty()&&fuel.getCount()>1)break;
-                    fuel.shrink(1);if(fuel.isEmpty())setItem(0,remainder);burn=ticks;
+                    if(!remainder.isEmpty()&&!getItem(8).isEmpty())break;
+                    fuel.shrink(1);if(!remainder.isEmpty())setItem(8,remainder);burn=ticks;
                 }
                 int n=Math.min(limit-rate,burn);burn-=n;rate+=n;
             }
@@ -153,6 +171,7 @@ final class R2Device extends BaseContainerBlockEntity {
         }
         energy+=rate;if(rate>0)setChanged();
     }
+    UUID identity(){return link;}
     boolean activate(){
         if(!id().equals("energy31")||energy<BANK[3])return false;
         energy-=BANK[3];setChanged();return true;
@@ -161,30 +180,10 @@ final class R2Device extends BaseContainerBlockEntity {
         if(!id().equals("merge")||!formed||energy<2000)return false;
         energy-=2000;setChanged();return true;
     }
-    void send(R2Device target){
-        if(target.id().equals("depot")||target==this||target.producer()||target.id().equals("modified_case")||battery()&&target.battery())return;
-        int n=Math.min(energy,target.capacity()-target.energy);
-        if(n>0){energy-=n;target.energy+=n;setChanged();target.setChanged();}
-    }
-    void share(ServerLevel w){
-        var network=ApertureManager.get(w);
-        for(Direction side:Direction.values()){
-            if(energy<=0)break;
-            var q=worldPosition.relative(side);
-            if(w.isLoaded(q)&&w.getBlockEntity(q) instanceof R2Device d)send(d);
-            if(energy>=1000&&w.isLoaded(q)&&w.getBlockEntity(q) instanceof FoldEnergy.Bank bank&&!bank.frozen&&bank.owner!=null&&FoldEnergy.enabled(w)){
-                int moved=bank.balance.accept(energy/1000);
-                if(moved>0){energy-=moved*1000;bank.setChanged();setChanged();}
-            }
-            var a=network.at(new Surface(worldPosition,side));
-            if(network.locked()||a==null||a.natural()||a.worm()||a.paused||!a.source||!network.ready(w,a))continue;
-            var b=network.peer(a);
-            if(b!=null&&!b.paused&&network.ready(w,b)&&w.getBlockEntity(b.wall.pos()) instanceof R2Device d)send(d);
-        }
-    }
+    void share(ServerLevel w){FactoryIO.power(w,this);}
     static final Set<R2Device> ACTIVE=Collections.newSetFromMap(new WeakHashMap<>());
     public static boolean protectedWorld(ServerLevel w){
-        return ACTIVE.stream().anyMatch(d->d.level!=null&&!d.isRemoved()&&d.level.getServer()==w.getServer()&&d.level.isLoaded(d.worldPosition)&&d.formed);
+        return Production.protection(w)!=null;
     }
     boolean structure(ServerLevel w){
         if(id().startsWith("energy")||Set.of("harvester","depot","vault","merge").contains(id()))return true;
@@ -194,7 +193,7 @@ final class R2Device extends BaseContainerBlockEntity {
         }
         return true;
     }
-    private record Work(String output,int ticks,int price,List<String> inputs){}
+    record Work(String output,int ticks,int price,List<String> inputs){}
     static final Map<String,Work> WORK=Map.ofEntries(
         Map.entry("well",new Work("prism",80,800,List.of("blank"))),
         Map.entry("grow",new Work("slice",120,2000,List.of("raw_refraction"))),
@@ -211,19 +210,6 @@ final class R2Device extends BaseContainerBlockEntity {
     void output(int slot,Item item){
         if(getItem(slot).isEmpty())setItem(slot,new ItemStack(item));else getItem(slot).grow(1);
     }
-    boolean signal(ServerLevel w){
-        for(Direction dir:Direction.Plane.HORIZONTAL)for(int i=1;i<=32;i++){
-            BlockPos pos=worldPosition.relative(dir,i);
-            if(!w.isLoaded(pos))break;
-            if(w.getBlockEntity(pos) instanceof R2Device d&&d.id().equals("well")&&d.formed&&d.energy>=20){
-                d.energy-=20;d.setChanged();
-                if(w.getGameTime()%5==0)for(int j=1;j<i;j++){
-                    var q=worldPosition.relative(dir,j);w.sendParticles(ParticleTypes.END_ROD,q.getX()+.5,q.getY()+1.45,q.getZ()+.5,1,0,0,0,0);}
-                return true;
-            }
-        }
-        return false;
-    }
     void work(ServerLevel w){
         String k=id();
         if(k.equals("parallel")){
@@ -231,7 +217,7 @@ final class R2Device extends BaseContainerBlockEntity {
             for(int i=0;i<4;i++){
                 var v=getItem(i);
                 if(v.isEmpty()){key.append("-;");continue;}
-                if(v.hasTag()||!v.is(net.minecraftforge.common.Tags.Items.ORES)){status="前四格仅接受原矿";return;}
+                if(!line.sample(v)){status="前四格仅接受原矿";return;}
                 key.append(net.minecraftforge.registries.ForgeRegistries.ITEMS.getKey(v.getItem())).append(';');
                 roomForOre|=room(i+5,v.getItem());
             }
@@ -241,39 +227,19 @@ final class R2Device extends BaseContainerBlockEntity {
             }
             String sample=key.toString();
             if(!sample.equals(job)){
-                if(energy<100000){status="校准需要 100 LE";return;}
+                if(!job.isEmpty()){status="先停机清空产物并解除校准";return;}
+            if(energy<100000){status="校准需要 100 LE";return;}
                 energy-=100000;progress=0;job=sample;setChanged();
             }
             if(++progress>=1200){
                 for(int i=0;i<4;i++){
                     var v=getItem(i);if(!v.isEmpty()&&room(i+5,v.getItem()))output(i+5,v.getItem());
                 }
-                progress=0;
+                progress=0;line.finish();
             }
             status="原矿复制";setChanged();return;
         }
-        Work recipe=WORK.get(k.startsWith("energy")?"basic":k);
-        if(recipe==null){status="在线";return;}
-        if(Set.of("logic","spectrum","anneal").contains(k)&&w.dimension()!=HollowGate.KEY){status="仅限折光空腔";return;}
-        for(int i=0;i<recipe.inputs.size();i++)if(!getItem(i).is(R2.item(recipe.inputs.get(i)))){
-            status="按顺序放入 "+String.join(" + ",recipe.inputs);return;
-        }
-        String extra=switch(k){case "grow"->"carrier";case "forge"->"base";case "kettle"->"guidebase";default->null;};
-        var result=R2.item(recipe.output);
-        if(!room(8,result)||extra!=null&&!room(7,R2.item(extra))){status="产物槽已满";return;}
-        if(k.equals("anneal")&&!HollowGate.isAuthentic(w,getItem(1))){status="间隙物质缺少有效来源";return;}
-        int price=k.startsWith("energy")?COST[tier()]:recipe.price;
-        if(energy<price){status="缺能 · 已保留进度";return;}
-        if(k.equals("spectrum")&&!signal(w)){status="缺少直线 32 格内的锁光井信号";return;}
-        status="运行";rate=-price;energy-=price;
-        if(++progress>=recipe.ticks){
-            if(k.equals("anneal")&&!HollowGate.consume(w,getItem(1),UUID.randomUUID(),HollowGate.Use.ORBIT_HEART)){
-                status="需要未使用的遗失碑间隙物质";progress=0;setChanged();return;
-            }
-            for(int i=0;i<recipe.inputs.size();i++)if(!k.equals("anneal")||i!=1)getItem(i).shrink(1);
-            output(8,result);if(extra!=null)output(7,R2.item(extra));progress=0;
-        }
-        setChanged();
+        line.process(w);
     }
     // Only R2 processing inputs are exposed. Never touch general inventories,
     // outputs, older machines, warp structures, unloaded chunks or valuables in arbitrary slots.
@@ -284,7 +250,7 @@ final class R2Device extends BaseContainerBlockEntity {
             var chunk=w.getChunkSource().getChunkNow(x,z);
             if(chunk==null)continue;
             for(var be:chunk.getBlockEntities().values()){
-                if(!(be instanceof R2Device d)||d==this||!d.formed||d.isRemoved())continue;
+                if(!(be instanceof R2Device d)||d==this||!d.formed||d.isRemoved()||!line.allowed(d)||d.progress>0||!d.line.donate)continue;
                 String k=d.id();
                 if(!Set.of("well","grow","forge","kettle","energy02","energy12","energy22").contains(k))continue;
                 int n=Math.min(remaining,Math.min(d.energy,capacity()-energy));
@@ -301,19 +267,30 @@ final class R2Device extends BaseContainerBlockEntity {
     }
     static void tick(Level level,BlockPos pos,BlockState s,R2Device d){
         if(!(level instanceof ServerLevel w))return;
-        d.rate=0;
-        d.formed=d.structure(w)&&!w.hasNeighborSignal(pos);
-        if(!d.formed)d.status="检查四面隙铁块与红石信号";
+        d.rate=0;d.shielding=false;
+        d.formed=d.structure(w)&&d.line.redstoneOK(w);
+        if(d.formed&&d.line.paused)d.status="已暂停";
+        else if(!d.formed)d.status=d.structure(w)?"红石锁定":"检查四面隙铁框架";
         else if(d.producer()||d.battery()){
             if(d.producer())d.generate(w);else d.status="储能";
             if(d.energy>0)d.share(w);
-        }else d.work(w);
+        }else if(d.id().equals("abyss")&&d.line.ignited){
+            d.line.maintain();d.shielding=d.rate==-2000;
+            if((!d.line.done||d.line.continuous)&&d.getItem(0).is(R2.item("anti"))&&d.energy>=18000){
+                int maintenance=d.rate;d.work(w);if(d.rate!=maintenance)d.rate+=maintenance;
+            }
+        }
+        else if(d.line.done)d.status="单批完成 · 点击启动";
+        else d.work(w);
+        if(d.formed&&!d.line.paused&&w.getGameTime()%20==0)FactoryIO.local(w,d);
         boolean active=d.formed&&(d.rate!=0||d.battery()&&d.energy>0||d.status.equals("原矿复制"));
         if(d.id().equals("abyss")){
-            if(active){
+            if(d.shielding){
                 ACTIVE.add(d);
-                if(w.getGameTime()%20==0&&d.getItem(1).is(Items.NETHER_STAR))d.absorb(w);
+
             }else ACTIVE.remove(d);
+            if(!d.getItem(1).is(Items.NETHER_STAR)&&d.line.absorbing){d.line.absorbing=false;d.setChanged();}
+            if(d.formed&&!d.line.paused&&d.line.absorbing&&w.getGameTime()%20==0&&active)d.absorb(w);
         }
         if(active!=s.getValue(BlockStateProperties.LIT))w.setBlock(pos,s.setValue(BlockStateProperties.LIT,active),2);
         if(active&&w.getGameTime()%8==0)w.sendParticles(ParticleTypes.END_ROD,pos.getX()+.5,pos.getY()+1.15,pos.getZ()+.5,2,.18,.06,.18,.01);

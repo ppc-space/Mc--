@@ -44,6 +44,7 @@ final class Freight {
 
     static void tick(ServerLevel level, ApertureManager data, Anchor a) {
         if (a.natural() || a.worm() || !a.source || a.paused) return;
+        if(a.channel!=0){FactoryLink.transfer(level,a);return;}
         if (!a.mode.freight()) {
             MachineLink.tick(level,data,a);
             return;

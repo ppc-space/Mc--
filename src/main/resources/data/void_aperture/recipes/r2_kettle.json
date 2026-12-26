@@ -9,6 +9,9 @@
     },
     {
       "item": "minecraft:cauldron"
+    },
+    {
+      "item": "void_aperture:prism"
     }
   ],
   "result": {

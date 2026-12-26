@@ -1,0 +1,27 @@
+{
+  "display": {
+    "icon": {
+      "item": "void_aperture:scope"
+    },
+    "title": "尝试",
+    "description": "手持示波器找裂隙，穿超钻石级护甲触发崩塌。",
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": false,
+    "background": "minecraft:textures/gui/advancements/backgrounds/end.png"
+  },
+  "criteria": {
+    "scope": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "void_aperture:scope"
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

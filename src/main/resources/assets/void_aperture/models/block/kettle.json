@@ -1,6 +1,12 @@
 {
-  "parent": "minecraft:block/cube_all",
+  "parent": "minecraft:block/cube",
   "textures": {
-    "all": "void_aperture:block/kettle"
+    "particle": "void_aperture:block/kettle",
+    "north": "void_aperture:block/kettle",
+    "south": "void_aperture:block/kettle",
+    "up": "void_aperture:block/r61/kettle_top",
+    "down": "void_aperture:block/r61/base",
+    "east": "void_aperture:block/r61/kettle_side",
+    "west": "void_aperture:block/r61/kettle_side"
   }
 }

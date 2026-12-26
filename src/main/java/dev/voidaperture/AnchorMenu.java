@@ -12,6 +12,7 @@ final class AnchorMenu extends AbstractContainerMenu {
     private final ServerLevel level;
     private final Anchor anchor;
     private long revision;
+    final SimpleContainerData route=new SimpleContainerData(4);
     private final DataSlot detail=DataSlot.standalone();
     private final DataSlot blocked=DataSlot.standalone();
     private final DataSlot state = DataSlot.standalone();
@@ -30,7 +31,7 @@ final class AnchorMenu extends AbstractContainerMenu {
         for (int y = 0; y < 3; y++) for (int x = 0; x < 9; x++)
             addSlot(new Slot(inv, 9 + y * 9 + x, 8 + x * 18, 99 + 18 * y));
         for (int x = 0; x < 9; x++) addSlot(new Slot(inv, x, 8 + x * 18, 157));
-        addDataSlot(state);
+        addDataSlots(route);addDataSlot(state);
         addDataSlot(actions);
         addDataSlot(flow);
         addDataSlot(detail);
@@ -53,6 +54,8 @@ final class AnchorMenu extends AbstractContainerMenu {
     private void refresh() {
         if (level == null) return;
         var data = ApertureManager.get(level);
+        route.set(0,anchor.channel);route.set(1,anchor.source?1:0);
+        route.set(2,anchor.paused?1:0);route.set(3,anchor.lastTransfer);
         state.set(Controls.state(level, data, anchor));
         actions.set(1 | (anchor.paused ? 2 : 0) | (data.peer(anchor) != null ? 4 : 0)
                 | (anchor.source?8:0) | anchor.mode.ordinal()<<4);
@@ -84,6 +87,9 @@ final class AnchorMenu extends AbstractContainerMenu {
                 && level.mayInteract(p, anchor.wall.pos()) && ApertureManager.get(level).ready(level, anchor);
     }
     @Override public boolean clickMenuButton(Player p, int id) {
+        if(id>=10&&id<=17&&p instanceof ServerPlayer sp&&sp.containerMenu==this&&stillValid(p)&&getCarried().isEmpty()){
+            FactoryLink.edit(sp,anchor,id);revision=anchor.revision;broadcastChanges();return true;
+        }
         if (id < 0 || id >= 3+SupplyMode.values().length || !(p instanceof ServerPlayer sp)
                 || sp.containerMenu!=this || !stillValid(p) || !getCarried().isEmpty()) return false;
         if(id>=3){

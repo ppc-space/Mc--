@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "void_aperture:item/signal",
+    "layer1": "void_aperture:item/real"
+  }
+}

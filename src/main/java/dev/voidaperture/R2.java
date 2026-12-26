@@ -34,6 +34,7 @@ public final class R2 {
     static final RegistryObject<BlockEntityType<MapEntity>> MAP=TYPES.register("star_map",()->BlockEntityType.Builder.of(MapEntity::new,SEEK.get()).build(null));
     static final RegistryObject<net.minecraft.world.inventory.MenuType<R2Vault>> VAULT=VoidAperture.MENUS.register("vault_browser",()->new net.minecraft.world.inventory.MenuType<>(R2Vault::new,net.minecraft.world.flag.FeatureFlags.DEFAULT_FLAGS));
     static final RegistryObject<net.minecraft.world.inventory.MenuType<R2Grid>> GRID=VoidAperture.MENUS.register("virtual_chunk",()->new net.minecraft.world.inventory.MenuType<>(R2Grid::new,net.minecraft.world.flag.FeatureFlags.DEFAULT_FLAGS));
+    static final RegistryObject<net.minecraft.world.inventory.MenuType<FactoryMenu>> FACTORY=VoidAperture.MENUS.register("factory",()->new net.minecraft.world.inventory.MenuType<>(FactoryMenu::new,net.minecraft.world.flag.FeatureFlags.DEFAULT_FLAGS));
     static final class MapEntity extends BlockEntity {
         @Override public net.minecraft.world.phys.AABB getRenderBoundingBox(){return new net.minecraft.world.phys.AABB(worldPosition).expandTowards(0,1.4,0);}
         MapEntity(BlockPos pos,BlockState s){super(MAP.get(),pos,s);}
@@ -47,8 +48,8 @@ public final class R2 {
     public static Item item(String name){return Industry.item(name);}
     public static boolean blackHoleRunning(ServerLevel w){return R2Device.protectedWorld(w);}
     static void register(IEventBus bus){
-        for(String id:("scope virtual latitude notes chart guide plan anti real matrix anchor gap_shard blank prism slice carrier base guidebase freq tab mode signal fluid").split(" ")){
-            VoidAperture.ITEMS.register(id,()->new Item(new Item.Properties().stacksTo(Set.of("scope","guide","mode","tab","signal").contains(id)?1:64)){
+        for(String id:("scope virtual latitude notes chart guide plan anti real matrix anchor gap_shard blank prism slice carrier base guidebase freq tab mode signal startup fluid").split(" ")){
+            VoidAperture.ITEMS.register(id,()->new Item(new Item.Properties().stacksTo(Set.of("scope","guide","mode","tab","signal","startup").contains(id)?1:64)){
                 @Override public boolean isFoil(ItemStack s){return id.equals("virtual")||super.isFoil(s);}
                 @Override public InteractionResultHolder<ItemStack> use(Level w,Player p,InteractionHand hand){
                     var stack=p.getItemInHand(hand);
@@ -81,7 +82,13 @@ public final class R2 {
             VoidAperture.ITEMS.register(prefix+i,()->{
                 Item.Properties props=new Item.Properties();
                 if(tier==Tiers.NETHERITE)props.fireResistant();
-                if(i>=5)return new ArmorItem(armor,ArmorItem.Type.values()[i-5],props);
+                if(i>=5)return new ArmorItem(armor,ArmorItem.Type.values()[i-5],props){
+                    @Override public String getArmorTexture(ItemStack stack, net.minecraft.world.entity.Entity entity,
+                                                           net.minecraft.world.entity.EquipmentSlot slot, String type){
+                        String layer=slot==net.minecraft.world.entity.EquipmentSlot.LEGS?"_2":"_1";
+                        return VoidAperture.ID+":textures/models/armor/"+prefix+layer+".png";
+                    }
+                };
                 return switch(i){
                     case 0->new SwordItem(tier,3,-2.4f,props);
                     case 1->new PickaxeItem(tier,1,-2.8f,props);
@@ -97,10 +104,14 @@ public final class R2 {
     static boolean interact(ServerPlayer p,Surface s,Anchor a,ApertureManager data,ItemStack hand){
         var w=p.serverLevel();
         if(!p.mayBuild()||!w.mayInteract(p,s.pos())||data.locked())return false;
+        if((hand.is(VoidAperture.PORTABLE.get())&&s.face()==Direction.UP&&w.getBlockState(s.pos()).is(IRON.get())&&a==null||
+            hand.is(item("latitude"))&&a!=null&&a.channel==0&&a.peer==null&&!a.natural()&&!a.worm()&&p.getUUID().equals(a.owner)&&!a.stocked())&&!p.isShiftKeyDown()){
+            Gate.note(p,hand.is(item("latitude"))?"消耗经洞与纬图获得星图 · 潜行右击确认":"消耗经洞获得研究笔记 · 潜行右击确认");return true;
+        }
         if(hand.is(VoidAperture.PORTABLE.get())&&s.face()==Direction.UP&&w.getBlockState(s.pos()).is(IRON.get())&&a==null){
             if(!p.isCreative())hand.shrink(1);
             Block.popResource(w,s.pos().above(),new ItemStack(item("notes")));
-        }else if(hand.is(item("latitude"))&&a!=null&&!a.natural()&&!a.worm()&&a.peer==null&&p.getUUID().equals(a.owner)&&!a.stocked()&&data.ready(w,a)){
+        }else if(hand.is(item("latitude"))&&a!=null&&!a.natural()&&!a.worm()&&a.peer==null&&a.channel==0&&p.getUUID().equals(a.owner)&&!a.stocked()&&data.ready(w,a)){
             data.detach(a);
             if(!p.isCreative())hand.shrink(1);
             Block.popResource(w,s.pos().relative(s.face()),new ItemStack(item("chart")));

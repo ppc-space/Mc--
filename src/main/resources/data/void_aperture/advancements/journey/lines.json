@@ -1,0 +1,51 @@
+{
+  "display": {
+    "icon": {
+      "item": "void_aperture:base"
+    },
+    "title": "三线并行",
+    "description": "生产空间稳定基体、频谱导基和相位载体。",
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": false
+  },
+  "criteria": {
+    "base": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "void_aperture:base"
+            ]
+          }
+        ]
+      }
+    },
+    "guidebase": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "void_aperture:guidebase"
+            ]
+          }
+        ]
+      }
+    },
+    "carrier": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "void_aperture:carrier"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "parent": "void_aperture:journey/demand"
+}

@@ -74,6 +74,14 @@ final class HollowLedger extends SavedData {
         setDirty();
         return HollowGate.Result.FOUND;
     }
+    // Scanner receipts use a separate finder namespace, issued only after a genuine discovery.
+    ItemStack scan(UUID player,BlockPos pos){
+        if(!writable()||player==null||visited.stream().noneMatch(f->f.finder().equals(player)))return ItemStack.EMPTY;
+        UUID serial=UUID.randomUUID();
+        var f=new Find(serial,pos.asLong());
+        var result=new ItemStack(HollowContent.MATTER.get());
+        result.setTag(proof(serial,f));visited.add(f);receipts.put(serial,f);setDirty();return result;
+    }
     boolean authentic(ItemStack s) {
         if(!writable() || s.getCount()!=1 || !s.is(HollowContent.MATTER.get()))return false;
         var t=s.getTag();

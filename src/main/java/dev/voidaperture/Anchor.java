@@ -21,7 +21,9 @@ final class Anchor {
     WormTier tier() { return WormTier.of(buffer.getContainerSize()); }
     boolean worm() { return tank != null; }
     boolean stocked() { return !buffer.isEmpty() || worm() && tank.amount() > 0; }
-    UUID link, peer;
+    UUID link, peer, remote;
+    String dimension="";
+    int channel;
     boolean source, paused, broken;
     long revision;
     int lastTransfer; // Live HUD sample, resets on reload/relink.
@@ -100,6 +102,9 @@ final class Anchor {
             t.putUUID("Peer", peer);
             t.putUUID("Link", link);
         }
+        if(channel!=0){
+            t.putInt("FactoryChannel",channel);t.putUUID("FactoryPeer",remote);t.putString("FactoryWorld",dimension);
+        }
         t.putBoolean("Source", source);
         t.putBoolean("Paused", paused);
         t.putBoolean("Broken", broken);
@@ -124,6 +129,10 @@ final class Anchor {
         if (t.hasUUID("Peer")) {
             a.peer = t.getUUID("Peer");
             a.link = t.getUUID("Link");
+        }
+        if(t.contains("FactoryChannel")){
+            a.channel=t.getInt("FactoryChannel");a.remote=t.getUUID("FactoryPeer");a.dimension=t.getString("FactoryWorld");
+            if(a.channel<1||a.channel>3||a.natural()||a.peer!=null||a.worm())throw new IllegalStateException("Invalid factory endpoint");
         }
         a.source = t.getBoolean("Source");
         if(t.contains("PortableKind")){

@@ -453,6 +453,7 @@ public final class OrbitMachine extends SavedData {
             if(s.printed&&s.program.enabled())return s.program.advance(l,s,now,index,available);
             return d.tryAdvance(l,now,s,ARM_ORDER[index],metered,mustMeter,fluidPrice,attached,printedAudit)?1:0;
         });
+        if(now%20==0)for(var s:d.stations.values())if(loaded(l,s.origin)&&R2Orbit.free(l,s))R2Orbit.export(l,s);
         if(now%10==0){
             for(var s:d.stations.values())if(s.ejectMask!=0&&loaded(l,s.origin))eject(l,s);
             d.display.sync(l,d,now);
@@ -700,7 +701,7 @@ public final class OrbitMachine extends SavedData {
     private static void exported(PortKey k,int units){
         if(k.station.printed&&k.station.program.enabled())k.station.program.exported(k.arm,units);
     }
-    private static IItemHandler outputItems(java.util.function.Supplier<PortKey> guarded,ServerLevel level){
+    static IItemHandler outputItems(java.util.function.Supplier<PortKey> guarded,ServerLevel level){
         return new IItemHandler(){
                 public int getSlots(){return 9;}
                 public ItemStack getStackInSlot(int slot){var key=guarded.get();if(key==null||slot<0||slot>=9)return ItemStack.EMPTY;var a=key.station.arms.get(key.arm);var s=a.ledger.sample();return s==null?ItemStack.EMPTY:item(s,Math.max(0,Math.min(s.stackCap(),exportable(key,a)-slot*s.stackCap())));}
@@ -718,7 +719,7 @@ public final class OrbitMachine extends SavedData {
             };
     }
 
-    private static IFluidHandler outputFluids(java.util.function.Supplier<PortKey> guarded,ServerLevel level){
+    static IFluidHandler outputFluids(java.util.function.Supplier<PortKey> guarded,ServerLevel level){
         return new IFluidHandler(){
                 public int getTanks(){return 1;}
                 public FluidStack getFluidInTank(int tank){var key=guarded.get();if(key==null||tank!=0)return FluidStack.EMPTY;var a=key.station.arms.get(key.arm);return fluid(a.ledger.sample(),exportable(key,a));}

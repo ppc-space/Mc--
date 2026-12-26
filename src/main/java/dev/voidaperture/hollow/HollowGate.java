@@ -54,6 +54,9 @@ public final class HollowGate {
         // Initial safe policy: no machine relay in the exploration dimension.
         return level.dimension()!=KEY;
     }
+    public static ItemStack scan(ServerLevel level,UUID owner,BlockPos pos){
+        return level.dimension()==KEY?HollowLedger.get(level).scan(owner,pos):ItemStack.EMPTY;
+    }
     public static boolean isAuthentic(ServerLevel level,ItemStack s){return HollowLedger.get(level).authentic(s);}
     /** Commit only with an already-validated output and the real source stack; not a preview or copy. */
     public static boolean consume(ServerLevel level,ItemStack s,UUID order,Use purpose){

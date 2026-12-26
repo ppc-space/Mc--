@@ -58,7 +58,7 @@ final class Controls {
             var data = ApertureManager.get(p.serverLevel());
             data.samples.remove(p.getUUID());
             if (!data.locked()) data.network.cancel(p);
-            data.selected.remove(p.getUUID());
+            FactoryLink.drafts.remove(p);data.selected.remove(p.getUUID());
             return note(p, "已取消选点");
         }));
     }
@@ -79,7 +79,8 @@ final class Controls {
         Surface s = new Surface(e.getPos(), e.getHitVec().getDirection());
         var data = ApertureManager.get(level);
         Anchor a = data.at(s);
-        if(hand.is(R2.item("signal"))&&s.equals(Surface.aim(p))&&R2Orbit.use(p,s.pos(),hand)){
+        if((hand.is(R2.item("signal"))||hand.is(R2.item("startup")))&&s.equals(Surface.aim(p))&&
+            (hand.is(R2.item("startup"))||hand.hasTag()&&hand.getTag().contains("Source")?R2Orbit.use(p,s.pos(),hand):FactoryBeacon.use(p,s,hand))){
             e.setCanceled(true);e.setCancellationResult(InteractionResult.CONSUME);return;
         }
         if((hand.is(R2.item("latitude"))||hand.is(R2.item("tab"))||hand.is(PORTABLE.get()))&&s.equals(Surface.aim(p))&&R2.interact(p,s,a,data,hand)){
@@ -164,6 +165,7 @@ final class Controls {
         if (data.locked()) return note(p, "锚点数据已锁定，请检查存档");
         if (p.isSpectator() || !p.isAlive() || !p.mayBuild() || a == null || a.natural() || !data.ready(level, a) || !level.mayInteract(p, a.wall.pos())) return note(p, "请对准有效锚点");
         if (a.worm()) return op.equals("mode")?note(p,"升级虫洞使用独立的物品和流体通道"):Wormholes.execute(p, a, op);
+        if(a.channel!=0&&!op.equals("open")&&!op.equals("status"))return note(p,"请在工业连接栏暂停或解绑");
         Anchor b = data.peer(a);
         switch (op) {
             case "open" -> {
@@ -184,7 +186,7 @@ final class Controls {
                     return note(p, "已选发送端，前往接收端再点配对。/va cancel 取消");
                 }
                 Anchor source = data.find(first);
-                if (!data.ready(level, source) || source == a || source.worm() || source.peer != null || !level.mayInteract(p, source.wall.pos()) || source.wall.pos().distSqr(a.wall.pos()) > Rules.RANGE * Rules.RANGE)
+                if (!data.ready(level, source) || source == a || source.channel!=0 || source.worm() || source.peer != null || !level.mayInteract(p, source.wall.pos()) || source.wall.pos().distSqr(a.wall.pos()) > Rules.RANGE * Rules.RANGE)
                     return note(p, "配对失败：同维 256 格内、两端需加载、不同且空闲");
                 if(!a.mode.compatible(source.mode)){
                     data.selected.put(p.getUUID(),first);

@@ -31,8 +31,10 @@ record Surface(BlockPos pos, Direction face) {
         return mountable(level,false);
     }
     boolean mountable(ServerLevel level,boolean portable) {
-        if (!MachineBoundary.permits(level,pos) || !loaded(level) || !level.getWorldBorder().isWithinBounds(pos)) return false;
+        if (!loaded(level) || !level.getWorldBorder().isWithinBounds(pos)) return false;
         var state = level.getBlockState(pos);
+        if(!MachineBoundary.permits(level,pos)&&!(portable&&level.dimension()==dev.voidaperture.hollow.HollowGate.KEY
+             &&(state.getBlock() instanceof R2Device.Housing||state.is(R2.IRON.get())||state.is(net.minecraft.world.level.block.Blocks.BARREL)||state.is(net.minecraft.world.level.block.Blocks.CHEST))))return false;
         if (dev.voidaperture.projection.ProjectionRules.isImage(state)) return false;
         return state.getFluidState().isEmpty() && (state.isCollisionShapeFullBlock(level, pos)
                 || portable && state.is(net.minecraft.world.level.block.Blocks.CHEST));

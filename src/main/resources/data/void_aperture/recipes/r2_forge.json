@@ -9,6 +9,9 @@
     },
     {
       "item": "minecraft:blast_furnace"
+    },
+    {
+      "item": "void_aperture:prism"
     }
   ],
   "result": {

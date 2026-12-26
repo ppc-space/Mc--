@@ -1,0 +1,27 @@
+{
+  "display": {
+    "icon": {
+      "item": "void_aperture:prism"
+    },
+    "title": "索求",
+    "description": "把锁光井产出的棱镜送入后续工业。",
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": false
+  },
+  "criteria": {
+    "prism": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "void_aperture:prism"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "parent": "void_aperture:journey/light"
+}

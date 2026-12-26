@@ -9,6 +9,15 @@
     },
     {
       "item": "minecraft:comparator"
+    },
+    {
+      "item": "void_aperture:carrier"
+    },
+    {
+      "item": "void_aperture:slice"
+    },
+    {
+      "item": "void_aperture:prism"
     }
   ],
   "result": {

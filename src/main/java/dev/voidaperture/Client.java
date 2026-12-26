@@ -19,6 +19,7 @@ public final class Client {
         e.enqueueWork(() -> {
             CompassClient.register();
             MenuScreens.register(R2.VAULT.get(),R2VaultScreen::new);
+            MenuScreens.register(R2.FACTORY.get(),FactoryScreen::new);
             MenuScreens.register(R2.GRID.get(),R2Screen::new);
             net.minecraft.client.renderer.blockentity.BlockEntityRenderers.register(R2.MAP.get(),ctx->new R2Renderer());
             net.minecraft.client.renderer.blockentity.BlockEntityRenderers.register(R2.TYPE.get(),ctx->new R2Renderer());
@@ -37,7 +38,7 @@ public final class Client {
         private final Button[] actions = new Button[3+SupplyMode.values().length];
         BufferScreen(AnchorMenu menu, Inventory inventory, Component title) {
             super(menu, inventory, title);
-            imageHeight = 182;
+            imageHeight = 221;
             inventoryLabelY = 88;
         }
         @Override protected void init() {
@@ -48,6 +49,12 @@ public final class Client {
                 actions[i] = addRenderableWidget(dev.voidaperture.DaylightButton.make(Component.literal(text),
                         btn -> minecraft.gameMode.handleInventoryButtonClick(menu.containerId, action))
                         .bounds(leftPos + 73 + i * 32, topPos + 3, 31, 15).build());
+            }
+            for(int i=0;i<8;i++){
+                int action=10+i;
+                addRenderableWidget(DaylightButton.make(Component.literal(new String[]{"供能","物品","统储","接收","确认","停/开","换向","解绑"}[i]),
+                    btn->minecraft.gameMode.handleInventoryButtonClick(menu.containerId,action))
+                    .bounds(leftPos+5+i%4*42,topPos+181+i/4*18,40,16).build());
             }
             for(var mode:SupplyMode.values()){
                 if(!mode.freight())continue;
@@ -62,8 +69,8 @@ public final class Client {
             g.drawString(font,playerInventoryTitle,inventoryLabelX,inventoryLabelY,ConsolePalette.MUTED,false);
         }
         @Override protected void renderBg(GuiGraphics g, float partial, int x, int y) {
-            g.fill(leftPos,topPos,leftPos+176,topPos+182,ConsolePalette.EDGE);
-            g.fill(leftPos+1,topPos+1,leftPos+175,topPos+181,ConsolePalette.PANEL);
+            g.fill(leftPos,topPos,leftPos+176,topPos+221,ConsolePalette.EDGE);
+            g.fill(leftPos+1,topPos+1,leftPos+175,topPos+220,ConsolePalette.PANEL);
             g.fill(leftPos+2,topPos+19,leftPos+174,topPos+37,ConsolePalette.HEADER);
             if(!menu.mode().freight()){
                 String caption=menu.mode()==SupplyMode.POWER?"折跃能传输 · 发电或储能":"按订单供料 · 每秒最多 8 件";
@@ -73,6 +80,11 @@ public final class Client {
                 int sx=leftPos+slot.x,sy=topPos+slot.y;
                 g.fill(sx-1,sy-1,sx+17,sy+17,ConsolePalette.LINE);
                 g.fill(sx,sy,sx+16,sy+16,ConsolePalette.HEADER);
+            }
+            if(menu.route.get(0)>0){
+                g.drawString(font,"工业线路 · "+FactoryLink.LABEL[menu.route.get(0)]+(menu.route.get(1)>0?" → 发送":" ← 接收"),leftPos+8,topPos+40,ConsolePalette.CYAN,false);
+                g.drawString(font,menu.route.get(2)>0?"已暂停 · 可换向或解绑":"已配对 · 下方管理线路",leftPos+8,topPos+53,ConsolePalette.TEXT,false);
+                return;
             }
             int state=menu.state();
             sprite(g,Controls.TEXTURES[state],leftPos+8,topPos+40,8,8);

@@ -1,0 +1,190 @@
+package dev.voidaperture;
+
+import dev.voidaperture.hollow.HollowGate;
+import net.minecraft.core.*;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.*;
+import net.minecraft.world.item.*;
+import net.minecraft.world.level.block.*;
+import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraftforge.common.ForgeHooks;
+import java.util.*;
+
+final class Production {
+    static final net.minecraft.tags.TagKey<Item> EXCLUDED=net.minecraft.tags.ItemTags.create(net.minecraft.resources.ResourceLocation.parse("void_aperture:parallel_excluded"));
+    static final int[] SIZE={1,2,6,18},TIME={100,70,60,50};
+    static final String[] PORT={"自动","进料","出料","副产","供能","光口","关闭"};
+    final R2Device d;
+    Production(R2Device d){this.d=d;}
+    Direction front=Direction.SOUTH;
+    UUID owner;
+    int[] ports=new int[6];
+    ItemStack rule=ItemStack.EMPTY;
+    int batch,red,keep,filter,round;
+    boolean paused,continuous,done,legacy,beam=true,scan,donate,absorbing,ignited,protect=true,reserveFuel,force;
+    long deliveries,revision;
+    String flow="暂无传输";
+    long flowTime;
+    BlockPos fault;
+    final ItemStack[] locks={ItemStack.EMPTY,ItemStack.EMPTY,ItemStack.EMPTY};
+    void save(CompoundTag root){
+        CompoundTag t=new CompoundTag();root.put("Factory",t);
+        if(!rule.isEmpty())t.put("FilterItem",rule.save(new CompoundTag()));
+        if(owner!=null)t.putUUID("Owner",owner);
+        t.putInt("Front",front.ordinal());t.putIntArray("Faces",ports);
+        t.putInt("Batch",batch);t.putInt("Red",red);t.putInt("Keep",keep);t.putInt("Filter",filter);
+        t.putLong("Runs",deliveries);
+        t.putBoolean("Pause",paused);t.putBoolean("Repeat",continuous);t.putBoolean("Done",done);
+        t.putBoolean("Beam",beam);t.putBoolean("Scan",scan);t.putBoolean("Offer",donate);
+        t.putBoolean("Ignited",ignited);t.putBoolean("Protect",protect);t.putBoolean("Reserve",reserveFuel);
+        t.putBoolean("Legacy",legacy);t.putBoolean("Absorb",absorbing);
+        for(int i=0;i<3;i++)if(!locks[i].isEmpty())t.put("Input"+i,locks[i].save(new CompoundTag()));
+    }
+    void load(CompoundTag root){
+        if(!root.contains("Factory")){continuous=true;return;}
+        var t=root.getCompound("Factory");
+        rule=ItemStack.of(t.getCompound("FilterItem"));
+        owner=t.hasUUID("Owner")?t.getUUID("Owner"):null;
+        front=Direction.from3DDataValue(t.getInt("Front"));
+        if(!front.getAxis().isHorizontal())front=Direction.SOUTH;
+        var a=t.getIntArray("Faces");if(a.length==6)for(int i=0;i<6;i++)ports[i]=Math.floorMod(a[i],7);
+        batch=Math.max(0,Math.min(18,t.getInt("Batch")));red=Math.floorMod(t.getInt("Red"),3);
+        keep=Math.max(0,Math.min(64,t.getInt("Keep")));filter=Math.floorMod(t.getInt("Filter"),3);
+        deliveries=t.getLong("Runs");paused=t.getBoolean("Pause");continuous=t.getBoolean("Repeat");done=t.getBoolean("Done");
+        beam=t.getBoolean("Beam");scan=t.getBoolean("Scan");donate=t.getBoolean("Offer");
+        ignited=t.getBoolean("Ignited");protect=t.getBoolean("Protect");reserveFuel=t.getBoolean("Reserve");
+        legacy=t.getBoolean("Legacy");absorbing=t.getBoolean("Absorb");
+        for(int i=0;i<3;i++)locks[i]=ItemStack.of(t.getCompound("Input"+i));
+    }
+    boolean allowed(R2Device b){return Objects.equals(owner,b.line.owner);}
+    boolean edit(ServerPlayer p){return owner==null||p.getUUID().equals(owner)||p.hasPermissions(2);}
+    boolean redstoneOK(ServerLevel w){return red==1||w.hasNeighborSignal(d.getBlockPos())==(red==2);}
+    boolean framed(){return !d.id().startsWith("energy")&&!Set.of("harvester","merge","vault","depot","modified_case").contains(d.id());}
+    int mode(Direction f){
+        int explicit=ports[f.ordinal()];if(explicit!=0)return explicit;
+        if(f==Direction.DOWN)return 4;
+        if(f==front.getOpposite())return 1;
+        if(f==front.getClockWise())return 2;
+        if(f==front.getCounterClockWise()&&Set.of("well","spectrum").contains(d.id()))return 5;
+        return 0;
+    }
+    boolean powerFace(Direction side){return mode(side)==4||ports[side.ordinal()]==0&&(!framed()||d.producer()&&side!=Direction.UP);}
+    boolean sample(ItemStack v){return !v.hasTag()&&v.getItem() instanceof BlockItem&&v.is(net.minecraftforge.common.Tags.Items.ORES)
+        &&!v.is(EXCLUDED);}
+    boolean output(int i){return i>=7||i>=5&&d.id().equals("parallel");}
+    boolean locked(int i){return d.id().equals("parallel")?i<4&&!d.job.isEmpty():i<3&&!locks[i].isEmpty();}
+    boolean accept(int i,ItemStack v){
+        if(i<0||i>3||v.isEmpty())return false;
+        if(locked(i))return false;
+        if(d.id().equals("parallel"))return sample(v);
+        if(d.id().equals("abyss")&&i==1)return v.is(Items.NETHER_STAR);
+        if(d.producer())return i==0&&!d.id().equals("harvester")&&(d.id().equals("polar")&&v.is(R2.item("freq"))||ForgeHooks.getBurnTime(v,RecipeType.SMELTING)>=200);
+        var r=recipe();return r!=null&&i<r.inputs().size()&&v.is(R2.item(r.inputs().get(i)));
+    }
+    static final R2Device.Work SCAN=new R2Device.Work("raw_refraction",1200,24000,List.of("guidebase"));
+    R2Device.Work recipe(){
+        if(scan&&d.id().equals("spectrum"))return SCAN;
+        return R2Device.WORK.get(d.id().startsWith("energy")&&d.id().endsWith("2")?"basic":d.id());
+    }
+    int price(){
+        var r=recipe();return d.id().startsWith("energy")&&r!=null?R2Device.COST[d.tier()]:r==null?0:r.price();
+    }
+    int count(){return batch>0?batch:legacy||!d.id().startsWith("energy")?1:Math.max(1,Math.min(SIZE[d.tier()],d.getItem(0).getCount()));}
+    int duration(){
+        var r=recipe();
+        if(d.id().equals("parallel"))return 1200;
+        if(r==null)return 0;
+        if(!d.id().startsWith("energy")||legacy)return r.ticks();
+        int n=SIZE[d.tier()];return (TIME[d.tier()]*count()+n-1)/n;
+    }
+    void clear(){
+        Arrays.fill(locks,ItemStack.EMPTY);d.progress=0;batch=0;legacy=false;force=false;d.setChanged();
+    }
+    void finish(){
+        deliveries++;done=!continuous;clear();d.status="本批已完成";
+        if(d.getLevel() instanceof ServerLevel w)Journey.deliver(w,d);
+    }
+    String extra(){return switch(d.id()){case "grow"->"carrier";case "forge"->"base";case "kettle"->"guidebase";default->null;};}
+    void process(ServerLevel w){
+        var r=recipe();String k=d.id();fault=null;
+        if(r==null){d.status="在线";return;}
+        if(Set.of("logic","spectrum","anneal").contains(k)&&w.dimension()!=HollowGate.KEY){d.status="仅限折光空腔";return;}
+        int qty=count();
+        for(int i=0;i<r.inputs().size();i++){
+            ItemStack v=d.getItem(i);
+            if(!v.is(R2.item(r.inputs().get(i)))||v.getCount()<qty||locked(i)&&!ItemStack.isSameItemSameTags(v,locks[i])){
+                d.status="检查第 "+(i+1)+" 格 · "+r.inputs().get(i);return;
+            }
+        }
+        boolean surveying=scan&&k.equals("spectrum");
+        if(surveying&&!d.getItem(7).isEmpty()){d.status="取走扫描副产物";return;}
+        Item result=R2.item(r.output());
+        if(!d.room(8,result)||d.getItem(8).getCount()+qty>result.getMaxStackSize()){d.status="主产物槽已满";return;}
+        if(extra()!=null&&!d.room(7,R2.item(extra()))){d.status="副产物槽已满";return;}
+        if(k.equals("anneal")&&!HollowGate.isAuthentic(w,d.getItem(1))){d.status="间隙物质缺少有效来源";return;}
+        if(d.energy<price()){d.status="缺能 · 保留进度";return;}
+        if(k.equals("spectrum")&&!signal(w,true))return;
+        if(k.equals("anneal")&&w.hasNeighborSignal(d.getBlockPos())&&red==1){
+            if(!force){d.status="应力扰动 · 移除红石或强行退火";return;}
+            if(!HollowGate.consume(w,d.getItem(1),UUID.randomUUID(),HollowGate.Use.ORBIT_HEART))return;
+            d.getItem(0).shrink(1);d.getItem(2).shrink(1);clear();paused=true;d.status="应力过载 · 原料损毁";return;
+        }
+        if(batch==0){
+            batch=qty;
+            for(int i=0;i<r.inputs().size();i++)locks[i]=d.getItem(i).copyWithCount(qty);
+        }
+        d.status=scan?"扫描中":"运行";d.rate=-price();d.energy-=price();d.setChanged();
+        if(++d.progress<duration())return;
+        if(k.equals("anneal")&&!HollowGate.consume(w,d.getItem(1),UUID.randomUUID(),HollowGate.Use.ORBIT_HEART)){
+            clear();d.status="凭证已使用";return;
+        }
+        for(int i=0;i<r.inputs().size();i++)if(!k.equals("anneal")||i!=1)d.getItem(i).shrink(qty);
+        for(int i=0;i<qty;i++)d.output(8,result);
+        if(extra()!=null)d.output(7,R2.item(extra()));
+        if(surveying){
+            var matter=HollowGate.scan(w,owner,d.getBlockPos());
+            d.setItem(7,matter.isEmpty()?new ItemStack(Items.DIAMOND):matter);
+        }
+        if(k.equals("abyss"))ignited=true;
+        finish();
+    }
+    boolean signal(ServerLevel w,boolean spend){
+        d.status="光口未连接 · 同高直线 32 格";fault=null;
+        for(Direction dir:Direction.Plane.HORIZONTAL)if(mode(dir)==5){
+            for(int i=1;i<=32;i++){
+                var q=d.getBlockPos().relative(dir,i);
+                if(!w.isLoaded(q)){d.status="光路区块未加载";fault=q;break;}
+                if(w.getBlockEntity(q) instanceof R2Device src&&src.id().equals("well")){
+                    fault=q;
+                    if(src.line.mode(dir.getOpposite())!=5||!src.line.beam){d.status="光井端口未相向或关闭";break;}
+                    if(!src.formed||src.line.paused||src.energy<20){d.status="检查锁光井结构与供电";break;}
+                    if(spend){
+                        src.energy-=20;src.setChanged();
+                        if(w.getGameTime()%5==0)for(int j=1;j<i;j++){
+                            var p=d.getBlockPos().relative(dir,j);
+                            w.sendParticles(net.minecraft.core.particles.ParticleTypes.END_ROD,p.getX()+.5,p.getY()+.6,p.getZ()+.5,1,0,0,0,0);
+                        }
+                    }
+                    fault=null;return true;
+                }
+                var state=w.getBlockState(q);
+                if(i==1&&state.is(R2.IRON.get()))continue;
+                if(i>1&&state.is(R2.IRON.get())&&i<32&&w.isLoaded(q.relative(dir))&&w.getBlockEntity(q.relative(dir)) instanceof R2Device well&&well.id().equals("well"))continue;
+                if(!state.isAir()&&!state.is(net.minecraftforge.common.Tags.Blocks.GLASS)&&!state.is(net.minecraftforge.common.Tags.Blocks.GLASS_PANES)){
+                    fault=q;d.status="光路遮挡 "+q.toShortString();break;
+                }
+            }
+        }
+        return false;
+    }
+    void maintain(){
+        if(!protect){d.status="保护已关";return;}
+        if(d.energy<2000){d.status="保护中断 · 需要 2 LE/t";return;}
+        d.energy-=2000;d.rate=-2000;d.status=d.energy>=1200000?"可入场 · 保护维持":"保护中 · 储备不足 30 秒";d.setChanged();
+    }
+    static R2Device protection(ServerLevel w){
+        return R2Device.ACTIVE.stream().filter(d->!d.isRemoved()&&d.formed&&d.line.protect&&!d.line.paused&&d.getLevel() instanceof ServerLevel l
+            &&l.getServer()==w.getServer()&&l.isLoaded(d.getBlockPos())&&l.isPositionEntityTicking(d.getBlockPos()))
+            .max(Comparator.comparingInt(d->d.energy)).orElse(null);
+    }
+}

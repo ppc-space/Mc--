@@ -9,6 +9,9 @@
     },
     {
       "item": "minecraft:diamond"
+    },
+    {
+      "item": "void_aperture:prism"
     }
   ],
   "result": {

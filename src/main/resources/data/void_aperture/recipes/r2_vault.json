@@ -9,6 +9,9 @@
     },
     {
       "item": "minecraft:ender_chest"
+    },
+    {
+      "item": "void_aperture:prism"
     }
   ],
   "result": {

@@ -1,0 +1,27 @@
+{
+  "display": {
+    "icon": {
+      "item": "void_aperture:raw_refraction"
+    },
+    "title": "模仿",
+    "description": "找到暗淡碑和折光晶体，八分钟内返回。物资舱有蓝图。",
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": false
+  },
+  "criteria": {
+    "raw_refraction": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "void_aperture:raw_refraction"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "parent": "void_aperture:journey/seek"
+}

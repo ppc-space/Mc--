@@ -1,6 +1,12 @@
 {
-  "parent": "minecraft:block/cube_all",
+  "parent": "minecraft:block/cube",
   "textures": {
-    "all": "void_aperture:block/anneal"
+    "particle": "void_aperture:block/anneal",
+    "north": "void_aperture:block/anneal",
+    "south": "void_aperture:block/anneal",
+    "up": "void_aperture:block/r61/anneal_top",
+    "down": "void_aperture:block/r61/base",
+    "east": "void_aperture:block/r61/anneal_side",
+    "west": "void_aperture:block/r61/anneal_side"
   }
 }

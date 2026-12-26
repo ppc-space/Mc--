@@ -9,6 +9,15 @@
     },
     {
       "item": "minecraft:nether_star"
+    },
+    {
+      "item": "void_aperture:base"
+    },
+    {
+      "item": "void_aperture:carrier"
+    },
+    {
+      "item": "void_aperture:guidebase"
     }
   ],
   "result": {

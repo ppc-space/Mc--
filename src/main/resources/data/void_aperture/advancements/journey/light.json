@@ -1,0 +1,27 @@
+{
+  "display": {
+    "icon": {
+      "item": "void_aperture:blank"
+    },
+    "title": "折光",
+    "description": "拾光机紧贴发光方块，给基础机器供电，投入玻璃。",
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": false
+  },
+  "criteria": {
+    "blank": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "void_aperture:blank"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "parent": "void_aperture:journey/copy"
+}

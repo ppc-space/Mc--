@@ -9,6 +9,9 @@
     },
     {
       "item": "minecraft:repeater"
+    },
+    {
+      "item": "void_aperture:prism"
     }
   ],
   "result": {

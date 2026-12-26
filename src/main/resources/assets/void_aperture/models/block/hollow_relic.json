@@ -1,6 +1,12 @@
 {
-  "parent": "minecraft:block/cube_all",
+  "parent": "minecraft:block/cube",
   "textures": {
-    "all": "void_aperture:block/hollow_relic"
+    "particle": "void_aperture:block/hollow_relic",
+    "north": "void_aperture:block/hollow_relic",
+    "south": "void_aperture:block/hollow_relic",
+    "up": "void_aperture:block/r61/hollow_relic_top",
+    "down": "void_aperture:block/r61/base",
+    "east": "void_aperture:block/r61/hollow_relic_side",
+    "west": "void_aperture:block/r61/hollow_relic_side"
   }
 }

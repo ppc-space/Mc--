@@ -117,6 +117,9 @@ public final class R2Tests {
     h.runAfterDelay(23,()->{
         h.assertTrue(target.getItem(0).getCount()==8,"default isolation");
         black.setItem(1,new ItemStack(Items.NETHER_STAR));
+        black.line.absorbing=true;
+        h.assertTrue(!target.line.donate,"donation defaults off");
+        target.line.donate=true;
         h.runAfterDelay(24,()->{
             black.setItem(1,ItemStack.EMPTY);
             h.assertTrue(target.getItem(0).getCount()<8,"opt in absorption");
@@ -125,5 +128,123 @@ public final class R2Tests {
             h.succeed();
         });
     });
+ }
+
+ @GameTest(template="va_empty",timeoutTicks=120)
+ public static void batches(GameTestHelper h){
+    var pos=new BlockPos(3,2,3);h.setBlock(pos,Block.byItem(R2.item("energy32")));
+    var d=(R2Device)h.getBlockEntity(pos);d.setItem(0,new ItemStack(Items.GLASS,19));
+    var w=h.getLevel();
+    for(int i=0;i<20;i++){d.energy=18000;d.work(w);}
+    var state=d.saveWithoutMetadata();d.load(state);
+    d.work(w);h.assertTrue(d.progress==20&&d.line.locked(0),"power loss + reload");
+    d.setItem(8,new ItemStack(R2.item("blank"),47));d.energy=18000;d.work(w);
+    h.assertTrue(d.energy==18000&&d.progress==20,"reject partial batch");
+    d.setItem(8,ItemStack.EMPTY);
+    for(int i=0;i<30;i++){d.energy=18000;d.work(w);}
+    h.assertTrue(d.getItem(8).getCount()==18&&d.line.done&&d.line.duration()==3,"18 output + tail");
+    h.succeed();
+ }
+ @GameTest(template="va_empty",timeoutTicks=100)
+ public static void transport(GameTestHelper h){
+    var p=new BlockPos(2,2,3);h.setBlock(p,Block.byItem(R2.item("energy02")));
+    h.setBlock(p.east(),Blocks.BARREL);
+    var d=(R2Device)h.getBlockEntity(p);
+    var c=(net.minecraft.world.level.block.entity.BarrelBlockEntity)h.getBlockEntity(p.east());
+    d.setItem(8,new ItemStack(R2.item("blank"),8));d.line.keep=5;d.formed=true;
+    d.line.rule=new ItemStack(Items.DIAMOND);
+    h.assertTrue(FactoryIO.move(h.getLevel(),d,c,2,false)==0,"item filter");
+    d.line.rule=ItemStack.EMPTY;
+    h.assertTrue(FactoryIO.move(h.getLevel(),d,c,2,true)==3&&c.isEmpty(),"dry run");
+    FactoryIO.move(h.getLevel(),d,c,2,false);FactoryIO.move(h.getLevel(),d,c,2,false);
+    h.assertTrue(c.getItem(0).getCount()==3&&d.getItem(8).getCount()==5,"conservation");
+    h.succeed();
+ }
+ @GameTest(template="va_empty",timeoutTicks=120)
+ public static void beam(GameTestHelper h){
+    var p=new BlockPos(2,2,3);var q=p.east(4);
+    h.setBlock(p,Block.byItem(R2.item("spectrum")));h.setBlock(q,Block.byItem(R2.item("well")));
+    for(var f:net.minecraft.core.Direction.Plane.HORIZONTAL){h.setBlock(p.relative(f),R2.IRON.get());h.setBlock(q.relative(f),R2.IRON.get());}
+    var star=(R2Device)h.getBlockEntity(p);var well=(R2Device)h.getBlockEntity(q);
+    well.line.front=net.minecraft.core.Direction.NORTH;well.formed=true;well.energy=40;
+    var w=h.getLevel();h.setBlock(p.east(2),Blocks.STONE);
+    h.assertTrue(!star.line.signal(w,true)&&well.energy==40,"blocked");
+    h.setBlock(p.east(2),Blocks.GLASS);
+    h.assertTrue(star.line.signal(w,true)&&well.energy==20,"transparent");
+    h.succeed();
+ }
+ @GameTest(template="va_empty",timeoutTicks=60)
+ public static void shield(GameTestHelper h){
+    var p=new BlockPos(3,2,3);h.setBlock(p,Block.byItem(R2.item("abyss")));
+    var d=(R2Device)h.getBlockEntity(p);d.energy=4800000;d.setItem(0,new ItemStack(R2.item("anti")));
+    for(int i=0;i<200;i++)d.work(h.getLevel());
+    h.assertTrue(d.line.ignited&&d.energy==1200000,"ignition");
+    d.line.maintain();h.assertTrue(d.energy==1198000,"maintenance");
+    d.load(d.saveWithoutMetadata());h.assertTrue(d.line.ignited,"preserved");
+    h.succeed();
+ }
+
+ @GameTest(template="va_empty",timeoutTicks=160)
+ public static void interdimensional(GameTestHelper h){
+    var w=h.getLevel();var target=w.getServer().getLevel(dev.voidaperture.hollow.HollowGate.KEY);
+    var depot=new BlockPos(3,3,3);
+    h.setBlock(depot,Block.byItem(R2.item("energy01")));
+    var origin=(R2Device)h.getBlockEntity(depot);
+    var q=new BlockPos(72,162,72);target.getChunkAt(q);
+    var old=target.getBlockState(q);
+    h.assertTrue(old.isAir(),"test position must be empty");
+    target.setBlockAndUpdate(q,Block.byItem(R2.item("energy02")).defaultBlockState());
+    var dst=(R2Device)target.getBlockEntity(q);
+    var side=net.minecraft.core.Direction.NORTH;var owner=java.util.UUID.randomUUID();
+    var a=Anchor.create(w,new Surface(origin.getBlockPos(),side),owner,Rules.Roll.RANDOM);
+    var b=Anchor.create(target,new Surface(q,side),owner,Rules.Roll.RANDOM);
+    var m=ApertureManager.get(w);var n=ApertureManager.get(target);
+    m.add(a);n.add(b);
+    try{
+        var first=new FactoryLink.End(w,a);var second=new FactoryLink.End(target,b);
+        h.assertTrue(FactoryLink.compatible(first,second,1)&&b.valid(target),"hollow endpoint");
+        FactoryLink.set(first,second,1,true);FactoryLink.set(second,first,1,false);
+        h.assertTrue(Anchor.read(a.save()).remote.equals(b.id),"persist remote");
+        origin.energy=20000;origin.share(w);
+        h.assertTrue(origin.energy==0&&dst.energy==20000,"milli LE conservation");
+        b.paused=true;origin.energy=9000;origin.share(w);
+        h.assertTrue(origin.energy==9000&&dst.energy==20000,"pause");
+    }finally{m.detach(a);n.detach(b);target.setBlockAndUpdate(q,old);}
+    h.succeed();
+ }
+ @GameTest(template="va_empty",timeoutTicks=80)
+ public static void startup(GameTestHelper h){
+    var w=h.getLevel();var p=new BlockPos(3,2,3);
+    h.assertTrue(w.getRecipeManager().byKey(net.minecraft.resources.ResourceLocation.parse("void_aperture:r2_startup")).isPresent(),"permit");
+    h.setBlock(p,Block.byItem(R2.item("polar")));
+    var d=(R2Device)h.getBlockEntity(p);
+    d.setItem(0,new ItemStack(R2.item("freq")));d.generate(w);
+    h.assertTrue(d.energy==8000&&d.burn+d.energy==1600000,"freq total");
+    var state=d.saveWithoutMetadata();d.load(state);
+    h.assertTrue(d.burn==1592000,"fuel persistence");
+    h.succeed();
+ }
+
+ @GameTest(template="va_empty",timeoutTicks=100)
+ public static void sharedPanel(GameTestHelper h){
+    var p=new BlockPos(3,2,3);
+    h.setBlock(p,Block.byItem(R2.item("well")));h.setBlock(p.east(2),Block.byItem(R2.item("grow")));
+    for(var side:net.minecraft.core.Direction.Plane.HORIZONTAL){
+        h.setBlock(p.relative(side),R2.IRON.get());h.setBlock(p.east(2).relative(side),R2.IRON.get());
+    }
+    var a=(R2Device)h.getBlockEntity(p);
+    h.assertTrue(FactoryIO.core(h.getLevel(),a.getBlockPos().east())==null,"shared frame rejected");
+    h.assertTrue(FactoryIO.core(h.getLevel(),a.getBlockPos().west())==a,"independent frame");
+    h.succeed();
+ }
+ @GameTest(template="va_empty",timeoutTicks=100)
+ public static void lockedBatch(GameTestHelper h){
+    var p=new BlockPos(2,2,3);h.setBlock(p,Block.byItem(R2.item("grow")));
+    var d=(R2Device)h.getBlockEntity(p);d.energy=120000;
+    d.setItem(0,new ItemStack(R2.item("raw_refraction")));d.setItem(7,new ItemStack(R2.item("carrier"),64));
+    d.work(h.getLevel());h.assertTrue(d.progress==0&&d.energy==120000,"secondary full");
+    d.setItem(7,ItemStack.EMPTY);d.work(h.getLevel());d.getItem(0).getOrCreateTag().putBoolean("Changed",true);
+    d.work(h.getLevel());h.assertTrue(d.progress==1&&d.energy==118000,"input identity locked");
+    h.succeed();
  }
 }

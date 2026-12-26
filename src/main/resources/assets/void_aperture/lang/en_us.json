@@ -1,4 +1,5 @@
 {
+  "item.void_aperture.startup": "Array Ignition Permit",
   "block.void_aperture.warp_crown": "Orbital Antenna",
   "block.void_aperture.warp_focus": "Gravity Focuser",
   "block.void_aperture.warp_prism": "Phase Prism",

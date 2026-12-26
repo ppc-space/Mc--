@@ -1,6 +1,12 @@
 {
-  "parent": "minecraft:block/cube_all",
+  "parent": "minecraft:block/cube",
   "textures": {
-    "all": "void_aperture:block/vault_lit"
+    "particle": "void_aperture:block/vault_lit",
+    "north": "void_aperture:block/vault_lit",
+    "south": "void_aperture:block/vault_lit",
+    "up": "void_aperture:block/r61/vault_top",
+    "down": "void_aperture:block/r61/base",
+    "east": "void_aperture:block/r61/vault_side",
+    "west": "void_aperture:block/r61/vault_side"
   }
 }

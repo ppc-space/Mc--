@@ -1,6 +1,12 @@
 {
-  "parent": "minecraft:block/cube_all",
+  "parent": "minecraft:block/cube",
   "textures": {
-    "all": "void_aperture:block/modified_case"
+    "particle": "void_aperture:block/modified_case",
+    "north": "void_aperture:block/modified_case",
+    "south": "void_aperture:block/modified_case",
+    "up": "void_aperture:block/r61/modified_case_top",
+    "down": "void_aperture:block/r61/base",
+    "east": "void_aperture:block/r61/modified_case_side",
+    "west": "void_aperture:block/r61/modified_case_side"
   }
 }
