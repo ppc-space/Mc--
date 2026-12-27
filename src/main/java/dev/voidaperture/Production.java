@@ -104,7 +104,8 @@ final class Production {
         deliveries++;done=!continuous;clear();d.status="本批已完成";
         if(d.getLevel() instanceof ServerLevel w)Journey.deliver(w,d);
     }
-    String extra(){return switch(d.id()){case "grow"->"carrier";case "forge"->"base";case "kettle"->"guidebase";default->null;};}
+    String extra(){return extra(d.id());}
+    static String extra(String machine){return switch(machine){case "grow"->"carrier";case "forge"->"base";case "kettle"->"guidebase";default->null;};}
     void process(ServerLevel w){
         var r=recipe();String k=d.id();fault=null;
         if(r==null){d.status="在线";return;}

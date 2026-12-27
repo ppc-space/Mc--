@@ -70,12 +70,6 @@ public final class VoidApertureJei implements IModPlugin {
             registration.addItemStackInfo(new ItemStack(Industry.item("fold_generator")),
                 Component.literal("折能燃料芯片每片 400 点，每刻向相邻储能设备输送最多 8 点。"));
         }
-        var basic=dev.voidaperture.projection.ProjectionModule.basicIngredientItems();
-        var rows=new ArrayList<Component>();
-        rows.add(tr("basic_projector_recipe"));
-        for(int slot=0;slot<9;slot+=3)rows.add(tr("recipe_row",new ItemStack(basic.get(slot)).getHoverName(),
-                new ItemStack(basic.get(slot+1)).getHoverName(),new ItemStack(basic.get(slot+2)).getHoverName()));
-        registration.addItemStackInfo(new ItemStack(dev.voidaperture.projection.ProjectionModule.MACHINE.get()), rows.toArray(Component[]::new));
         info(registration,"terminal_spatial_matter","exploration_only");
         info(registration,"singularity_core","collapse_assembly");
         info(registration,"orbit_controller","orbit_authorization");

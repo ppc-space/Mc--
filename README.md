@@ -1,8 +1,10 @@
-# 虚空孔隙 Dev.6.3 · 裂隙与归途
+# 虚空孔隙 Dev.6.4 · JEI 与 Jade 兼容更新
 
 Minecraft 1.20.1 · Forge 47.4.28 · Java 17
 
-[下载 Dev.6.3](releases/Dev.6.3/void_aperture-0.2.0-dev.6.3.jar) · [生存流程与升级说明](releases/Dev.6.3/操作说明.md) · [SHA-256](releases/Dev.6.3/SHA256.txt)
+[下载 Dev.6.4](releases/Dev.6.4/void_aperture-0.2.0-dev.6.4.jar) · [生存流程与升级说明](releases/Dev.6.4/操作说明.md) · [SHA-256](releases/Dev.6.4/SHA256.txt)
+
+在 JEI 用 R 查产物、U 查用途，点击加工机进度条可直达该机器的配方。Jade 显示储能和加工进度，展开详情查看接面与批次。[兼容说明](docs/jei/README.md)
 
 三次裂隙崩塌可凑齐首次寻光所需的粗隙铁和虚拟稳定碎片。新生成的空腔出生岛东侧有保底遗失碑，每人独立领奖。普通煤每块释放 40 LE。黑洞在提供跨维保护时临时保持核心区块运行。
 
