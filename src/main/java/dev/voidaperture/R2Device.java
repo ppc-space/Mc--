@@ -141,7 +141,7 @@ final class R2Device extends BaseContainerBlockEntity implements WorldlyContaine
         }
         Gate.note(p,"请主手持基维片右击统储中枢绑定，并保持节点加载");
     }
-    // All values are milli-LE. A fuel tick contributes exactly one milli-LE.
+    // All values are milli-LE. New ordinary fuel yields 25 milli-LE per burn tick. Saved remainders are already milli-LE.
     void generate(ServerLevel w){
         int space=capacity()-energy;
         if(space<=0){status="内储已满";return;}
@@ -158,12 +158,13 @@ final class R2Device extends BaseContainerBlockEntity implements WorldlyContaine
                 if(burn==0){
                     var fuel=getItem(0);
                     if(fuel.isEmpty()||line.reserveFuel&&fuel.is(R2.item("freq"))&&fuel.getCount()==1)break;
-                    int ticks=fuel.is(R2.item("freq"))&&id().equals("polar")?1600000:ForgeHooks.getBurnTime(fuel,RecipeType.SMELTING);
+                    boolean special=fuel.is(R2.item("freq"))&&id().equals("polar");
+                    int ticks=special?1600000:ForgeHooks.getBurnTime(fuel,RecipeType.SMELTING);
                     if(ticks<200)break;
                     var remainder=fuel.getCraftingRemainingItem();
                     if(!remainder.isEmpty()&&fuel.getCount()>1)break;
                     if(!remainder.isEmpty()&&!getItem(8).isEmpty())break;
-                    fuel.shrink(1);if(!remainder.isEmpty())setItem(8,remainder);burn=ticks;
+                    fuel.shrink(1);if(!remainder.isEmpty())setItem(8,remainder);burn=special?ticks:(int)Math.min(Integer.MAX_VALUE,25L*ticks);
                 }
                 int n=Math.min(limit-rate,burn);burn-=n;rate+=n;
             }

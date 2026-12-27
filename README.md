@@ -1,3 +1,16 @@
+# 虚空孔隙 Dev.6.3 · 裂隙与归途
+
+Minecraft 1.20.1 · Forge 47.4.28 · Java 17
+
+[下载 Dev.6.3](releases/Dev.6.3/void_aperture-0.2.0-dev.6.3.jar) · [生存流程与升级说明](releases/Dev.6.3/操作说明.md) · [SHA-256](releases/Dev.6.3/SHA256.txt)
+
+三次裂隙崩塌可凑齐首次寻光所需的粗隙铁和虚拟稳定碎片。新生成的空腔出生岛东侧有保底遗失碑，每人独立领奖。普通煤每块释放 40 LE。黑洞在提供跨维保护时临时保持核心区块运行。
+
+建议新档体验。旧档升级前请备份，已生成的岛屿不会重建。
+
+<details>
+<summary>历史资料 · Dev.2 虫洞与中继（旧版安装指引仅适用于 Dev.2）</summary>
+
 # 虚空孔隙 · V2 Dev.2｜虫洞与界流中继阵
 
 **开发导航：** [按功能查文档](docs/README.md) · [验证入口](qa/README.md) · [正式源码](src/main/java/) · [正式资源](src/main/resources/)
@@ -79,3 +92,5 @@ F 和 M 都是实相框架。C 是中继控制器。L、R 都是实相端口，�
 ~~~
 
 本版只覆盖普通锚、折距货栈、裸虫洞和界流中继接入。**不含黑洞探索维度、投影、白洞或毕业量产**。正常退出后备份完整世界，不要单独恢复某个维度、玩家或某一份账本。未验证异常断电或强杀进程下的跨文件结算。源码包内 [Alpha 3 说明](docs/versions/alpha3.md) 只作旧玩法参考，不要按旧版文件名换包。构建使用 JDK 17 和 Gradle Wrapper，运行 `./gradlew build`（Windows 用 `gradlew.bat build`），只取 build/libs 下模组 JAR。
+
+</details>

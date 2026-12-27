@@ -79,18 +79,36 @@ public final class ShardGenerator extends ChunkGenerator {
     private static boolean present(BlockPos p,RandomState r){
         return r.getOrCreateRandomFactory(HollowGate.KEY.location()).at(p.getX(),-4,p.getZ()).nextInt(10)<3;
     }
+    static final BlockPos FIRST=new BlockPos(32,65,-24);
+    static final BlockPos WEST=new BlockPos(-16,65,-24);
     private static boolean relic(BlockPos p,RandomState r){
+        if(p.equals(FIRST))return true;
         return r.getOrCreateRandomFactory(HollowGate.KEY.location()).at(p.getX(),-5,p.getZ()).nextInt(1000)==0;
     }
-    public static BlockPos nearest(net.minecraft.server.level.ServerLevel w,BlockPos pos){
+    public static boolean available(net.minecraft.server.level.ServerLevel w,java.util.UUID player,BlockPos site){
+        var ledger=HollowLedger.get(w);
+        if(!ledger.available(player,site))return false;
+        if(w.isLoaded(site)&&!w.getBlockState(site).is(HollowContent.RELIC.get())){
+            // Generated in an older world, or removed by an administrator.
+            ledger.markMissing(site);
+            return false;
+        }
+        return true;
+    }
+    public static BlockPos nearest(net.minecraft.server.level.ServerLevel w,BlockPos pos,java.util.UUID player){
         var r=w.getChunkSource().randomState();BlockPos best=null;double dist=Double.MAX_VALUE;
+        for(var site:List.of(FIRST,WEST)){
+            if(relic(site,r)&&available(w,player,site)&&site.distSqr(pos)<dist){
+                best=site;dist=site.distSqr(pos);
+            }
+        }
         for(int n=0;n<=88;n++){
             if(dist<Math.pow(Math.max(0,n-2)*CELL,2))break;
             for(int i=-n;i<=n;i++)for(int j=-n;j<=n;j++){
                 if(Math.max(Math.abs(i),Math.abs(j))!=n)continue;
                 var site=siteAt(pos.getX()+i*CELL,pos.getZ()+j*CELL,r);
-                if(!present(site,r)||!relic(site,r)||site.distSqr(pos)>=dist)continue;
-                if(w.isLoaded(site)&&!w.getBlockState(site).is(HollowContent.RELIC.get()))continue;
+                if(site.equals(FIRST)||site.equals(WEST)||site.distSqr(pos)>=dist)continue;
+                if(!present(site,r)||!relic(site,r)||!available(w,player,site))continue;
                 best=site;dist=site.distSqr(pos);
             }
         }

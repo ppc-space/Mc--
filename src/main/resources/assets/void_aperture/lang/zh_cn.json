@@ -44,7 +44,7 @@
   "hollow.void_aperture.cancelled": "通行已取消，请重新确认",
   "hollow.void_aperture.full": "背包已满，请腾出一格；本次发现保留",
   "hollow.void_aperture.visited": "这座遗失碑已探索过，继续寻找其他遗迹",
-  "hollow.void_aperture.found": "已找到 1 件间隙物质",
+  "hollow.void_aperture.found": "已取得间隙物质和破碎暗淡碑 · 放置后右击返程",
   "block.void_aperture.basic_projector": "基础物质投影仪",
   "block.void_aperture.projection_image": "投影_映像",
   "block.void_aperture.singularity_core": "拟似黑洞核心",

@@ -44,7 +44,7 @@
   "hollow.void_aperture.cancelled": "Transit cancelled. Confirm again to retry.",
   "hollow.void_aperture.full": "Free an inventory slot. The relic is still here.",
   "hollow.void_aperture.visited": "Already explored. Look for another ruin.",
-  "hollow.void_aperture.found": "Found one Terminal Spatial Matter.",
+  "hollow.void_aperture.found": "Received Terminal Spatial Matter and a return monument. Place and use it to leave.",
   "block.void_aperture.basic_projector": "Basic Matter Projector",
   "block.void_aperture.projection_image": "Projection • Image",
   "block.void_aperture.singularity_core": "Pseudo Singularity Core",

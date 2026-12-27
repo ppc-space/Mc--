@@ -37,6 +37,16 @@ final class HollowLedger extends SavedData {
     private final Map<UUID,Spend> spent=new HashMap<>();
     private final Set<UUID> orders=new HashSet<>();
     private final Set<Find> visited=new HashSet<>();
+    private final Set<Long> missing=new HashSet<>();
+    boolean available(UUID player,BlockPos pos){
+        return !missing.contains(pos.asLong())&&!visited.contains(new Find(player,pos.asLong()));
+    }
+    void markMissing(BlockPos pos){
+        if(writable()&&missing.add(pos.asLong()))setDirty();
+    }
+    boolean qualified(UUID player){
+        return writable()&&player!=null&&visited.stream().anyMatch(f->f.finder().equals(player));
+    }
     private final UUID world;
     private CompoundTag quarantine;
 
@@ -76,7 +86,7 @@ final class HollowLedger extends SavedData {
     }
     // Scanner receipts use a separate finder namespace, issued only after a genuine discovery.
     ItemStack scan(UUID player,BlockPos pos){
-        if(!writable()||player==null||visited.stream().noneMatch(f->f.finder().equals(player)))return ItemStack.EMPTY;
+        if(!qualified(player))return ItemStack.EMPTY;
         UUID serial=UUID.randomUUID();
         var f=new Find(serial,pos.asLong());
         var result=new ItemStack(HollowContent.MATTER.get());
@@ -111,6 +121,7 @@ final class HollowLedger extends SavedData {
             issueList.add(c);
         });
         t.put("Receipts",issueList);
+        t.putLongArray("MissingSites",missing.stream().mapToLong(Long::longValue).toArray());
         ListTag originList=new ListTag();
         origins.forEach((p,o)->{
             CompoundTag c=new CompoundTag();
@@ -135,6 +146,7 @@ final class HollowLedger extends SavedData {
         try{
             require(t.getInt("Version")==1);
             HollowLedger l=new HollowLedger(t.getUUID("World"));
+            for(long site:t.getLongArray("MissingSites"))l.missing.add(site);
             for(Tag e:list(t,"Receipts")){
                 CompoundTag c=(CompoundTag)e;
                 require(c.contains("Site",Tag.TAG_LONG));

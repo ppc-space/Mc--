@@ -17,6 +17,7 @@ final class R2Player {
         boolean timed=w.dimension()==HollowGate.KEY&&!p.isSpectator()&&!p.isCreative();
         var shield=timed?Production.protection(w):null;
         if(timed&&shield!=null){
+            Production.sustain(shield);
             removeGlow(p);
             if(w.getGameTime()%20==0){
                 Gate.note(p,"保护 "+shield.getLevel().dimension().location().getPath()+" "+shield.getBlockPos().toShortString()+" · 储备 "+shield.energy/40000+" 秒 · 冻结 "+(9600-tag.getInt(AGE))/20+" 秒");return;
@@ -48,8 +49,8 @@ final class R2Player {
             Gate.note(p,(d<6?"§c裂隙临界 · 检查护甲 ":"")+sb+String.format(Locale.ROOT,"  §f%.1f 格",d));
         }else if(p.isHolding(R2.item("guide"))&&w.dimension()==HollowGate.KEY){
             var dest=cache.get(p);
-            if(dest==null||dest.deadline<w.getGameTime()||!dest.from.closerThan(p.blockPosition(),96)){
-                dest=new Destination(p.blockPosition(),ShardGenerator.nearest(w,p.blockPosition()),w.getGameTime()+1200);
+            if(dest==null||dest.to!=null&&!ShardGenerator.available(w,p.getUUID(),dest.to)||dest.deadline<w.getGameTime()||!dest.from.closerThan(p.blockPosition(),96)){
+                dest=new Destination(p.blockPosition(),ShardGenerator.nearest(w,p.blockPosition(),p.getUUID()),w.getGameTime()+1200);
                 cache.put(p,dest);
             }
             var q=dest.to;

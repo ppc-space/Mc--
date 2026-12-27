@@ -39,13 +39,13 @@ public final class R2Tests {
     h.setBlock(a,Block.byItem(R2.item("energy00")));h.setBlock(b,Block.byItem(R2.item("energy02")));
     var g=(R2Device)h.getBlockEntity(a);var m=(R2Device)h.getBlockEntity(b);
     g.setItem(0,new ItemStack(Items.COAL));m.setItem(0,new ItemStack(Items.GLASS));
-    h.runAfterDelay(12,()->{
-        var data=m.saveWithoutMetadata();h.assertTrue(data.getInt("Work")==2,"1600 fuel should fund two ticks "+data);
+    h.runAfterDelay(60,()->{
+        var data=m.saveWithoutMetadata();h.assertTrue(data.getInt("Work")==50,"one coal should fund 50 ticks "+data);
         h.assertTrue(g.isEmpty(),"one coal consumed");
         g.setItem(0,new ItemStack(Items.STICK));
         h.runAfterDelay(6,()->{
             h.assertTrue(g.getItem(0).is(Items.STICK),"short fuel rejected");
-            h.assertTrue(m.saveWithoutMetadata().getInt("Work")==2,"progress retained");h.succeed();
+            h.assertTrue(m.saveWithoutMetadata().getInt("Work")==50,"progress retained");h.succeed();
         });
     });
  }
@@ -83,6 +83,12 @@ public final class R2Tests {
     var pos=new BlockPos(8,65,13);
     h.assertTrue(dim.getBlockState(pos).is(Block.byItem(Items.AIR))==false,"landing island");
     h.assertTrue(dim.getBlockState(pos).getBlock().getDescriptionId().endsWith("hollow_exit"),"return monument");
+    var first=new BlockPos(32,65,-24);
+    var relic=dim.getBlockState(first);
+    h.assertTrue(relic.getBlock().getDescriptionId().endsWith("hollow_relic"),"guaranteed relic");
+    h.assertTrue(relic.getDestroySpeed(dim,first)<0,"shared relic must survive");
+    var found=dev.voidaperture.hollow.ShardGenerator.nearest(dim,first,java.util.UUID.randomUUID());
+    h.assertTrue(first.equals(found),"guide points to guaranteed relic");
     h.setBlock(new BlockPos(6,3,5),R2.SEEK.get());
     h.assertTrue(h.getBlockEntity(new BlockPos(6,3,5)) instanceof R2.MapEntity,"seeker");
     h.succeed();
@@ -124,6 +130,7 @@ public final class R2Tests {
             black.setItem(1,ItemStack.EMPTY);
             h.assertTrue(target.getItem(0).getCount()<8,"opt in absorption");
             h.assertTrue(chest.getItem(0).getCount()==8,"storage untouched");
+            black.line.protect=false;
             h.assertTrue(black.getItem(7).is(R2.item("gap_shard")),"assimilation output");
             h.succeed();
         });
@@ -246,5 +253,28 @@ public final class R2Tests {
     d.setItem(7,ItemStack.EMPTY);d.work(h.getLevel());d.getItem(0).getOrCreateTag().putBoolean("Changed",true);
     d.work(h.getLevel());h.assertTrue(d.progress==1&&d.energy==118000,"input identity locked");
     h.succeed();
+ }
+
+ @GameTest(template="va_empty",batch="remoteShield",timeoutTicks=450)
+ public static void remoteShield(GameTestHelper h){
+    var w=h.getLevel().getServer().getLevel(dev.voidaperture.hollow.HollowGate.KEY);
+    var pos=new BlockPos(2056,100,2056);
+    w.getChunkAt(pos);
+    w.removeBlock(pos,false);
+    w.setBlockAndUpdate(pos,Block.byItem(R2.item("abyss")).defaultBlockState());
+    for(var side:net.minecraft.core.Direction.Plane.HORIZONTAL)w.setBlockAndUpdate(pos.relative(side),R2.IRON.get().defaultBlockState());
+    var d=(R2Device)w.getBlockEntity(pos);
+    d.line.ignited=true;d.energy=19000000;d.setChanged();
+    Production.sustain(d);
+    for(int i=20;i<=320;i+=20)h.runAfterDelay(i,()->Production.sustain(d));
+    h.runAfterDelay(330,()->{
+        h.assertTrue(w.isPositionEntityTicking(pos)&&d.energy<18500000&&d.energy>=18300000,"remote protection must keep ticking "+d.energy);
+        h.assertTrue(Production.protection(h.getLevel())==d,"remote protection available "+Production.protection(h.getLevel())+" active="+R2Device.ACTIVE.size());
+        d.line.protect=false;
+    });
+    h.runAfterDelay(417,()->{
+        h.assertTrue(!w.isPositionEntityTicking(pos),"temporary ticket expired");
+        h.succeed();
+    });
  }
 }

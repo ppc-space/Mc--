@@ -182,6 +182,15 @@ final class Production {
         if(d.energy<2000){d.status="保护中断 · 需要 2 LE/t";return;}
         d.energy-=2000;d.rate=-2000;d.status=d.energy>=1200000?"可入场 · 保护维持":"保护中 · 储备不足 30 秒";d.setChanged();
     }
+    // Renew a short-lived vanilla ticket only while someone needs the active field.
+    private static final TicketType<BlockPos> FIELD=TicketType.create("void_aperture:field",BlockPos::compareTo,60);
+    static void sustain(R2Device source){
+        if(source.getLevel() instanceof ServerLevel level){
+            level.resetEmptyTime();
+            var pos=source.getBlockPos();
+            level.getChunkSource().addRegionTicket(FIELD,new net.minecraft.world.level.ChunkPos(pos),2,pos);
+        }
+    }
     static R2Device protection(ServerLevel w){
         return R2Device.ACTIVE.stream().filter(d->!d.isRemoved()&&d.formed&&d.line.protect&&!d.line.paused&&d.getLevel() instanceof ServerLevel l
             &&l.getServer()==w.getServer()&&l.isLoaded(d.getBlockPos())&&l.isPositionEntityTicking(d.getBlockPos()))

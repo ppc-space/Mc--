@@ -161,6 +161,7 @@ final class Gate {
         Anchor rejected = Anchor.failedDrops(a, player.getUUID());
         if (stable > 0) drop(level, pos, STABLE.get(), stable, rejected);
         drop(level, pos, R2.item("virtual"), 1, rejected);
+        drop(level, pos, R2.item("raw_rift_iron"), 3, rejected);
         if (!rejected.buffer.isEmpty()) {
             ApertureManager data = ApertureManager.get(level);
             data.recovery.put(rejected.id, rejected);
@@ -169,8 +170,8 @@ final class Gate {
         }
         level.sendParticles(ParticleTypes.REVERSE_PORTAL, pos.x, pos.y, pos.z, 30, 0.25, 0.45, 0.25, 0.05);
         level.playSound(null, a.wall.pos(), SoundEvents.AMETHYST_BLOCK_BREAK, SoundSource.BLOCKS, 1f, 0.6f);
-        note(player, "裂隙崩塌 · 修饰碎片 ×"+stable+" · 虚拟稳定碎片 ×1");
-        LOG.info("collapse job={} dim={} at={} A={} B={} stable={} assimilated=2 tick={}", a.link,
+        note(player, "裂隙崩塌 · 修饰碎片 ×"+stable+" · 虚拟稳定碎片 ×1 · 粗隙铁 ×3");
+        LOG.info("collapse job={} dim={} at={} A={} B={} stable={} virtual=1 raw_rift_iron=3 tick={}", a.link,
                 level.dimension().location(), a.wall, a.id, a.peer, stable, level.getGameTime());
     }
 

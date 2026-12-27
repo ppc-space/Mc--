@@ -54,6 +54,7 @@ public final class HollowGate {
         // Initial safe policy: no machine relay in the exploration dimension.
         return level.dimension()!=KEY;
     }
+    public static boolean qualified(ServerLevel level,UUID owner){return HollowLedger.get(level).qualified(owner);}
     public static ItemStack scan(ServerLevel level,UUID owner,BlockPos pos){
         return level.dimension()==KEY?HollowLedger.get(level).scan(owner,pos):ItemStack.EMPTY;
     }
@@ -182,6 +183,7 @@ public final class HollowGate {
         var ledger=HollowLedger.get(w);
         if(!ledger.origins.containsKey(p.getUUID()))return Result.DENIED;
         Result r=ledger.award(p,pos);
+        if(r==Result.FOUND)p.getInventory().placeItemBackInInventory(new ItemStack(R2.BROKEN.get()));
         if(r==Result.FOUND&&w.random.nextFloat()<.7f)p.getInventory().placeItemBackInInventory(new ItemStack(w.random.nextBoolean()?net.minecraft.world.item.Items.DIAMOND:R2.item("raw_refraction"),2));
         return r;
     }

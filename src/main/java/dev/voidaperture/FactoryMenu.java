@@ -113,7 +113,9 @@ final class FactoryMenu extends AbstractContainerMenu {
                 switch(d.id()){
                     case "well"->l.beam=!l.beam;
                     case "abyss"->l.protect=!l.protect;
-                    case "spectrum"->{if(d.progress>0)return false;l.scan=!l.scan;}
+                    case "spectrum"->{if(d.progress>0)return false;l.scan=!l.scan;
+                        if(l.scan)Gate.note(sp,dev.voidaperture.hollow.HollowGate.qualified(w,l.owner)
+                            ?"扫描副产间隙物质":"放置者未领取遗失碑奖励 · 扫描副产钻石");}
                     case "polar"->l.reserveFuel=!l.reserveFuel;
                     default->l.donate=!l.donate;
                 }
