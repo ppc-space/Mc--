@@ -93,8 +93,8 @@ public final class WarpSurvival {
         // Query entities once. A player in an unoccupied gap is fine.
         var entities=w.getEntities((net.minecraft.world.entity.Entity)null,
             new AABB(n.center()).inflate(15,33,15),e->!e.isSpectator());
-        for(int i=-1;i<TOTAL;i++){
-            BlockPos at=i<0?origin:Printer.target(origin,i,n.turns);
+        for(int i=-1;i<PrismPlan.TRIO.count();i++){
+            BlockPos at=i<0?origin:Printer.target(origin,i,n.turns,PrismPlan.TRIO);
             if(!clear(w,at,p)){
                 say(p,"请检查区块、净空、边界和建造权限："+at.toShortString());return false;
             }
@@ -164,17 +164,17 @@ public final class WarpSurvival {
     static final int FLAGS=Block.UPDATE_CLIENTS|Block.UPDATE_KNOWN_SHAPE|Block.UPDATE_SUPPRESS_DROPS;
     private static boolean place(ServerLevel w,ServerPlayer p,Node n,WarpBook.Entry e){
         var origin=core(n);var link=n.link;var book=WarpBook.get(w);
-        var snapshots=new ArrayList<BlockSnapshot>(TOTAL+1);
-        var installed=new ArrayList<BlockEntity>(TOTAL+1);
+        var snapshots=new ArrayList<BlockSnapshot>(PrismPlan.TRIO.count()+1);
+        var installed=new ArrayList<BlockEntity>(PrismPlan.TRIO.count()+1);
         var next=e==null?null:e.order.deploy(p.getUUID());
         if(e!=null)book.begin(w,link,e);
         boolean committed=false;
         Printer printer=null;
         try{
-            for(int i=-1;i<TOTAL;i++){
+            for(int i=-1;i<PrismPlan.TRIO.count();i++){
                 var at=i<0?origin:printer.target(i);
                 if(!w.hasChunkAt(at)||!w.getBlockState(at).isAir())return false;
-                var state=i<0?OrbitPrint.core.defaultBlockState():OrbitPrint.surface(i,n.turns,true);
+                var state=i<0?OrbitPrint.core.defaultBlockState():OrbitPrint.surface(i,n.turns,PrismPlan.TRIO,true);
                 var before=BlockSnapshot.create(w.dimension(),w,at);
                 if(!w.setBlock(at,state,FLAGS))return false;
                 var be=w.getBlockEntity(at);snapshots.add(before);installed.add(be);
@@ -192,7 +192,7 @@ public final class WarpSurvival {
             for(int j=0;j<snapshots.size();j++){
                 var at=snapshots.get(j).getPos();
                 if(!w.hasChunkAt(at)||w.getBlockEntity(at)!=installed.get(j)||!w.mayInteract(p,at)
-                    ||ProjectionClaims.blocked(w,at)||j>0&&w.getBlockState(at)!=OrbitPrint.surface(j-1,n.turns,true))return false;
+                    ||ProjectionClaims.blocked(w,at)||j>0&&w.getBlockState(at)!=OrbitPrint.surface(j-1,n.turns,PrismPlan.TRIO,true))return false;
             }
             printer.finishWarp();
             if(!printer.verifyProduction(at->true))return false;
@@ -257,7 +257,7 @@ public final class WarpSurvival {
         }
         pr.recoveryUntil=0;pr.confirming=null;
         var cells=new ArrayList<Target>();
-        for(int i=0;i<TOTAL;i++){
+        for(int i=0;i<pr.total();i++){
             var pos=pr.target(i);
             if(!w.hasChunkAt(pos)){say(p,"请加载整阵后再回收。");return;}
             var be=w.getBlockEntity(pos);

@@ -29,7 +29,7 @@ public final class PrintRenderer implements BlockEntityRenderer<Printer> {
     }
     private static final double SKIN_DEPTH=1d/1024;
     private final RandomSource skinRandom=RandomSource.create(0L);
-    private static final int[] GHOST={0x76cdde,0xaffff4,0xeeffff};
+    private static final int[] GHOST={0x76cdde,0xc08bff,0xffc65a};
     private static final int[][] FACES={{0,4,6,2},{5,1,3,7},{1,0,2,3},{4,5,7,6},{2,6,7,3},{1,5,4,0}};
     @Override public boolean shouldRenderOffScreen(Printer p){return true;}
     @Override public int getViewDistance(){return 128;}
@@ -46,20 +46,21 @@ public final class PrintRenderer implements BlockEntityRenderer<Printer> {
             light(b,m,u,v,w,c,alpha);
         }
     }
-    // Structural surfaces are baked by the chunk renderer, exactly in the collision cells.
+    // Structural surfaces are batched by TripodModels, exactly in the collision cells.
     private static void construction(Printer p,PoseStack pose,MultiBufferSource buffers,double t){
         Matrix4f m=pose.last().pose();
         if(p.phase==Printer.Phase.IDLE)return;
         VertexConsumer b=buffers.getBuffer(RenderType.lightning());
-        for(int i=p.built.nextClearBit(0);i<SIZE;i=p.built.nextClearBit(i+1)){
-            Cell c=PLAN.get(i);
-            int a=(int)(39+21*cos(4*t-c.y()*.51));
-            cube(b,m,c.x(),c.y(),c.z(),.454,GHOST[c.material().ordinal()],a);
+        for(int i=p.built.nextClearBit(0);i<p.required();i=p.built.nextClearBit(i+1)){
+            Cell c=p.prism!=null?null:PLAN.get(i);
+            int a=(int)(32+16*cos(4*t-i*.03));
+            var pos=p.prism!=null?p.prism.get(i):new Voxel(c.x(),c.y(),c.z(),0);
+            cube(b,m,pos.x(),pos.y(),pos.z(),.454,GHOST[Printer.ingredient(i,p.prism).ordinal()],a);
         }
     }
     /** Draw the same baked block as a printed cell without replacing the actual repair block. */
     private void repairSkins(Printer p,PoseStack pose,MultiBufferSource buffers){
-        if(p.phase!=Printer.Phase.FORMED||p.built.cardinality()!=SIZE||p.manual.isEmpty())return;
+        if(p.phase!=Printer.Phase.FORMED||p.built.cardinality()!=p.required()||p.manual.isEmpty())return;
         var world=p.getLevel();
         var renderer=Minecraft.getInstance().getBlockRenderer();
         var layer=RenderType.solid();
@@ -71,7 +72,7 @@ public final class PrintRenderer implements BlockEntityRenderer<Printer> {
             if(!needsRepairSkin(true,p.built,p.manual,slot))continue;
             var at=p.target(slot);
             if(!world.hasChunkAt(at)||world.getBlockState(at).getBlock().asItem()!=Printer.item(PLAN.get(slot).material()))continue;
-            var formed=OrbitPrint.surface(slot,p.turns,true);
+            var formed=OrbitPrint.surface(slot,p.turns,p.prism,true);
             pose.pushPose();
             try{
                 // This pass uses world axes; the block-state skin already accounts for rotation.
@@ -103,7 +104,7 @@ public final class PrintRenderer implements BlockEntityRenderer<Printer> {
     @Override public void render(Printer p,float partial,PoseStack pose,MultiBufferSource buffers,int light,int overlay){
         if(p.getLevel()==null)return;
         // Structural repair skins do not depend on the player's particle setting.
-        repairSkins(p,pose,buffers);
+        if(p.prism==null)repairSkins(p,pose,buffers);
         double time=(p.getLevel().getGameTime()+(double)partial)/20d;
         pose.pushPose();
         try{
@@ -111,7 +112,7 @@ public final class PrintRenderer implements BlockEntityRenderer<Printer> {
             pose.mulPose(new Quaternionf().rotationY((float)(-p.turns*PI/2)));
             console(p,pose,buffers,time);
             pose.translate(0,0,-14);
-            if(p.phase!=Printer.Phase.FORMED||p.built.cardinality()!=SIZE){
+            if(p.phase!=Printer.Phase.FORMED||p.built.cardinality()!=p.required()){
                 construction(p,pose,buffers,time);return;
             }
         }finally{pose.popPose();}
@@ -123,19 +124,20 @@ public final class PrintRenderer implements BlockEntityRenderer<Printer> {
         private static final MultiBufferSource.BufferSource buffers=MultiBufferSource.immediate(new BufferBuilder(65536));
         private static boolean active(Minecraft mc,Printer p){
             return !p.isRemoved()&&p.getLevel()==mc.level&&p.phase==Printer.Phase.FORMED
-                &&p.built.cardinality()==SIZE&&mc.level.hasChunkAt(p.getBlockPos())
+                &&p.built.cardinality()==p.required()&&mc.level.hasChunkAt(p.getBlockPos())
                 &&mc.level.getBlockEntity(p.getBlockPos())==p;
         }
         @SubscribeEvent public static void tick(TickEvent.ClientTickEvent e){
             if(e.phase!=TickEvent.Phase.END)return;
             var mc=Minecraft.getInstance();
             if(mc.level==null)return;
+            Member.reconcile();
             // Identical state packets do not invalidate an already baked chunk mesh.
             for(var p:Printer.CLIENT_PRINTERS){
                 if(p.visualRefresh<=0||--p.visualRefresh!=0||!active(mc,p))continue;
                 var sections=new java.util.HashSet<SectionPos>();
                 sections.add(SectionPos.of(p.getBlockPos()));
-                for(int i=0;i<TOTAL;i++)sections.add(SectionPos.of(p.target(i)));
+                for(int i=0;i<p.total();i++)sections.add(SectionPos.of(p.target(i)));
                 for(var section:sections)if(mc.level.hasChunkAt(section.origin()))
                     mc.levelRenderer.setSectionDirty(section.x(),section.y(),section.z());
             }
@@ -149,12 +151,16 @@ public final class PrintRenderer implements BlockEntityRenderer<Printer> {
             for(var p:Printer.CLIENT_PRINTERS){
                 if(!active(mc,p))continue;
                 var center=p.center();
-                if(camera.distanceToSqr(center.getX()+.5,center.getY()+16.5,center.getZ()+.5)>=128*128)continue;
+                // Position-color crystal meshes have no terrain fog. Cull them with the machine.
+                int range=p.prism==null?128:Math.min(128,mc.options.getEffectiveRenderDistance()*16-8);
+                if(camera.distanceToSqr(center.getX()+.5,center.getY()+16.5,center.getZ()+.5)>=range*range)continue;
                 pose.pushPose();
                 try{
                     pose.translate(center.getX()+.5-camera.x,center.getY()+.5-camera.y,center.getZ()+.5-camera.z);
                     pose.mulPose(new Quaternionf().rotationY((float)(-p.turns*PI/2)));
-                    drawLights(p,e.getPartialTick(),pose,buffers);
+                    if(p.prism!=null)PrismArray.render(p,(mc.level.getGameTime()+(double)e.getPartialTick())/20,
+                        pose.last().pose(),e.getProjectionMatrix(),mc.options.particles().get()==ParticleStatus.MINIMAL);
+                    else drawLights(p,e.getPartialTick(),pose,buffers);
                 }finally{pose.popPose();}
             }
             buffers.endBatch();

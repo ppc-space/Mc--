@@ -27,7 +27,7 @@ public final class MachineReadout {
         if(p.phase==Printer.Phase.FORMED)return p.target(Blueprint.CONSOLE);
         if(p.phase==Printer.Phase.PRINTING||p.phase==Printer.Phase.PAUSED){
             out.putInt("Done",p.built.cardinality());
-            out.putInt("Total",Blueprint.SIZE);
+            out.putInt("Total",p.required());
             out.putInt("Rate",Blueprint.BATCH);
             if(p.phase==Printer.Phase.PAUSED)out.putInt("Status",5);
         }

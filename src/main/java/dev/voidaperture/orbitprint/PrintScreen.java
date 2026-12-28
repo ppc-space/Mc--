@@ -39,7 +39,7 @@ public final class PrintScreen extends AbstractContainerScreen<PrintMenu> {
     }
     @Override public void render(GuiGraphics g,int x,int y,float t){
         int state=menu.get(0);
-        go.setMessage(Component.literal(state==3&&menu.get(1)==Blueprint.SIZE?"重新成型":ACTION[state]));go.active=menu.get(3)!=0;
+        go.setMessage(Component.literal(state==3&&menu.get(1)==menu.required()?"重新成型":ACTION[state]));go.active=menu.get(3)!=0;
         int relief=menu.get(PrintMenu.RELIEF);
         hide.setMessage(Component.literal(state!=2?"收起投影":relief==2?"取消接班":"登记接班"));
         hide.active=go.active&&(state==1||state==3||state==2&&relief!=0);
@@ -54,13 +54,13 @@ public final class PrintScreen extends AbstractContainerScreen<PrintMenu> {
         g.fill(l,h,l+imageWidth,h+imageHeight,ConsolePalette.EDGE);
         g.fill(l+1,h+1,l+imageWidth-1,h+imageHeight-1,ConsolePalette.PANEL);
         g.fill(l+12,h+43,l+224,h+48,ConsolePalette.LINE);
-        g.fill(l+12,h+43,l+12+212*menu.get(1)/Blueprint.SIZE,h+48,ConsolePalette.ACCENT);
+        g.fill(l+12,h+43,l+12+212*menu.get(1)/menu.required(),h+48,ConsolePalette.ACCENT);
     }
     @Override protected void renderLabels(GuiGraphics g,int x,int y){
         int mint=ConsolePalette.CYAN,white=ConsolePalette.TEXT,soft=ConsolePalette.MUTED;
         g.drawString(font,"穹轨折向阵  /  "+PHASE[menu.get(0)],12,12,white,false);
         g.drawString(font,"向"+FACE[menu.get(2)]+"展开 28 格",12,29,soft,false);
-        g.drawString(font,menu.get(1)+" / "+Blueprint.SIZE,150,29,mint,false);
+        g.drawString(font,menu.get(1)+" / "+menu.required(),150,29,mint,false);
         g.drawString(font,"构件",12,57,soft,false);g.drawString(font,"背包",84,57,soft,false);g.drawString(font,"还需",151,57,soft,false);
         for(var mat:Blueprint.Material.values()){
             int i=mat.ordinal(),row=73+i*14,have=menu.get(i+4),need=menu.get(i+7);
@@ -68,7 +68,7 @@ public final class PrintScreen extends AbstractContainerScreen<PrintMenu> {
             g.drawString(font,""+have,84,row,white,false);
             g.drawString(font,""+need,151,row,have>=need?mint:ConsolePalette.ALERT,false);
         }
-        g.drawString(font,menu.get(PrintMenu.RELIEF)!=0?"非免料施工接班后使用你的背包材料":menu.get(3)==0?"当前无法操作":menu.get(0)==4?"生产请右击上方横梁的穹轨主控器":"缺件可原位补回，也可从背包续打",12,117,soft,false);
+        g.drawString(font,menu.get(PrintMenu.RELIEF)!=0?"非免料施工接班后使用你的背包材料":menu.get(3)==0?"当前无法操作":menu.get(0)==4?"生产请右击上方横梁的穹轨主控器":menu.required()==Blueprint.SIZE?"缺件可原位补回，也可从背包续打":"潜行持材料右击投影单格搭建，或自动打印",12,117,soft,false);
         if(menu.get(PrintMenu.MODE)==PrintMenu.CREATIVE)
             g.drawString(font,"创造：免费成型，仍会检查施工区域",12,189,soft,false);
         else if(menu.get(PrintMenu.MODE)==PrintMenu.SURVIVAL)

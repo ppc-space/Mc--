@@ -24,6 +24,51 @@ public final class Member extends BlockEntity {
     private BlockPos origin;
     private UUID station;
     private int index=-1,turns;
+    static final java.util.Set<Member> visible=java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
+    static final java.util.Set<net.minecraft.core.SectionPos> dirty=new java.util.HashSet<>();
+    int tile(){return prism==PrismPlan.TRIO&&index>=0&&index<prism.count()?(index<<2)|turns:-1;}
+    // A predicted block interaction can recreate the local BE after its initial packet.
+    // Resolve only real client blocks at positions confirmed by the printer's built mask.
+    static final java.util.Set<Member> pending=java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
+    static void reconcile(){
+        if(pending.isEmpty())return;
+        var it=pending.iterator();
+        while(it.hasNext()){
+            var m=it.next();
+            if(m.isRemoved()||m.tile()>=0){it.remove();continue;}
+            for(var p:Printer.CLIENT_PRINTERS){
+                if(p.isRemoved()||p.prism!=PrismPlan.TRIO||p.getLevel()!=m.level)continue;
+                var rel=m.worldPosition.subtract(p.center());
+                int reverse=(4-p.turns)&3;
+                int slot=PrismPlan.TRIO.slot(Blueprint.rotatedX(reverse,rel.getX(),rel.getZ()),rel.getY(),
+                    Blueprint.rotatedZ(reverse,rel.getX(),rel.getZ()));
+                if(slot<0||!p.built.get(slot)||!p.target(slot).equals(m.worldPosition))continue;
+                m.index=slot;m.turns=p.turns;m.prism=PrismPlan.TRIO;
+                visible.add(m);dirty.add(net.minecraft.core.SectionPos.of(m.worldPosition));
+                it.remove();break;
+            }
+        }
+    }
+    private void updateMesh(boolean present){
+        if(level==null||!level.isClientSide)return;
+        if(present&&tile()<0&&getBlockState().getValue(OrbitPrint.SKIN)>=33)pending.add(this);
+        else pending.remove(this);
+        if(present&&tile()>=0)visible.add(this);
+        else if(!visible.remove(this))return;
+        dirty.add(net.minecraft.core.SectionPos.of(worldPosition));
+    }
+    @Override public void setRemoved(){updateMesh(false);super.setRemoved();}
+    @Override public void onChunkUnloaded(){updateMesh(false);super.onChunkUnloaded();}
+    net.minecraft.world.phys.shapes.VoxelShape piece(){
+        if(prism!=PrismPlan.TRIO||index<0||index>=prism.count())return net.minecraft.world.phys.shapes.Shapes.block();
+        var b=TripodCells.at(index).bounds();
+        double x=b[0],z=b[2],X=b[3],Z=b[5];
+        for(int i=0;i<turns;i++){
+            double a=x,A=X;x=1-Z;X=1-z;z=a;Z=A;
+        }
+        return net.minecraft.world.phys.shapes.Shapes.box(x,b[1],z,X,b[4],Z);
+    }
+    private PrismPlan prism;
     private boolean paid,suppressRemoval,warped;
     boolean warped(){return warped;}
     private long outputGeneration;
@@ -31,13 +76,13 @@ public final class Member extends BlockEntity {
     private LazyOptional<IFluidHandler> fluidOutput;
 
     Member(BlockPos pos,BlockState state){super(OrbitPrint.memberType,pos,state);}
-    void bind(Printer core,int slot){bind(core,slot,slot<Blueprint.SIZE);}
+    void bind(Printer core,int slot){bind(core,slot,slot<core.required());}
     void bind(Printer core,int slot,boolean refundable){
         boolean changed=!core.station.equals(station)||!core.getBlockPos().equals(origin)||index!=slot||turns!=core.turns;
-        warped=core.isWarp();
-        origin=core.getBlockPos();station=core.station;index=slot;turns=core.turns;paid=slot<Blueprint.SIZE&&refundable;suppressRemoval=false;setChanged();
+        prism=core.prism;warped=core.isWarp();
+        origin=core.getBlockPos();station=core.station;index=slot;turns=core.turns;paid=slot<core.required()&&refundable;suppressRemoval=false;setChanged();
         if(changed)retireOutputs();
-        if(slot<Blueprint.SIZE)level.sendBlockUpdated(worldPosition,getBlockState(),getBlockState(),Block.UPDATE_CLIENTS);
+        if(slot<core.required())level.sendBlockUpdated(worldPosition,getBlockState(),getBlockState(),Block.UPDATE_CLIENTS);
     }
     boolean wasPaid(){return paid;}
     void suppressRemoval(){suppressRemoval=true;retireOutputs();}
@@ -45,12 +90,14 @@ public final class Member extends BlockEntity {
     @Override public boolean onlyOpCanSetNbt(){return true;}
     @Override protected void saveAdditional(CompoundTag t){
         super.saveAdditional(t);
+        t.putBoolean("PrismBlocks",prism!=null);t.putBoolean("PrismFX",prism==PrismPlan.R5);t.putBoolean("Tripod",prism==PrismPlan.TRIO);
         if(warped)t.putBoolean("WarpMember",true);
         if(station!=null){t.putInt("Turns",turns);t.putUUID("Station",station);t.putLong("Origin",origin.asLong());t.putInt("Slot",index);t.putBoolean("Paid",paid);}
     }
     @Override public void load(CompoundTag t){
         super.load(t);
         if(t.contains("Pick")){handleUpdateTag(t);return;}
+        prism=t.getBoolean("Tripod")?PrismPlan.TRIO:PrismPlan.read(t.getBoolean("PrismBlocks"),t.getBoolean("PrismFX"));
         warped=t.getBoolean("WarpMember");
         if(t.hasUUID("Station")){
             int newTurns=t.getInt("Turns")&3,newIndex=t.getInt("Slot");
@@ -64,7 +111,7 @@ public final class Member extends BlockEntity {
     boolean belongs(Printer p,int slot){
         return p.station.equals(station)&&p.getBlockPos().equals(origin)&&slot==index&&worldPosition.equals(p.target(slot));
     }
-    private boolean valid(){return station!=null&&index>=0&&index<Blueprint.TOTAL&&worldPosition.equals(Printer.target(origin,index,turns));}
+    private boolean valid(){return station!=null&&index>=0&&index<(prism!=null?prism.count():Blueprint.TOTAL)&&worldPosition.equals(Printer.target(origin,index,turns,prism));}
     private Direction outputFace(){
         if(index<0||index>=Blueprint.SIZE)return null;
         var cell=Blueprint.PLAN.get(index);
@@ -86,7 +133,7 @@ public final class Member extends BlockEntity {
             &&world.hasChunkAt(worldPosition)&&world.getBlockEntity(worldPosition)==this
             &&world.hasChunkAt(origin)&&world.getBlockEntity(origin)==printer
             &&printer.phase==Printer.Phase.FORMED&&printer.built.get(index)&&belongs(printer,index)
-            &&getBlockState()==OrbitPrint.surface(index,turns,true);
+            &&getBlockState()==OrbitPrint.surface(index,turns,prism,true);
     }
     private record Output(ServerLevel world,BlockPos console,Arm arm,UUID owner,BooleanSupplier live){
         IItemHandler items(){return OrbitMachine.memberOutputItems(world,console,arm,owner,live);}
@@ -153,7 +200,7 @@ public final class Member extends BlockEntity {
         if(fluids!=null)fluids.invalidate();
     }
     @Override public void onLoad(){
-        super.onLoad();
+        super.onLoad();updateMesh(true);
         if(level!=null&&!level.isClientSide)level.scheduleTick(worldPosition,getBlockState().getBlock(),60+Math.floorMod(index,120));
     }
     // 核心区块卸载时延迟检查，避免把仍在使用的构件当作孤立方块拆掉。
@@ -163,11 +210,11 @@ public final class Member extends BlockEntity {
         if(!(level.getBlockEntity(origin) instanceof Printer pr&&belongs(pr,index))){release();return;}
         if(warped)return;
         boolean formed=pr.phase==Printer.Phase.FORMED;
-        if(index>=Blueprint.SIZE&&!formed){release();return;}
+        if(prism==null&&index>=Blueprint.SIZE&&!formed){release();return;}
         if(index==Blueprint.CONSOLE&&getBlockState().is(OrbitPrint.part)){
             upgradeFrame(pr,formed);return;
         }
-        var expected=OrbitPrint.surface(index,turns,formed);
+        var expected=OrbitPrint.surface(index,turns,prism,formed);
         if(getBlockState()!=expected)level.setBlock(worldPosition,expected,Block.UPDATE_CLIENTS);
     }
     // Preserve refund provenance across replacement, without a drop or a false damage event.
@@ -175,29 +222,33 @@ public final class Member extends BlockEntity {
         if(!belongs(pr,Blueprint.CONSOLE)||!getBlockState().is(OrbitPrint.part))return;
         boolean refundable=paid;
         suppressRemoval();
-        if(level.setBlock(worldPosition,OrbitPrint.surface(index,turns,formed),Block.UPDATE_CLIENTS)
+        if(level.setBlock(worldPosition,OrbitPrint.surface(index,turns,prism,formed),Block.UPDATE_CLIENTS)
             &&level.getBlockEntity(worldPosition) instanceof Member replacement)replacement.bind(pr,index,refundable);
         else resumeRemoval();
     }
     void removed(){
         if(suppressRemoval||!valid())return;
-        if(index>=Blueprint.SIZE){
+        if(prism==null&&index>=Blueprint.SIZE){
             if(level.hasChunkAt(origin)&&level.getBlockEntity(origin) instanceof Printer p&&belongs(p,index))p.volumeBroken();
             return;
         }
         if(paid){
             paid=false;
-            var item=Printer.item(Blueprint.PLAN.get(index).material());
+            var item=Printer.item(Printer.ingredient(index,prism));
             if(item!=null)Block.popResource(level,worldPosition,new ItemStack(item));
         }
         if(level.hasChunkAt(origin)&&level.getBlockEntity(origin) instanceof Printer p&&belongs(p,index))p.damaged(index);
     }
     @Override public CompoundTag getUpdateTag(){
-        CompoundTag t=new CompoundTag();t.putInt("Pick",index+1);return t;
+        CompoundTag t=new CompoundTag();t.putInt("Pick",index+1);t.putInt("Turns",turns);t.putBoolean("PrismBlocks",prism!=null);t.putBoolean("PrismFX",prism==PrismPlan.R5);t.putBoolean("Tripod",prism==PrismPlan.TRIO);return t;
     }
-    @Override public void handleUpdateTag(CompoundTag t){index=t.getInt("Pick")-1;}
+    @Override public void handleUpdateTag(CompoundTag t){turns=t.getInt("Turns")&3;index=t.getInt("Pick")-1;prism=t.getBoolean("Tripod")?PrismPlan.TRIO:PrismPlan.read(t.getBoolean("PrismBlocks"),t.getBoolean("PrismFX"));updateMesh(true);}
     @Override public net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket getUpdatePacket(){
         return net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket.create(this);
+    }
+    public void updatePrism(int mode){
+        var printer=controller();
+        if(printer!=null)printer.setVisualMode(mode);
     }
     Printer controller(){
         if(index!=Blueprint.CONSOLE||!valid()||!level.hasChunkAt(origin))return null;
@@ -209,8 +260,8 @@ public final class Member extends BlockEntity {
             PrintMenu.open(p,pr);
     }
     ItemStack pick(){
-        if(index<0||index>=Blueprint.SIZE)return ItemStack.EMPTY;
-        var item=Printer.item(Blueprint.PLAN.get(index).material());
+        if(index<0||index>=(prism!=null?prism.count():Blueprint.SIZE))return ItemStack.EMPTY;
+        var item=Printer.item(Printer.ingredient(index,prism));
         return item==null?ItemStack.EMPTY:new ItemStack(item);
     }
     // Paid members become their original materials in place. Free members and visual volumes vanish.
@@ -218,9 +269,9 @@ public final class Member extends BlockEntity {
         if(!valid())return;
         suppressRemoval();
         boolean changed;
-        if(index>=Blueprint.SIZE||!paid)changed=level.removeBlock(worldPosition,false);
+        if(prism==null&&index>=Blueprint.SIZE||!paid)changed=level.removeBlock(worldPosition,false);
         else{
-            var state=Printer.materialState(index,turns);
+            var state=Printer.materialState(index,turns,prism);
             changed=state!=null&&level.setBlock(worldPosition,state,Block.UPDATE_ALL);
         }
         if(!changed){

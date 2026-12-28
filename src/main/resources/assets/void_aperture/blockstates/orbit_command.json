@@ -47,6 +47,78 @@
     },
     "skin=15": {
       "model": "void_aperture:block/orbit_command"
+    },
+    "skin=16": {
+      "model": "void_aperture:block/orbit_command"
+    },
+    "skin=17": {
+      "model": "void_aperture:block/orbit_command"
+    },
+    "skin=18": {
+      "model": "void_aperture:block/orbit_command"
+    },
+    "skin=19": {
+      "model": "void_aperture:block/orbit_command"
+    },
+    "skin=20": {
+      "model": "void_aperture:block/orbit_command"
+    },
+    "skin=21": {
+      "model": "void_aperture:block/orbit_command"
+    },
+    "skin=22": {
+      "model": "void_aperture:block/orbit_command"
+    },
+    "skin=23": {
+      "model": "void_aperture:block/orbit_command"
+    },
+    "skin=24": {
+      "model": "void_aperture:block/orbit_command"
+    },
+    "skin=25": {
+      "model": "void_aperture:block/orbit_command"
+    },
+    "skin=26": {
+      "model": "void_aperture:block/orbit_command"
+    },
+    "skin=27": {
+      "model": "void_aperture:block/orbit_command"
+    },
+    "skin=28": {
+      "model": "void_aperture:block/orbit_command"
+    },
+    "skin=29": {
+      "model": "void_aperture:block/orbit_command"
+    },
+    "skin=30": {
+      "model": "void_aperture:block/orbit_command"
+    },
+    "skin=31": {
+      "model": "void_aperture:block/orbit_command"
+    },
+    "skin=32": {
+      "model": "void_aperture:block/orbit_command"
+    },
+    "skin=33": {
+      "model": "void_aperture:block/orbit_command"
+    },
+    "skin=34": {
+      "model": "void_aperture:block/orbit_command"
+    },
+    "skin=35": {
+      "model": "void_aperture:block/orbit_geometry"
+    },
+    "skin=36": {
+      "model": "void_aperture:block/orbit_command"
+    },
+    "skin=37": {
+      "model": "void_aperture:block/orbit_geometry"
+    },
+    "skin=38": {
+      "model": "void_aperture:block/orbit_command"
+    },
+    "skin=39": {
+      "model": "void_aperture:block/orbit_command"
     }
   }
 }

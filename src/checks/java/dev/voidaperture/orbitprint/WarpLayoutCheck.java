@@ -56,9 +56,21 @@ public final class WarpLayoutCheck {
         System.out.println("Field overlay: 66,125 columns and exposed edges passed");
     }
     public static void main(String[] args){
-        if(WarpLayout.CELLS.length!=2023)throw new AssertionError("incomplete plan");
+        if(WarpLayout.CELLS.length!=1736||PrismPlan.R5C.count()!=1952||Blueprint.TOTAL+1!=2023)throw new AssertionError("incomplete plan");
+        var console=PrismPlan.TRIO.get(Blueprint.CONSOLE);
+        if(console.x()!=0||console.y()!=2||console.z()!=14)throw new AssertionError("console moved");
+        int lamps=0;
+        var counts=new int[3];
+        for(int slot:PrismPlan.TRIO.order)counts[PrismPlan.TRIO.ingredient(slot).ordinal()]++;
+        if(!java.util.Arrays.equals(counts,new int[]{1699,32,4}))throw new AssertionError("materials");
+        for(var c:WarpLayout.CELLS){
+            if(c.x()==0&&c.z()==0&&c.y()>=3&&c.y()<15)throw new AssertionError("solid crystal or beam");
+            if(c.y()>=6&&c.y()<10)throw new AssertionError("blocked air gap");
+            if(c.y()==12&&((c.x()==-9&&c.z()==-8)||(c.x()==-2&&c.z()==11)||(c.x()==11&&c.z()==-4)))lamps++;
+        }
+        if(lamps!=3)throw new AssertionError("column count");
         var bounds=WarpLayout.bounds(WarpLayout.CELLS);
-        if(bounds.radiusX()!=14.5||bounds.radiusZ()!=14.5||bounds.offsetZ()!=0)
+        if(bounds.height()!=18||bounds.radiusX()!=14.5||bounds.radiusZ()!=14.5||bounds.offsetZ()!=0)
             throw new AssertionError("orbit pivot "+bounds);
         for(int depth:new int[]{2,5,29}){
             int half=(depth-1)/2;
@@ -67,8 +79,8 @@ public final class WarpLayoutCheck {
         }
         System.out.println("Warp foundation pivots and beam dimensions passed: "+bounds);
         checkOutline();
-        expect(17,0,0);expect(18,0,18);expect(32,0,1237);expect(32,1,348);
-        expect(32,2,349);expect(32,3,0);expect(33,3,10);
+        expect(17,0,0);expect(18,0,8);expect(32,0,1003);expect(32,1,261);
+        expect(32,2,245);expect(32,3,0);expect(33,3,4);
         System.out.println("Warp coverage: 28 cases passed");
     }
 }

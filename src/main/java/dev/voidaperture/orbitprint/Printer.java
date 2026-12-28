@@ -49,7 +49,7 @@ public final class Printer extends BlockEntity {
     boolean volunteer(ServerPlayer p){
         int state=standbyState(p);
         if(state==0)return false;
-        if(state==1&&!freePrinting&&!enough(remaining(built),count(p))){tell(p,"接班需要备齐剩余材料");return false;}
+        if(state==1&&!freePrinting&&!enough(needed(),count(p))){tell(p,"接班需要备齐剩余材料");return false;}
         standby=state==1?p:null;
         tell(p,standby==null?"已取消接班":"已登记，原施工者离开后自动接班。离开 32 格范围即取消。");
         return true;
@@ -65,7 +65,7 @@ public final class Printer extends BlockEntity {
         turns=facing;warpLink=link==null?null:link.immutable();claim(owner);
     }
     void finishWarp(){
-        built.set(0,SIZE);phase=Phase.FORMED;checked=true;formedAt=level.getGameTime();
+        built.set(0,required());phase=Phase.FORMED;checked=true;formedAt=level.getGameTime();
         nextCheck=formedAt+40;sync();
     }
     private int warpRefreshTicks;
@@ -75,7 +75,7 @@ public final class Printer extends BlockEntity {
     // Read the live section so a later block change can never be undone by this refresh.
     private void refreshWarp(ServerLevel w){
         var sections=new HashMap<SectionPos,it.unimi.dsi.fastutil.shorts.ShortSet>();
-        for(int i=-1;i<TOTAL;i++){
+        for(int i=-1;i<total();i++){
             var at=i<0?worldPosition:target(i);
             if(!w.hasChunkAt(at)||i>=0&&!ours(i))continue;
             sections.computeIfAbsent(SectionPos.of(at),k->new it.unimi.dsi.fastutil.shorts.ShortOpenHashSet())
@@ -97,17 +97,38 @@ public final class Printer extends BlockEntity {
     }
 
     static final Set<Printer> CLIENT_PRINTERS=Collections.newSetFromMap(new WeakHashMap<>());
-    int visualRefresh;
+    PrismPlan prism=PrismPlan.TRIO;
+    int required(){return prism!=null?prism.count():SIZE;}
+    static Material ingredient(int slot,PrismPlan prism){return prism!=null?prism.ingredient(slot):PLAN.get(slot).material();}
+    int[] needed(){
+        if(prism==null)return remaining(built);
+        int[] result=new int[Material.values().length];
+        for(int i=built.nextClearBit(0);i<required();i=built.nextClearBit(i+1))result[ingredient(i,prism).ordinal()]++;
+        return result;
+    }
+    int total(){return prism!=null?prism.count():TOTAL;}
+    int visualRefresh,visualMode;
+    public void setVisualMode(int mode){
+        if(prism==null||visualMode==mode)return;
+        visualMode=mode;
+        level.sendBlockUpdated(worldPosition,getBlockState(),getBlockState(),Block.UPDATE_CLIENTS);
+    }
     @Override public void onLoad(){
         super.onLoad();
+        if(level instanceof ServerLevel)HandBuild.loaded.add(this);
         if(level!=null&&level.isClientSide){
-            CLIENT_PRINTERS.add(this);
+            CLIENT_PRINTERS.add(this);Member.dirty.add(net.minecraft.core.SectionPos.of(worldPosition));
             if(phase==Phase.FORMED)visualRefresh=2;
         }
     }
     @Override public void setRemoved(){
-        if(level!=null&&level.isClientSide)CLIENT_PRINTERS.remove(this);
+        if(level instanceof ServerLevel)HandBuild.loaded.remove(this);
+        if(level!=null&&level.isClientSide&&CLIENT_PRINTERS.remove(this))Member.dirty.add(net.minecraft.core.SectionPos.of(worldPosition));
         super.setRemoved();
+    }
+    @Override public void onChunkUnloaded(){
+        if(level!=null&&level.isClientSide&&CLIENT_PRINTERS.remove(this))Member.dirty.add(net.minecraft.core.SectionPos.of(worldPosition));
+        super.onChunkUnloaded();
     }
     void warpRemoval(boolean active){dismantling=active;}
     private boolean warpActive(ServerLevel world){
@@ -128,20 +149,25 @@ public final class Printer extends BlockEntity {
     static BlockPos offset(BlockPos origin,int turns,int x,int y,int z){
         return origin.offset(rotatedX(turns,x,z),y,rotatedZ(turns,x,z));
     }
-    static BlockPos target(BlockPos origin,int index,int turns){
+    static BlockPos target(BlockPos origin,int index,int turns,PrismPlan prism){
+        if(prism!=null){
+            var v=prism.get(index);
+            return offset(origin,turns,v.x(),v.y(),v.z()-14);
+        }
         if(index>=SIZE){
             var v=VOLUME.get(index-SIZE);return offset(origin,turns,v.x(),v.y(),v.z()-14);
         }
         Cell c=PLAN.get(index);return offset(origin,turns,c.x(),c.y(),c.z()-14);
     }
-    BlockPos target(int index){return target(worldPosition,index,turns);}
+    BlockPos target(int index){return target(worldPosition,index,turns,prism);}
     public BlockPos outputPosition(Direction face){return center().relative(face,14).above(2);}
     BlockPos center(){return offset(worldPosition,turns,0,0,-14);}
     static Item item(Material m){
         Item i=ForgeRegistries.ITEMS.getValue(OrbitPrint.id(m.path));return i==Items.AIR?null:i;
     }
-    static BlockState materialState(int slot,int turns){
-        Cell c=PLAN.get(slot);
+    static BlockState materialState(int slot,int turns,PrismPlan prism){
+        var v=prism!=null?prism.get(slot):null;
+        Cell c=prism!=null?new Cell(v.x(),v.y(),v.z(),ingredient(slot,prism)):PLAN.get(slot);
         if(!(item(c.material()) instanceof BlockItem bi))return null;
         var state=bi.getBlock().defaultBlockState();
         var facing=net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING;
@@ -152,21 +178,29 @@ public final class Printer extends BlockEntity {
     }
     void claim(Player p){if(owner==null){owner=p.getUUID();setChanged();}}
     private CompoundTag display(CompoundTag t){
+        t.putBoolean("PrismBlocks",prism!=null);t.putBoolean("PrismFX",prism==PrismPlan.R5);t.putBoolean("Tripod",prism==PrismPlan.TRIO);
         if(isWarp())t.putBoolean("WarpVisual",true);
         t.putInt("Turns",turns);t.putLongArray("Manual",manual.toLongArray());t.putString("Phase",phase.name());t.putLongArray("Built",built.toLongArray());t.putLong("FormedAt",formedAt);return t;
     }
-    @Override public CompoundTag getUpdateTag(){return display(new CompoundTag());}
+    @Override public CompoundTag getUpdateTag(){
+        var tag=display(new CompoundTag());
+        tag.putByte("PrismMode",(byte)visualMode);
+        return tag;
+    }
     @Override public ClientboundBlockEntityDataPacket getUpdatePacket(){return ClientboundBlockEntityDataPacket.create(this);}
     @Override protected void saveAdditional(CompoundTag t){
         super.saveAdditional(t);if(warpLink!=null)t.putLong("WarpLink",warpLink.asLong());t.putBoolean("EmbeddedConsole",!migrateConsole);t.putBoolean("ConfirmVolume",needsConfirmation);display(t);t.putBoolean("FreePrinting",freePrinting);t.putUUID("Station",station);if(owner!=null)t.putUUID("Owner",owner);
     }
     @Override public void load(CompoundTag t){
         super.load(t);
+        var previousPhase=phase;
+        prism=t.getBoolean("Tripod")?PrismPlan.TRIO:PrismPlan.read(t.getBoolean("PrismBlocks"),t.getBoolean("PrismFX"));
         try{phase=Phase.valueOf(t.getString("Phase"));}catch(IllegalArgumentException e){phase=Phase.IDLE;}
-        built.clear();built.or(BitSet.valueOf(t.getLongArray("Built")));built.clear(SIZE,Math.max(SIZE,built.length()));
+        built.clear();built.or(BitSet.valueOf(t.getLongArray("Built")));built.clear(required(),Math.max(required(),built.length()));
         turns=t.getInt("Turns")&3;manual.clear();manual.or(BitSet.valueOf(t.getLongArray("Manual")));manual.and(built);
         formedAt=t.getLong("FormedAt");
         warpVisual=t.getBoolean("WarpVisual");
+        visualMode=Math.max(0,Math.min(2,t.getByte("PrismMode")));
         warpLink=t.contains("WarpLink",net.minecraft.nbt.Tag.TAG_LONG)?BlockPos.of(t.getLong("WarpLink")):null;
         freePrinting=t.getBoolean("FreePrinting");
         needsConfirmation=t.getBoolean("ConfirmVolume");resetShell=phase==Phase.PAUSED;
@@ -174,7 +208,7 @@ public final class Printer extends BlockEntity {
         if(t.hasUUID("Owner"))owner=t.getUUID("Owner");
         migrateConsole=t.hasUUID("Station")&&!t.getBoolean("EmbeddedConsole");
         checked=false;nextCheck=0;
-        if(level!=null&&level.isClientSide)visualRefresh=phase==Phase.FORMED?2:0;
+        if(level!=null&&level.isClientSide&&previousPhase!=phase)visualRefresh=phase==Phase.FORMED?2:0;
     }
     private void sync(){
         setChanged();level.sendBlockUpdated(worldPosition,getBlockState(),getBlockState(),Block.UPDATE_CLIENTS);
@@ -196,13 +230,13 @@ public final class Printer extends BlockEntity {
         return have;
     }
     private void status(Player p){
-        int[] need=remaining(built),have=count(p);
+        int[] need=needed(),have=count(p);
         StringJoiner msg=new StringJoiner("  ");
         for(var m:Material.values()){
             int k=m.ordinal();
             msg.add(m.label+" "+have[k]+"/"+need[k]+(have[k]<need[k]?"（缺 "+(need[k]-have[k])+"）":""));
         }
-        tell(p,"已打印 "+built.cardinality()+"/"+SIZE+"　背包/所需　"+msg);
+        tell(p,"已打印 "+built.cardinality()+"/"+required()+"　背包/所需　"+msg);
     }
     private boolean loaded(){
         for(int x:new int[]{-14,0,14})for(int z:new int[]{-28,-14,0})
@@ -218,15 +252,15 @@ public final class Printer extends BlockEntity {
             ||!(world.getBlockEntity(pos) instanceof Member m))return null;
         Printer p=m.controller();
         return p!=null&&p.phase==Phase.FORMED&&p.owner!=null
-            &&p.built.cardinality()==SIZE&&p.loaded()&&p.warpActive(world)?p:null;
+            &&p.built.cardinality()==p.required()&&p.loaded()&&p.warpActive(world)?p:null;
     }
     public boolean verifyProduction(java.util.function.Predicate<BlockPos> permitted){
         if(phase!=Phase.FORMED||!loaded()||!permitted.test(worldPosition))return false;
-        for(int i=0;i<TOTAL;i++){
+        for(int i=0;i<total();i++){
             var at=target(i);
             if(!permitted.test(at))return false;
             if(ours(i))continue;
-            if(i>=SIZE||!manual.get(i)||!(item(PLAN.get(i).material()) instanceof BlockItem bi)
+            if(i>=required()||!manual.get(i)||!(item(ingredient(i,prism)) instanceof BlockItem bi)
                 ||!level.getBlockState(at).is(bi.getBlock()))return false;
         }
         return true;
@@ -235,18 +269,18 @@ public final class Printer extends BlockEntity {
     private String inspect(Player applicant){
         if(!loaded())return "请先加载完整施工区域";
         built.clear();manual.clear();String problem=null;
-        for(int i=0;i<SIZE;i++){
+        for(int i=0;i<required();i++){
             BlockPos at=target(i);
             if(ours(i)){built.set(i);continue;}
             // A repaired real block remains its own block, including any port data.
-            Item required=item(PLAN.get(i).material());
+            Item required=item(ingredient(i,prism));
             if(required instanceof BlockItem bi && level.getBlockState(at).is(bi.getBlock())){
                 built.set(i);manual.set(i);continue;
             }
             if(problem==null)problem=blocked(at,applicant);
         }
         // Check occupied deployment cells before charging the first material.
-        if(applicant!=null&&problem==null)for(int i=SIZE;i<TOTAL;i++){
+        if(applicant!=null&&problem==null)for(int i=required();i<total();i++){
             if(!ours(i)&&(problem=blocked(target(i),applicant))!=null)break;
         }
         checked=true;return problem;
@@ -270,7 +304,7 @@ public final class Printer extends BlockEntity {
         String problem=inspect(p);
         if(problem!=null){pause(p,problem);return;}
         freePrinting=true;needsConfirmation=false;
-        if(built.cardinality()==SIZE){form(p);return;}
+        if(built.cardinality()==required()){form(p);return;}
         standby=null;operator=p.getUUID();phase=Phase.PRINTING;sync();tell(p,"创造模式免材料施工已开始。请留在核心 32 格内。");
     }
     void use(Player p,boolean hide){
@@ -285,24 +319,24 @@ public final class Printer extends BlockEntity {
         }
         String problem=inspect(p);
         if(problem!=null){pause(p,problem);return;}
-        if(built.cardinality()==SIZE){form(p);return;}
+        if(built.cardinality()==required()){form(p);return;}
         status(p);
         if(phase==Phase.IDLE||phase==Phase.FORMED){
-            phase=Phase.PREVIEW;sync();tell(p,"投影已展开，向"+heading()+" 28 格。右键核心打开控制面板。");return;
+            phase=Phase.PREVIEW;sync();tell(p,prism!=null?"向"+heading()+" 28 格。潜行右击投影搭建，青色用框架、紫色用透镜、金色用信标。":"投影已展开，向"+heading()+" 28 格。右键核心打开控制面板。");return;
         }
         for(Material m:Material.values())if(item(m)==null){pause(p,"找不到材料 "+m.path);return;}
-        if(!enough(remaining(built),count(p))){pause(p,"材料不足，未扣料");return;}
+        if(!enough(needed(),count(p))){pause(p,"材料不足，未扣料");return;}
         standby=null;operator=p.getUUID();phase=Phase.PRINTING;sync();tell(p,"开始打印，面板可暂停。请留在核心 32 格内。");
     }
     private boolean resetShell,needsConfirmation;
     private void skinFrame(boolean formed){
-        for(int i=0;i<SIZE;i++){
+        for(int i=0;i<required();i++){
             var pos=target(i);
             if(!level.hasChunkAt(pos)||!ours(i))continue;
             if(i==CONSOLE&&level.getBlockState(pos).is(OrbitPrint.part)){
                 ((Member)level.getBlockEntity(pos)).upgradeFrame(this,formed);continue;
             }
-            var state=OrbitPrint.surface(i,turns,formed);
+            var state=OrbitPrint.surface(i,turns,prism,formed);
             if(level.getBlockState(pos)!=state)level.setBlock(pos,state,Block.UPDATE_CLIENTS);
         }
     }
@@ -311,14 +345,14 @@ public final class Printer extends BlockEntity {
         phase=Phase.PAUSED;resetShell=true;needsConfirmation=true;sync();nearby("结构缺件，请核验并修复");
     }
     private void clearVolume(){
-        for(int i=SIZE;i<TOTAL;i++){
+        for(int i=required();i<total();i++){
             var at=target(i);
             if(level.hasChunkAt(at)&&ours(i))((Member)level.getBlockEntity(at)).release();
         }
     }
     private String fillVolume(Player p){
         var missing=new ArrayList<Integer>();
-        for(int i=SIZE;i<TOTAL;i++){
+        for(int i=required();i<total();i++){
             if(ours(i))continue;
             if(p==null||!controls(p)||!p.isAlive()||p.isSpectator()||p.level()!=level)return "请在有效范围内核验";
             var at=target(i);
@@ -335,7 +369,7 @@ public final class Printer extends BlockEntity {
                 var at=target(i);
                 if(!level.getBlockState(at).isAir())return "成型空间已变化";
                 before.add(BlockSnapshot.create(level.dimension(),level,at));
-                if(!level.setBlock(at,OrbitPrint.surface(i,turns,true),Block.UPDATE_CLIENTS))
+                if(!level.setBlock(at,OrbitPrint.surface(i,turns,prism,true),Block.UPDATE_CLIENTS))
                     return "无法成型 "+at.toShortString();
                 if(!(level.getBlockEntity(at) instanceof Member m)){
                     before.get(before.size()-1).restore(true,false);
@@ -346,8 +380,8 @@ public final class Printer extends BlockEntity {
             boolean cancelled=before.size()==1?ForgeEventFactory.onBlockPlace(p,before.get(0),Direction.UP):
                 ForgeEventFactory.onMultiBlockPlace(p,before,Direction.UP);
             if(cancelled||isRemoved())return "保护规则阻止成型";
-            for(int i=0;i<TOTAL;i++)if(!ours(i)&&!(i<SIZE&&manual.get(i)
-                &&level.getBlockState(target(i)).getBlock().asItem()==item(PLAN.get(i).material())))return "成型期间结构发生变化";
+            for(int i=0;i<total();i++)if(!ours(i)&&!(i<required()&&manual.get(i)
+                &&level.getBlockState(target(i)).getBlock().asItem()==item(ingredient(i,prism))))return "成型期间结构发生变化";
             ok=true;return null;
         }finally{
             if(!ok)for(int k=before.size()-1;k>=0;k--){
@@ -363,7 +397,7 @@ public final class Printer extends BlockEntity {
         if(p==null||!controls(p)||!level.mayInteract(p,at)||level.getBlockEntity(at)!=null
                 ||!(item(Material.FRAME) instanceof BlockItem bi)||!level.getBlockState(at).is(bi.getBlock()))return false;
         BlockSnapshot old=BlockSnapshot.create(level.dimension(),level,at);
-        if(!level.setBlock(at,OrbitPrint.surface(CONSOLE,turns,false),Block.UPDATE_CLIENTS))return false;
+        if(!level.setBlock(at,OrbitPrint.surface(CONSOLE,turns,prism,false),Block.UPDATE_CLIENTS))return false;
         boolean bound=false;
         try{
             if(ForgeEventFactory.onBlockPlace(p,old,Direction.UP)||isRemoved()
@@ -381,7 +415,7 @@ public final class Printer extends BlockEntity {
         }
         needsConfirmation=false;resetShell=false;
         skinFrame(true);
-        if(phase!=Phase.FORMED){formedAt=level.getGameTime();tell(p,"结构核验通过，已切换为整机模型");}
+        if(phase!=Phase.FORMED){formedAt=level.getGameTime();tell(p,"结构核验通过，穹轨已成型");}
         standby=null;phase=Phase.FORMED;nextCheck=level.getGameTime()+40;sync();
     }
     void damaged(int i){
@@ -391,7 +425,7 @@ public final class Printer extends BlockEntity {
         built.clear(i);manual.clear(i);phase=Phase.PAUSED;nextCheck=0;sync();
     }
     void step(ServerLevel w){
-        if(warpRefreshTicks>0&&--warpRefreshTicks==0&&phase==Phase.FORMED&&built.cardinality()==SIZE)
+        if(warpRefreshTicks>0&&--warpRefreshTicks==0&&phase==Phase.FORMED&&built.cardinality()==required())
             refreshWarp(w);
         if(isWarp()){
             // Warp members never become hand repairs or fall back to the ordinary printing/refund path.
@@ -420,7 +454,7 @@ public final class Printer extends BlockEntity {
             var old=(BitSet)built.clone();
             var previousManual=(BitSet)manual.clone();
             inspect(null);
-            if(built.cardinality()==SIZE&&!needsConfirmation){
+            if(built.cardinality()==required()&&!needsConfirmation){
                 var player=w.players().stream().filter(p->p.isAlive()&&p.mayBuild()&&!p.isSpectator()&&w.mayInteract(p,worldPosition))
                     .min(java.util.Comparator.comparingDouble(p->worldPosition.distToCenterSqr(p.position()))).orElse(null);
                 if(player!=null&&worldPosition.distToCenterSqr(player.position())<=1024)form(player);
@@ -435,10 +469,10 @@ public final class Printer extends BlockEntity {
             if(!loaded())return;
             var previousManual=(BitSet)manual.clone();
             inspect(null);
-            if(built.cardinality()!=SIZE){
+            if(built.cardinality()!=required()){
                 resetShell=true;pause(null,"检测到结构缺件");nearby("检测到结构缺件，请在核心面板继续打印");
             }else{
-                for(int i=SIZE;i<TOTAL;i++)if(!ours(i)){volumeBroken();return;}
+                for(int i=required();i<total();i++)if(!ours(i)){volumeBroken();return;}
                 if(!previousManual.equals(manual))sync();
             }
             return;
@@ -448,7 +482,7 @@ public final class Printer extends BlockEntity {
         if(standby!=null&&!eligible(standby))standby=null;
         if(!eligible(p)){
             var next=standby;standby=null;
-            if(next==null||!freePrinting&&!enough(remaining(built),count(next))){
+            if(next==null||!freePrinting&&!enough(needed(),count(next))){
                 pause(null,"施工者离开");nearby("施工已暂停，可从核心面板接手续打");return;
             }
             String issue=inspect(next);
@@ -459,32 +493,52 @@ public final class Printer extends BlockEntity {
         if(!checked){
             // 从世界重新读取构件归属，避免仅凭缓存进度认定结构完整。
             String error=inspect(p);if(error!=null){pause(p,error);return;}
-            if(!freePrinting&&!enough(remaining(built),count(p))){pause(p,"剩余材料不足");return;}
+            if(!freePrinting&&!enough(needed(),count(p))){pause(p,"剩余材料不足");return;}
         }
         for(int n=0;n<BATCH;n++){
             int i=built.nextClearBit(0);
-            if(i>=SIZE)break;
+            if(i>=required())break;
+            if(prism!=null)for(int next:prism.order)if(!built.get(next)){i=next;break;}
             String error=place(w,p,i,freePrinting);
             if(error!=null){pause(p,error);return;}
             built.set(i);
         }
-        if(built.cardinality()==SIZE){
+        if(built.cardinality()==required()){
             // 从世界重新读取构件归属，避免仅凭缓存进度认定结构完整。
             String error=inspect(p);
-            if(error==null&&built.cardinality()==SIZE)form(p);else pause(p,error==null?"结构有缺口":error);
+            if(error==null&&built.cardinality()==required())form(p);else pause(p,error==null?"结构有缺口":error);
         }else if(w.getGameTime()%3==0)sync();else setChanged();
     }
+    void handBuild(ServerPlayer p,int slot){
+        if(prism==null||isWarp()||p.level()!=level||!controls(p)||p.isSpectator()||!p.isAlive()
+                ||(phase!=Phase.PREVIEW&&phase!=Phase.PAUSED)||built.get(slot)||!loaded())return;
+        var material=ingredient(slot,prism);
+        if(!acceptable(p.getMainHandItem(),item(material))){
+            tell(p,"此格需要"+material.label);return;
+        }
+        var error=place((ServerLevel)level,p,slot,p.isCreative(),true);
+        if(error!=null){tell(p,error);return;}
+        built.set(slot);
+        if(built.cardinality()==required()){
+            var issue=inspect(p);
+            if(issue==null&&built.cardinality()==required()){form(p);return;}
+        }
+        sync();
+    }
     private String place(ServerLevel w,Player p,int i,boolean free){
+        return place(w,p,i,free,false);
+    }
+    private String place(ServerLevel w,Player p,int i,boolean free,boolean byHand){
         BlockPos at=target(i);
         String why=blocked(at,p);if(why!=null)return why;
-        BlockState state=OrbitPrint.surface(i,turns,false);
+        BlockState state=OrbitPrint.surface(i,turns,prism,false);
         if(!w.isUnobstructed(state,at,CollisionContext.empty()))return "实体占位 "+at.toShortString();
-        Item required=item(PLAN.get(i).material());
+        Item required=item(ingredient(i,prism));
         var slots=p.getInventory().items;
-        int k=0;
+        int k=byHand?p.getInventory().selected:0;
         if(!free){
             while(k<slots.size()&&!acceptable(slots.get(k),required))k++;
-            if(k==slots.size())return "背包中的"+PLAN.get(i).material().label+"不足";
+            if(k==slots.size())return "背包中的"+ingredient(i,prism).label+"不足";
         }else if(!p.isCreative())return "免材料施工需要创造模式";
         // 先保存现场。只有放置事件通过且背包仍有原材料时才扣料，否则在 finally 中恢复。
         BlockSnapshot before=BlockSnapshot.create(w.dimension(),w,at);
@@ -492,7 +546,7 @@ public final class Printer extends BlockEntity {
         boolean committed=false;
         try{
             if(ForgeEventFactory.onBlockPlace(p,before,Direction.UP))return "施工被保护规则阻止 "+at.toShortString();
-            if(isRemoved()||phase!=Phase.PRINTING||!(w.getBlockEntity(at) instanceof Member member)
+            if(isRemoved()||(byHand?phase!=Phase.PREVIEW&&phase!=Phase.PAUSED:phase!=Phase.PRINTING)||!(w.getBlockEntity(at) instanceof Member member)
                     ||(free?!p.isCreative():!acceptable(slots.get(k),required)))return "施工状态已变化";
             member.bind(this,i,!free);
             if(!free){slots.get(k).shrink(1);p.getInventory().setChanged();}
@@ -517,13 +571,13 @@ public final class Printer extends BlockEntity {
         if(!loaded()){tell(p,"拆除前需加载完整区域，未改动任何方块");return false;}
         var cells=new ArrayList<TeardownCell>();
         int[] returns=new int[Material.values().length];
-        for(int i=0;i<TOTAL;i++){
+        for(int i=0;i<total();i++){
             var at=target(i);
             if(!w.hasChunkAt(at)){tell(p,"拆除前需加载完整区域，未改动任何方块");return false;}
             if(!ours(i))continue; // Hand-placed materials or another station never belong to us.
             var part=(Member)w.getBlockEntity(at);
-            boolean paid=i<SIZE&&part.wasPaid();
-            if(paid)returns[PLAN.get(i).material().ordinal()]++;
+            boolean paid=i<required()&&part.wasPaid();
+            if(paid)returns[ingredient(i,prism).ordinal()]++;
             cells.add(new TeardownCell(i,at,w.getBlockState(at),part,paid));
         }
         cells.add(new TeardownCell(-1,worldPosition,w.getBlockState(worldPosition),this,false));
@@ -604,7 +658,7 @@ public final class Printer extends BlockEntity {
     void release(){
         if(dismantling||isWarp())return;
         clearVolume();
-        for(int i=0;i<SIZE;i++){
+        for(int i=0;i<required();i++){
             BlockPos at=target(i);
             if(level.hasChunkAt(at)&&ours(i))((Member)level.getBlockEntity(at)).release();
         }

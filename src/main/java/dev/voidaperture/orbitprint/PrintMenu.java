@@ -13,7 +13,7 @@ final class PrintMenu extends AbstractContainerMenu {
     static final int CREATIVE_FORM=6, SURVIVAL_DISMANTLE=7;
     static final int STANDBY=8, RELIEF=11;
     static final int MODE=10, CREATIVE=1, SURVIVAL=2;
-    private final SimpleContainerData fields=new SimpleContainerData(12);
+    private final SimpleContainerData fields=new SimpleContainerData(13);
     private final Printer core;
     private final Player viewer;
     PrintMenu(int id,Inventory inv){this(id,inv,null);}
@@ -25,13 +25,14 @@ final class PrintMenu extends AbstractContainerMenu {
     }
     private void refresh(){
         if(core==null)return;
-        fields.set(0,core.phase.ordinal());fields.set(1,core.built.cardinality());fields.set(2,core.turns);
+        fields.set(12,core.required());fields.set(0,core.phase.ordinal());fields.set(1,core.built.cardinality());fields.set(2,core.turns);
         fields.set(3,core.controls(viewer)?1:0);
         fields.set(RELIEF,core.standbyState(viewer));
         fields.set(MODE,viewer instanceof ServerPlayer sp?mode(sp):0);
-        int[] stock=core.count(viewer),need=remaining(core.built);
+        int[] stock=core.count(viewer),need=core.needed();
         for(int i=0;i<3;i++){fields.set(4+i,stock[i]);fields.set(7+i,need[i]);}
     }
+    int required(){return Math.max(1,fields.get(12));}
     int get(int i){return fields.get(i);}
     private static int mode(ServerPlayer p){
         GameType mode=p.gameMode.getGameModeForPlayer();

@@ -1,7 +1,7 @@
 {
   "variants": {
     "": {
-      "model": "void_aperture:block/orbit_printer_core"
+      "model": "void_aperture:block/orbit_geometry"
     }
   }
 }

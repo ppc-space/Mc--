@@ -44,23 +44,23 @@ public final class OrbitScreen extends AbstractContainerScreen<OrbitMenu> {
     @SubscribeEvent public static void register(FMLClientSetupEvent e){e.enqueueWork(()->MenuScreens.register(OrbitMenu.TYPE.get(),OrbitScreen::new));}
     @Override protected void init(){
         super.init();for(int i=0;i<8;i++){
-            int id=i;controls[i]=addRenderableWidget(dev.voidaperture.DaylightButton.make(Component.translatable(i<4?"orbit.va.assemble":"orbit.va.pause"),b->{
+            int id=i;controls[i]=addRenderableWidget(OrbitButton.make(Component.translatable(i<4?"orbit.va.assemble":"orbit.va.pause"),b->{
                 if(minecraft.gameMode!=null)minecraft.gameMode.handleInventoryButtonClick(menu.containerId,id);
             }).bounds(leftPos+(i<4?138:194),topPos+28+(i%4)*20,52,18).build());
         }
         for(int i=8;i<16;i++){
             int id=i;int j=i-8;
             var label=i<12?Component.literal(ARMS[j]):Component.translatable("orbit.va.printer."+i);
-            controls[i]=addRenderableWidget(dev.voidaperture.DaylightButton.make(label,b->{
+            controls[i]=addRenderableWidget(OrbitButton.make(label,b->{
                 if(minecraft.gameMode!=null)minecraft.gameMode.handleInventoryButtonClick(menu.containerId,id);
             }).bounds(leftPos+8+(j%4)*61,topPos+151+(j/4)*20,58,18).build());
         }
-        layers=addRenderableWidget(dev.voidaperture.DaylightButton.make(LayerBlueprintScreen.label("open"),b->{
+        layers=addRenderableWidget(OrbitButton.make(LayerBlueprintScreen.label("open"),b->{
             if(minecraft.gameMode!=null&&menu.layers())minecraft.gameMode.handleInventoryButtonClick(menu.containerId,LayerBlueprintMenu.OPEN);
         }).bounds(leftPos+182,topPos+188,67,18).build());
         for(int i=0;i<7;i++){
             int id=i;
-            operations[i]=addRenderableWidget(dev.voidaperture.DaylightButton.make(Component.literal(NAMES[i]),b->{
+            operations[i]=addRenderableWidget(OrbitButton.make(Component.literal(NAMES[i]),b->{
                 if(id<4)choose(id);
                 else if(minecraft.gameMode!=null)minecraft.gameMode.handleInventoryButtonClick(menu.containerId,32+4*(id-4)+chosen);
             }).bounds(leftPos+8+(i<4?i*61:(i-4)*81),topPos+(i<4?151:175),i<4?58:78,19).build());
@@ -96,7 +96,7 @@ public final class OrbitScreen extends AbstractContainerScreen<OrbitMenu> {
         updateButtons();
     }
     private Button action(String label,int x,int y,int w,Runnable action){
-        return addRenderableWidget(dev.voidaperture.DaylightButton.make(Component.literal(label),b->action.run()).bounds(leftPos+x,topPos+y,w,16).build());
+        return addRenderableWidget(OrbitButton.make(Component.literal(label),b->action.run()).bounds(leftPos+x,topPos+y,w,16).build());
     }
     private int input(int i){
         try{return Integer.parseInt(orderInput[i].getValue());}
@@ -109,6 +109,7 @@ public final class OrbitScreen extends AbstractContainerScreen<OrbitMenu> {
     }
     private void updateButtons(){
         for(int i=0;i<7;i++){
+            ((OrbitButton)operations[i]).selected(i<4&&i==chosen);
             operations[i].visible=menu.command()&&(i<4||!orders);
             boolean live=menu.status()==1&&menu.value(chosen,0)>0;
             operations[i].active=i<4?i!=chosen:live&&switch(i){
@@ -177,16 +178,50 @@ public final class OrbitScreen extends AbstractContainerScreen<OrbitMenu> {
     }
     @Override protected void containerTick(){super.containerTick();updateButtons();}
     @Override protected void renderBg(GuiGraphics g,float delta,int mx,int my){
-        g.fill(leftPos-2,topPos-2,leftPos+imageWidth+2,topPos+imageHeight+2,menu.command()?ConsolePalette.ACCENT:ConsolePalette.ACCENT);
-        g.fill(leftPos,topPos,leftPos+imageWidth,topPos+imageHeight,menu.command()?ConsolePalette.PANEL:ConsolePalette.PANEL);
-        for(int i=0;i<4;i++)g.fill(leftPos+8,topPos+28+i*20,leftPos+133,topPos+46+i*20,menu.command()?(chosen==i?ConsolePalette.HIGHLIGHT:ConsolePalette.HEADER):ConsolePalette.HEADER);
+        int x=leftPos,y=topPos;
+        g.fill(x+3,y-2,x+255,y+238,0xff58657d);
+        g.fill(x-2,y+3,x+260,y+233,0xff58657d);
+        g.fill(x,y,x+258,y+236,0xff100d1b);
+        g.fill(x+3,y+2,x+255,y+26,0xff222339);
+        g.fill(x+3,y+2,x+5,y+25,0xffd4af6a);
+        for(int i=0;i<11;i++)
+            g.fill(x+207+i*4,y+5,x+209+i*4,y+(i%5==0?11:8),i%5==0?0xffd4af6a:0xff65708b);
+        for(int i=0;i<4;i++){
+            int row=y+28+i*20;
+            boolean selected=menu.command()&&chosen==i;
+            int lamp=switch(menu.value(i,0)){
+                case 1 -> menu.health(i)==0?0xff22d3ee:0xfff87171;
+                case 2 -> 0xffd4af6a;
+                case 3,4 -> 0xfff87171;
+                default -> 0xff475569;
+            };
+            g.fill(x+8,row,x+133,row+18,selected?0xff342951:0xff1c1e31);
+            g.fill(x+4,row+4,x+6,row+14,lamp);
+            if(selected)g.fill(x+8,row,x+10,row+18,0xffa78bfa);
+        }
+        if(!orders){
+            g.fill(x+8,y+121,x+249,y+148,0xff090913);
+            g.fill(x+4,y+121,x+6,y+148,0xff59617b);
+            if(menu.command()){
+                g.fill(x+8,y+220,x+249,y+221,0xff333952);
+                g.fill(x+8+61*chosen,y+220,x+66+61*chosen,y+222,0xffa78bfa);
+            }
+        }
+    }
+    private void fitted(GuiGraphics g,String text,int x,int y,int width,int ink){
+        float scale=Math.min(1f,(float)width/Math.max(1,font.width(text)));
+        g.pose().pushPose();
+        g.pose().translate(x,y+4,0);
+        g.pose().scale(scale,scale,1);
+        g.drawString(font,text,0,-4,ink,false);
+        g.pose().popPose();
     }
     @Override protected void renderLabels(GuiGraphics g,int mx,int my){
-        g.drawString(font,title,8,5,ConsolePalette.TEXT,false);
-        g.drawString(font,Component.translatable("orbit.va.status."+menu.status()),8,16,ConsolePalette.BLUE,false);
+        g.drawString(font,title,8,5,0xffecf2ff,false);
+        g.drawString(font,Component.translatable("orbit.va.status."+menu.status()),8,16,0xffb4a3ff,false);
         if(menu.command()&&menu.status()==1){
             String supply="折能 "+(menu.orderValue(48)&65535)+"  基片 "+menu.orderValue(26)+"/64";
-            g.drawString(font,supply,248-font.width(supply),16,ConsolePalette.CYAN,false);
+            g.drawString(font,supply,248-font.width(supply),16,0xff67e8f9,false);
         }
         for(int i=0;i<4;i++){
             if(menu.command()&&orders)break;
@@ -194,28 +229,28 @@ public final class OrbitScreen extends AbstractContainerScreen<OrbitMenu> {
             var label=Component.literal(ARMS[i]+"  ").append(Component.translatable("orbit.va.arm."+state));
             if(menu.status()==1&&state!=0&&menu.health(i)!=0)label.append(" !");
             if(kind!=0)label.append(" "+sampleName(i)+" "+menu.value(i,1)+(kind==2?"mB":""));
-            g.drawString(font,label,12,33+i*20,ConsolePalette.TEXT,false);
+            fitted(g,label.getString(),12,33+i*20,118,0xffecf2ff);
         }
         if(menu.command()){
             if(orders&&menu.status()==1){
                 int index=28+4*chosen;
-                g.drawString(font,"未交付 "+menu.orderValue(index)+"  批次 "+menu.orderValue(index+1)+"/"+menu.orderValue(index+2),9,108,ConsolePalette.BLUE,false);
+                fitted(g,"未交付 "+menu.orderValue(index)+"  批次 "+menu.orderValue(index+1)+"/"+menu.orderValue(index+2),9,108,154,0xffb4a3ff);
                 int budget=menu.orderValue(58+chosen*2)|(menu.orderValue(59+chosen*2)<<15);
                 boolean empty=budget==0&&menu.orderValue(index)>0;
                 String note=empty?"预算已用完，请修改工单":"余预算 "+budget+" · 物品按件，流体按桶";
-                g.drawString(font,note,9,119,empty?ConsolePalette.ALERT:ConsolePalette.MUTED,false);
-                for(int i=0;i<4;i++)g.drawString(font,INPUT_LABELS[i],8+61*i,149,ConsolePalette.MUTED,false);
+                fitted(g,note,9,119,154,empty?0xffff8989:0xffabbad1);
+                for(int i=0;i<4;i++)g.drawString(font,INPUT_LABELS[i],8+61*i,149,0xffabbad1,false);
                 return;
             }
             String hint=menu.status()==0?(menu.warped()?"五级折跃授权 · 空手点击投产":"主手持终极空间物质，点投产消耗 1 件"):"先选一臂，主手持样本或水桶、熔岩桶";
-            g.drawString(font,hint,9,124,ConsolePalette.BLUE,false);
-            g.drawString(font,"空手取物，空桶取液。暂停并清仓可退样。",9,137,ConsolePalette.MUTED,false);
+            g.drawString(font,hint,9,124,0xffb4a3ff,false);
+            g.drawString(font,"空手取物，空桶取液。暂停并清仓可退样。",9,137,0xffabbad1,false);
             return;
         }
-        g.drawString(font,Component.translatable("orbit.va.hint1"),8,126,ConsolePalette.CYAN,false);
-        g.drawString(font,Component.translatable("orbit.va.hint2"),8,138,ConsolePalette.CYAN,false);
+        g.drawString(font,Component.translatable("orbit.va.hint1"),8,126,0xff67e8f9,false);
+        g.drawString(font,Component.translatable("orbit.va.hint2"),8,138,0xff67e8f9,false);
         if(menu.printing())g.drawString(font,font.plainSubstrByWidth(Component.translatable("orbit.va.printer.state",menu.missing(),
-            Component.translatable("orbit.va.printer.status."+menu.printStatus())).getString(),169),8,192,ConsolePalette.BLUE,false);
+            Component.translatable("orbit.va.printer.status."+menu.printStatus())).getString(),169),8,192,0xffb4a3ff,false);
     }
     @Override public void render(GuiGraphics g,int mx,int my,float partial){renderBackground(g);super.render(g,mx,my,partial);renderTooltip(g,mx,my);}
 }

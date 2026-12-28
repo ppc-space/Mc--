@@ -32,11 +32,14 @@ final class WarpLayout {
     private static int key(int x,int y,int z){return ((x+32)*64+y+1)*64+z+32;}
     private static Part[] layout(){
         List<Part> all=new ArrayList<>();
-        for(int i=0;i<SIZE;i++){
-            Cell c=PLAN.get(i);
-            all.add(new Part(c.x(),c.y(),c.z(),i==CONSOLE?16:skin(i,0,true),0));
+        for(int i=0;i<PrismPlan.TRIO.count();i++){
+            var c=PrismPlan.TRIO.get(i);
+            int palette=switch(c.skin()){
+                case 16,33 -> 9;case 17,26,34,36 -> 12;case 18,21,27,29,30,35,37 -> 13;
+                case 19,22,23,25 -> 14;default -> 15;
+            };
+            all.add(new Part(c.x(),c.y(),c.z(),i==CONSOLE?16:palette,0));
         }
-        for(var v:VOLUME)all.add(new Part(v.x(),v.y(),v.z(),v.skin(),0));
         all.add(new Part(0,0,14,17,0));
         return faces(all);
     }

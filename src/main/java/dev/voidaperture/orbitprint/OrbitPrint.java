@@ -16,6 +16,8 @@ import net.minecraft.world.level.block.entity.*;
 import net.minecraft.world.level.block.state.*;
 import net.minecraft.world.level.material.PushReaction;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.phys.shapes.*;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.registries.*;
@@ -84,16 +86,16 @@ public final class OrbitPrint {
         }
     }
     static final net.minecraft.world.level.block.state.properties.IntegerProperty SKIN=
-        net.minecraft.world.level.block.state.properties.IntegerProperty.create("skin",0,15);
-    static BlockState surface(int i,int turns,boolean formed){
-        if(i==Blueprint.CONSOLE)return console.defaultBlockState().setValue(SKIN,formed?15:0);
-        return part.defaultBlockState().setValue(SKIN,Blueprint.skin(i,turns,formed));
+        net.minecraft.world.level.block.state.properties.IntegerProperty.create("skin",0,39);
+    static BlockState surface(int i,int turns,PrismPlan prism,boolean formed){
+        if(i==Blueprint.CONSOLE)return console.defaultBlockState().setValue(SKIN,prism==PrismPlan.TRIO?(formed?35:37):(formed?15:0));
+        return part.defaultBlockState().setValue(SKIN,prism!=null?prism.get(i).skin():Blueprint.skin(i,turns,formed));
     }
     static final class Console extends Shell {
         @Override public MutableComponent getName(){return Component.translatableWithFallback(getDescriptionId(),"穹轨主控器");}
         @Override public InteractionResult use(BlockState s,Level w,BlockPos pos,Player player,InteractionHand hand,BlockHitResult hit){
             if(hand!=InteractionHand.MAIN_HAND)return InteractionResult.PASS;
-            if(s.getValue(SKIN)==0)return super.use(s,w,pos,player,hand,hit);
+            if(s.getValue(SKIN)==0||s.getValue(SKIN)==37)return super.use(s,w,pos,player,hand,hit);
             if(w instanceof ServerLevel level&&player instanceof net.minecraft.server.level.ServerPlayer sp)
                 dev.voidaperture.OrbitMachine.openCommand(level,sp,pos);
             return InteractionResult.sidedSuccess(w.isClientSide);
@@ -102,7 +104,22 @@ public final class OrbitPrint {
     static class Shell extends Block implements EntityBlock {
         @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b){b.add(SKIN);}
         @Override public MutableComponent getName(){return Component.translatableWithFallback(getDescriptionId(),"穹轨打印构件");}
-        Shell(){super(Properties.of().strength(2,8).lightLevel(s->switch(s.getValue(SKIN)){case 11->5;case 13->8;case 14,15->14;default->0;}).noLootTable().pushReaction(PushReaction.BLOCK));}
+        @Override public VoxelShape getCollisionShape(BlockState state,BlockGetter level,BlockPos at,CollisionContext context){
+            if(state.getValue(SKIN)>=33&&level.getBlockEntity(at) instanceof Member m&&RotorPhysics.moving(m))
+                return Shapes.empty();
+            return getShape(state,level,at,context);
+        }
+        @Override public VoxelShape getShape(BlockState state,BlockGetter level,BlockPos at,CollisionContext context){
+            if(state.getValue(SKIN)>=33&&level.getBlockEntity(at) instanceof Member m)return m.piece();
+            return switch(state.getValue(SKIN)){
+                case 25 -> box(2,0,2,14,15,14);
+                case 28 -> box(3,0,3,13,16,13);
+                case 26,31 -> box(0,0,0,16,8,16);
+                case 29 -> box(0,3,0,16,13,16);
+                default -> Shapes.block();
+            };
+        }
+        Shell(){super(Properties.of().dynamicShape().noOcclusion().strength(2,8).lightLevel(s->switch(s.getValue(SKIN)){case 11,19,20,22,23->5;case 13,24,34,35,36,38,39->8;case 14,15,25,28->14;default->0;}).noLootTable().pushReaction(PushReaction.BLOCK));}
         @Override public BlockEntity newBlockEntity(BlockPos p,BlockState s){return new Member(p,s);}
         @Override public ItemStack getCloneItemStack(net.minecraft.world.level.BlockGetter g,BlockPos p,BlockState s){
             return g.getBlockEntity(p) instanceof Member m?m.pick():ItemStack.EMPTY;

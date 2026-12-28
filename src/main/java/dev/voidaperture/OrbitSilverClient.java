@@ -25,9 +25,9 @@ import org.joml.Vector3f;
 @Mod.EventBusSubscriber(modid=VoidAperture.ID,value=Dist.CLIENT)
 public final class OrbitSilverClient {
     private static final MultiBufferSource.BufferSource BUFS=MultiBufferSource.immediate(new BufferBuilder(4096));
-    private static final float[] PALE={.63f,.79f,.89f}, LIT={.77f,.94f,1f};
-    private static final DustParticleOptions WHITE=new DustParticleOptions(new Vector3f(.91f,.97f,1f),.74f),
-            ICE=new DustParticleOptions(new Vector3f(.57f,.85f,1f),.66f);
+    private static final float[] PALE={.43f,.32f,.74f}, LIT={.13f,.83f,.94f};
+    private static final DustParticleOptions WHITE=new DustParticleOptions(new Vector3f(1f,.84f,.48f),.74f),
+            ICE=new DustParticleOptions(new Vector3f(.64f,.48f,1f),.66f);
     private static List<OrbitVisuals.Shape> live=List.of();
     private static volatile Set<Long> silver=Set.of();
     private static ClientLevel world;
@@ -107,7 +107,13 @@ public final class OrbitSilverClient {
                 var vertices=BUFS.getBuffer(Sheets.solidBlockSheet());
                 ps.pushPose();
                 try{
-                    ps.translate(bounds.minX-camera.x,bounds.minY-camera.y,bounds.minZ-camera.z);
+                    ps.translate(center.x-camera.x,center.y-camera.y,center.z-camera.z);
+                    // Constant phase avoids jumps as an arm starts or finishes a batch.
+                    if(shape.enabled()!=0){
+                        float angle=(world.getGameTime()%640+event.getPartialTick())*(float)(Math.PI/320);
+                        ps.mulPose(new Quaternionf().rotationY(angle));
+                    }
+                    ps.translate(-half,-halfHeight,-half);
                     ps.scale((float)geom.diameter,(float)geom.height,(float)geom.diameter);
                     mc.getBlockRenderer().getModelRenderer().renderModel(ps.last(),vertices,null,cylinder,1,1,1,
                             LevelRenderer.getLightColor(world,BlockPos.containing(center)),OverlayTexture.NO_OVERLAY,ModelData.EMPTY,null);
@@ -146,9 +152,14 @@ public final class OrbitSilverClient {
                 boolean working=(shape.working()&bit)!=0;
                 int motes=working?3:1;
                 for(int k=0;k<motes&&budget>0;k++,budget--){
-                    double fraction=working?Math.floorMod(now+i*7+k*13,40)/40.0:.4+.13*Math.sin(phase+i);
+                    double fraction=working?Math.floorMod(now+i*8-k*4,48)/48.0:.4+.13*Math.sin(phase+i);
                     Vec3 xyz=at.lerp(Vec3.atCenterOf(end),fraction);
-                    world.addParticle(working?WHITE:ICE,xyz.x,xyz.y,xyz.z,0,0,0);
+                    if(working){
+                        double theta=fraction*4*Math.PI+i*Math.PI/2;
+                        double radius=.24*Math.sin(fraction*Math.PI);
+                        xyz=xyz.add(radius*Math.cos(theta),0,radius*Math.sin(theta));
+                    }
+                    world.addParticle(working&&k==0?WHITE:ICE,xyz.x,xyz.y,xyz.z,0,0,0);
                 }
             }
         }

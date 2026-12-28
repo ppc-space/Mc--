@@ -457,7 +457,15 @@ public final class OrbitMachine extends SavedData {
         if(now%10==0){
             for(var s:d.stations.values())if(s.ejectMask!=0&&loaded(l,s.origin))eject(l,s);
             d.display.sync(l,d,now);
-            for(var station:d.stations.values())station.workSinceDisplay=0;
+            for(var station:d.stations.values()){
+                if(station.printed&&loaded(l,station.origin)
+                        &&l.getBlockEntity(station.origin) instanceof dev.voidaperture.orbitprint.Member member){
+                    int mode=!OrbitVisuals.FX?0:station.workSinceDisplay!=0?2:
+                        station.arms.values().stream().anyMatch(ArmState::enabled)?1:0;
+                    member.updatePrism(mode);
+                }
+                station.workSinceDisplay=0;
+            }
         }
     }
     private static void eject(ServerLevel l,Station s){

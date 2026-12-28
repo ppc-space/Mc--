@@ -3,9 +3,8 @@ Ka 0 0 0
 Kd 1 1 1
 d 1
 map_Kd void_aperture:block/orbit_drum_shell
-
-newmtl trim
+newmtl facet
 Ka 0 0 0
 Kd 1 1 1
 d 1
-map_Kd void_aperture:block/industrial_bottom
+map_Kd void_aperture:block/orbit_inlay

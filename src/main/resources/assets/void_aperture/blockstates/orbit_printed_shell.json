@@ -55,6 +55,78 @@
     },
     "skin=15": {
       "model": "void_aperture:block/pupil"
+    },
+    "skin=16": {
+      "model": "void_aperture:block/prism_16"
+    },
+    "skin=17": {
+      "model": "void_aperture:block/prism_17"
+    },
+    "skin=18": {
+      "model": "void_aperture:block/prism_18"
+    },
+    "skin=19": {
+      "model": "void_aperture:block/prism_19"
+    },
+    "skin=20": {
+      "model": "void_aperture:block/prism_20"
+    },
+    "skin=21": {
+      "model": "void_aperture:block/prism_21"
+    },
+    "skin=22": {
+      "model": "void_aperture:block/prism_22"
+    },
+    "skin=23": {
+      "model": "void_aperture:block/prism_23"
+    },
+    "skin=24": {
+      "model": "void_aperture:block/prism_24"
+    },
+    "skin=25": {
+      "model": "void_aperture:block/prism_25"
+    },
+    "skin=26": {
+      "model": "void_aperture:block/prism_26"
+    },
+    "skin=27": {
+      "model": "void_aperture:block/prism_27"
+    },
+    "skin=28": {
+      "model": "void_aperture:block/prism_28"
+    },
+    "skin=29": {
+      "model": "void_aperture:block/prism_29"
+    },
+    "skin=30": {
+      "model": "void_aperture:block/prism_30"
+    },
+    "skin=31": {
+      "model": "void_aperture:block/prism_31"
+    },
+    "skin=32": {
+      "model": "void_aperture:block/prism_32"
+    },
+    "skin=33": {
+      "model": "void_aperture:block/orbit_geometry"
+    },
+    "skin=34": {
+      "model": "void_aperture:block/orbit_geometry"
+    },
+    "skin=35": {
+      "model": "void_aperture:block/orbit_geometry"
+    },
+    "skin=36": {
+      "model": "void_aperture:block/orbit_geometry"
+    },
+    "skin=37": {
+      "model": "void_aperture:block/orbit_geometry"
+    },
+    "skin=38": {
+      "model": "void_aperture:block/orbit_geometry"
+    },
+    "skin=39": {
+      "model": "void_aperture:block/orbit_geometry"
     }
   }
 }
