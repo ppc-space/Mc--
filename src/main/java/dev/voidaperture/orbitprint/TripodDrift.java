@@ -43,8 +43,8 @@ final class TripodDrift {
         }
         for(int i=0;i<72;i++){
             if(i%3==0)continue; // Paired index marks flank each existing gold clamp.
-            m.set(floor).rotateY(spin+(float)(i*TAU/72)).translate(0,16.45f,11.714f);
-            mark(m,.055f,.105f,mode==2 && i%6==1?ICE:GOLD);
+            m.set(floor).rotateY(spin+(float)(i*TAU/72)).translate(0,16.53f,11.738f);
+            indexLens(m,mode==2 && i%6==1);
         }
         if(motes){
             for(int i=0;i<(fine?144:54);i++){
@@ -141,6 +141,19 @@ final class TripodDrift {
             RenderSystem.depthMask(true);
             RenderSystem.disableBlend();
         }
+    }
+
+    // The four cuts meet at a projecting tip. The back sits inside the brass mount.
+    private static void indexLens(Matrix4f m,boolean active){
+        float w=.068f,h=.097f,d=.077f;
+        int color=active?ICE:GOLD;
+        int shadow=active?0x2489b6:0x996125;
+        int mid=active?0x32cfea:0xdc9941;
+        int highlight=active?0xebffff:0xffedaf;
+        vertex(m,-w,0,0,color);vertex(m,0,h,0,color);vertex(m,0,0,d,color);vertex(m,0,0,d,color);
+        vertex(m,0,h,0,highlight);vertex(m,w,0,0,highlight);vertex(m,0,0,d,highlight);vertex(m,0,0,d,highlight);
+        vertex(m,w,0,0,mid);vertex(m,0,-h,0,mid);vertex(m,0,0,d,mid);vertex(m,0,0,d,mid);
+        vertex(m,0,-h,0,shadow);vertex(m,-w,0,0,shadow);vertex(m,0,0,d,shadow);vertex(m,0,0,d,shadow);
     }
 
     private static void mark(Matrix4f m,float w,float h,int c){

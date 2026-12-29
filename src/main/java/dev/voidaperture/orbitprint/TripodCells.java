@@ -4,9 +4,9 @@ import java.io.*;
 import java.util.*;
 import java.util.zip.GZIPInputStream;
 
-/** Block-local faces are compiled offline by qa/tripod.cjs. No client classes in the layout. */
+/** Frozen R6.6 cell order and collision bounds. Rendering detail never affects saved slots. */
 final class TripodCells {
-    record Cell(int x,int y,int z,int skin,byte[] faces,float[] bounds){}
+    record Cell(int x,int y,int z,int skin,float[] bounds){}
     static final List<Cell> ALL=load();
     static final Map<Integer,Cell> BY_POS=index();
     static int key(int x,int y,int z){return (x+16)*1024+y*32+z+16;}
@@ -21,20 +21,13 @@ final class TripodCells {
     }
     private static List<Cell> load(){
         var list=new ArrayList<Cell>();
-        try(var gz=new GZIPInputStream(Objects.requireNonNull(TripodCells.class.getResourceAsStream("/orbit-tripod.cells.gz")));
+        try(var gz=new GZIPInputStream(Objects.requireNonNull(TripodCells.class.getResourceAsStream("/orbit-tripod.layout.gz")));
             var in=new DataInputStream(new ByteArrayInputStream(gz.readAllBytes()))){
             while(in.available()>0){
                 int x=in.readByte(),y=in.readByte(),z=in.readByte(),skin=in.readByte();
-                byte[] faces=new byte[27*in.readUnsignedShort()];
-                in.readFully(faces);
-                float[] bounds={1,1,1,0,0,0};
-                for(int f=0;f<faces.length;f+=27)for(int i=0;i<12;i++){
-                    int at=f+3+i*2,k=i%3;
-                    float v=((faces[at]&255)*256+(faces[at+1]&255))/16384f;
-                    bounds[k]=Math.min(bounds[k],v);
-                    bounds[k+3]=Math.max(bounds[k+3],v);
-                }
-                list.add(new Cell(x,y,z,skin,faces,bounds));
+                float[] bounds=new float[6];
+                for(int i=0;i<6;i++)bounds[i]=in.readUnsignedShort()/16384f;
+                list.add(new Cell(x,y,z,skin,bounds));
             }
         }catch(IOException ex){throw new UncheckedIOException(ex);}
         return List.copyOf(list);

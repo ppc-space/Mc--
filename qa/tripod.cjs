@@ -2,8 +2,31 @@
 const fs=require('fs'),zlib=require('zlib'),{sin,cos,PI,hypot,abs,min,max,floor,round}=Math;
 const TAU=PI*2,out='src/main/resources/',cells=new Map(),fx=new Map();
 const dark=0x151224,basalt=0x211c30,black=0x0b0a14,slate=0x333952,steel=0x505871,
- edge=0x9197a9,light=0xc4c9ce,gold=0xd4a04c,sun=0xffdc89,bronze=0x946028,cyan=0x24daef,ice=0xb4ffff;
-let group=null,kind=33,reserve=false;
+ edge=0x9197a9,gold=0xd4a04c,sun=0xffdc89,bronze=0x946028,cyan=0x24daef,ice=0xb4ffff;
+let group=null;
+const shade=require('./tripod-shade.cjs');
+// R6.6 saved indices and collision hulls are immutable. A visual overhang is
+// owned by the nearest existing part, never by a new construction slot.
+const layout=zlib.gunzipSync(fs.readFileSync(out+'orbit-tripod.layout.gz'));
+for(let i=0;i<layout.length;i+=16){
+ const [x,y,z,id]=[0,1,2,3].map(k=>layout.readInt8(i+k));
+ const bounds=Array.from({length:6},(_,k)=>layout.readUInt16BE(i+4+k*2)/16384);
+ cells.set([x,y,z].join(','),{x,y,z,id,bounds,faces:[]});
+}
+function owner(x,y,z,vs){
+ const at=cells.get([x,y,z].join(','));
+ if(at)return at;
+ const mid=[0,1,2].map(k=>vs.reduce((sum,p)=>sum+p[k],0)/4);
+ let best=null,distance=Infinity;
+ for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)for(let k=-1;k<=1;k++){
+  const c=cells.get([x+i,y+j,z+k].join(','));
+  if(!c)continue;
+  const d=hypot(...[i,j,k].map((v,t)=>max(0,v+c.bounds[t]-mid[t],mid[t]-v-c.bounds[t+3])));
+  if(d<distance){best=c;distance=d}
+ }
+ if(!best||distance>.49)throw Error('Unattached detail '+[x,y,z,distance]);
+ return best;
+}
 const sub=(a,b)=>a.map((x,i)=>x-b[i]),cross=([x,y,z],[u,v,w])=>[y*w-z*v,z*u-x*w,x*v-y*u];
 const mix=(a,b,t)=>a.map((x,i)=>x+(b[i]-x)*t);
 function clip(p,k,d,s){
@@ -22,6 +45,7 @@ function face(c,...p){
  }
  let n=cross(sub(p[1],p[0]),sub(p[2],p[0]));
  if(hypot(...n)<1e-8)return;
+ shade.surface(p);
  const bounds=p[0].map((_,k)=>{
    let v=p.map(x=>x[k]+(k==1?0:.5)),lo=min(...v),hi=max(...v);
    if(hi-lo<1e-6)lo=hi=(lo+hi)/2-Math.sign(n[k])*1e-5;
@@ -35,9 +59,9 @@ function face(c,...p){
   for(let i=1;i+1<q.length;i+=2){
    let vs=[q[0],q[i],q[i+1],q[i+2]||q[i+1]];
    if(hypot(...cross(sub(vs[1],vs[0]),sub(vs[2],vs[0])))<.000002)continue;
-   const key=[x,y,z].join(',');
-   if(!cells.has(key))cells.set(key,{x,y,z,id:kind,faces:[]});
-   const cell=cells.get(key);cell.id=max(cell.id,kind);if(!reserve)cell.faces.push([c,...vs]);
+   if(x===0&&z===14&&y===0)continue; // printed core
+   const cell=owner(x,y,z,vs);
+   cell.faces.push([c,...vs.map(p=>[p[0]+x-cell.x,p[1]+y-cell.y,p[2]+z-cell.z])]);
   }
  }
 }
@@ -47,52 +71,17 @@ function box(x,y,z,w,h,d,c,a=0){
  for(let f of [[0,4,6,2],[5,1,3,7],[1,0,2,3],[4,5,7,6],[2,6,7,3],[0,1,5,4]])face(c,...f.map(i=>pts[i]));
 }
 function bar(a,r,y,w,h,d,c,u=0){box(...polar(a,r,y,u),w,h,d,c,a)}
-// Subdivide existing surfaces before grid clipping. This preserves the outer profile,
-// including the side walls of the rotating hangers, without coplanar overlays.
-function inlay(quad,rows){
- // Register the unsplit quad first to keep the existing save's cell order.
- reserve=true;face(0,...quad);reserve=false;
- let last=0;
- const point=(u,v)=>mix(mix(quad[0],quad[1],u),mix(quad[3],quad[2],u),v);
- for(const [end,...segments] of rows){
-  let left=0;
-  for(let i=0;i<segments.length;i+=2){
-   const right=segments[i];
-   face(segments[i+1],point(left,last),point(right,last),point(right,end),point(left,end));
-   left=right;
-  }
-  if(left!==1||end<=last)throw Error('Invalid inlay row');
-  last=end;
+// Bevel all four top edges. The inset top and the foot are separate planes.
+function plate(a,r,y,w,h,d,body,rim,top,bevel,u=0){
+ const corners=(Y,b)=>[[-1,-1],[-1,1],[1,1],[1,-1]].map(([i,j])=>polar(a,r+j*(d/2-b),Y,u+i*(w/2-b)));
+ const foot=corners(y,0),edge=corners(y+h-bevel,0),cap=corners(y+h,bevel);
+ face(body,...foot.slice().reverse());face(top,...cap);
+ for(let i=0;i<4;i++){
+  const j=(i+1)%4;
+  face(body,foot[i],foot[j],edge[j],edge[i]);
+  face(rim,edge[i],edge[j],cap[j],cap[i]);
  }
- if(last!==1)throw Error('Incomplete inlay');
 }
-function engraved(a,r,y,w,h,d,c,tiles,u=0){
- const [x,,z]=polar(a,r,y,u);
- let pts=Array.from({length:8},(_,i)=>{let [s,v,t]=polar(a,i&4?d/2:-d/2,i&2?h/2:-h/2,i&1?w/2:-w/2);return [x+s,y+v,z+t]});
- const faces=[[0,4,6,2],[5,1,3,7],[1,0,2,3],[4,5,7,6],[2,6,7,3],[0,1,5,4]];
- faces.forEach((f,i)=>{
-  const p=f.map(k=>pts[k]);
-  if(tiles[i])inlay(p,tiles[i]);else face(c,...p);
- });
-}
-const collar=[[.1,1,bronze],[.24,1,gold],[.34,.13,gold,.87,bronze,1,gold],
- [.66,.13,gold,.2,bronze,.32,black,.42,edge,.58,black,.68,edge,.8,black,.87,bronze,1,gold],
- [.76,.13,gold,.87,bronze,1,gold],[.91,1,gold],[1,1,sun]];
-function capCode(i){
- const code=[.17,steel,.22,black,.28,bronze,.33,black];
- for(let k=0;k<4;k++)code.push(.38+k*.08,k<=i?sun:slate,.41+k*.08,black);
- code.push(.72,black,.78,bronze,.83,black,1,steel);
- return [[.07,1,edge],[.19,1,steel],[.24,1,black],[.34,.17,steel,.83,black,1,steel],
-  [.66,...code],[.76,.17,steel,.83,black,1,steel],[.81,1,black],[.94,1,steel],[1,1,edge]];
-}
-function hanger(c,i){
- const pin=[.12,c,.19,bronze,.26,gold,.74,slate,.81,gold,.88,bronze,1,c];
- const vane=[.08,steel,.17,black,.26,c,.74,i%2?slate:c,.83,c,.92,black,1,steel];
- return [[.025,1,black],[.047,1,bronze],[.075,1,gold],[.104,1,black],[.16,...pin],
-  [.24,...vane],[.27,.18,steel,.82,black,1,steel],[.31,.18,steel,.82,bronze,1,steel],
-  [.82,...vane],[.88,...pin],[.91,1,black],[.936,1,gold],[.975,1,bronze],[1,1,black]];
-}
-
 function ring(r,y,w,h,c,N=96,offset=0){
  let pt=(i,s,t)=>polar(offset+i*TAU/N,r+s*w/2,y+t*h/2);
  for(let i=0;i<N;i++){
@@ -106,7 +95,7 @@ function frustum(x,z,y,Y,r,R,c,N=8,angle=0){
  for(let i=0;i<N;i++){
   let a=pt(i,r,y),b=pt(i+1,r,y),d=pt(i,R,Y),e=pt(i+1,R,Y);
   const color=Array.isArray(c)?c[i%c.length]:c;
-  if(!r)face(color,a,e,d);else if(!R)face(color,a,b,d);else if(!group&&kind===38&&y===11.98&&Y===14.85)inlay([a,b,e,d],hanger(color,i));else face(color,a,b,e,d);
+  if(!r)face(color,a,e,d);else if(!R)face(color,a,b,d);else face(color,a,b,e,d);
   if(R)face(color,d,e,[x,Y,z]);if(r)face(color,b,a,[x,y,z]);
  }
 }
@@ -119,145 +108,224 @@ function rod(A,B,w,c){
 }
 let seed=617;
 const random=()=>((seed=1664525*seed+1013904223>>>0)/4294967296);
-// Two courses of individual volcanic tiles, a fine upper lip and a recessed joint.
+// Staggered basalt foundation. Leave a real shadow seam under the raised perimeter.
+const iron=0x66738a,trim=0xa7b5c3,graphite=0x25273b,brass=0xb5813c;
 for(let y=0;y<2;y++)for(let x=-13;x<=13;x++)for(let z=-13;z<=13;z++){
- let r=hypot(x,z);if(r>(y?12.9:13.65))continue;
- let c=[0x1a172a,0x1d192d,0x221c31,0x1b1829][floor(random()*4)];
- if(!y){box(x,.5,z,1,1,1,dark);continue;}
- box(x,1.17,z,1,.34,1,black);
- box(x,1.345,z,.984,.074,.984,c);
- for(let j=0;j<5;j++){
-   let a=floor(random()*14),b=floor(random()*14);
-   box(x+(a-6.5)/16,1.384,z+(b-6.5)/16,.06,.004,.06,j%2?0x29233d:0x151226);
+ const r=hypot(x,z);if(r>(y?12.9:13.65))continue;
+ const c=[0x26243b,0x27253d,0x2b2742,0x29253a][floor(random()*4)];
+ if(!y){
+  if(r>12.48){
+   box(x,.396,z,.966,.792,.966,0x201d33);
+   box(x,.26,z,.994,.17,.994,graphite);
+   plate(0,z,.77,.998,.23,.998,graphite,steel,0x323049,.065,x);
+  }else box(x,.5,z,1,1,1,0x201d33);
+  continue;
  }
+ box(x,1.13,z,1,.26,1,black);
+ if(r>=11.45)plate(0,z,1.26,.992,.122,.992,graphite,0x474461,c,.042,x);
+ else box(x,1.321,z,.989,.122,.989,c);
 }
-// Continuous inset brass dial, compass roses and graduations.
-for(let [r,w,c] of [[11.94,.1,gold],[11.76,.036,sun],[10.22,.06,gold],[9.75,.04,bronze],[6.05,.05,gold],[4.55,.08,gold]])
- ring(r,1.399,w,.022,c,144);
+// Two brass lips separated by the dark bed of the graduated scale.
+for(const [r,w,h,c] of [[11.94,.24,.19,graphite],[11.94,.17,.215,brass],[11.94,.09,.239,gold],
+ [11.71,.059,.101,bronze],[10.22,.13,.096,brass],[9.75,.05,.046,bronze],
+ [6.05,.058,.047,bronze],[4.56,.15,.128,brass]])ring(r,1.378+h/2,w,h,c,120);
 for(let i=0;i<192;i++){
- let a=i*TAU/192,l=i%8===0?1.48:i%4===0?.74:.34;
- bar(a,11.6-l/2,1.399,.048,.018,l,i%4?gold:sun);
- if(i%8===0)bar(a,8.08,1.399,.035,.017,3.35,bronze);
+ const a=i*TAU/192,l=i%8===0?1.37:i%4===0?.73:.35;
+ const h=i%8===0?.114:i%4===0?.082:.048;
+ bar(a,11.61-l/2,1.38+h/2,i%4?.054:.104,h,l,i%4?gold:sun);
+ if(i%8===0)bar(a,8.08,1.4,.046,.047,3.34,brass);
 }
 for(let i=0;i<8;i++){
- let a=(i+.5)*TAU/8;
- for(let s of [-1,1])for(let t of [-1,1])rod(polar(a,8+t*.52,1.42),polar(a,8,1.42,s*.2),.058,gold);
+ const a=(i+.5)*TAU/8;
+ for(const s of [-1,1])for(const t of [-1,1])rod(polar(a,8+t*.52,1.428),polar(a,8,1.428,s*.2),.087,gold);
 }
 for(let i=0;i<4;i++){
- let a=(i+.5)*TAU/4;
- bar(a,8.4,1.41,.075,.032,8.55,sun);
- for(let s of [-1,1])for(let t of [-1,1])
-  rod(polar(a,10.85+t*1.12,1.45),polar(a,10.85,1.45,s*.34),.09,sun);
+ const a=(i+.5)*TAU/4;
+ bar(a,8.4,1.433,.085,.109,8.55,gold);
+ for(const s of [-1,1])for(const t of [-1,1])
+  rod(polar(a,10.85+t*1.12,1.521),polar(a,10.85,1.521,s*.34),.114,sun);
 }
-// Four armored terminals and two parallel guide rails.
+// Lowered energy channels, split guide shoes and raised transverse clamps.
 for(let i=0;i<4;i++){
- let a=i*TAU/4;
- kind=34;
- bar(a,8.1,1.65,1.18,.5,9.1,slate);bar(a,8.1,1.91,.9,.075,9.1,black);
- for(let s of [-1,1]){
-   bar(a,8.05,1.83,.23,.28,9,edge,s*.53);
-   bar(a,8.05,1.986,.19,.028,9,steel,s*.53);
+ const a=i*TAU/4;
+ bar(a,8.1,1.571,1.13,.39,9.1,graphite);
+ bar(a,8.1,1.78,.84,.065,9.1,black);
+ bar(a,8.25,1.833,.163,.075,7.8,cyan);
+ for(const s of [-1,1]){
+  bar(a,8.05,1.79,.24,.29,9,steel,s*.49);
+  bar(a,8.06,1.846,.085,.146,8.9,black,s*.306);
+  for(let j=0;j<6;j++)plate(a,4.29+j*1.42,1.858,.31,.172,1.376,slate,trim,edge,.055,s*.5);
  }
- bar(a,8.25,1.96,.14,.065,7.8,cyan);
- for(let r of [4.45,8.25,11.7]){
-  bar(a,r,1.82,1.48,.34,.38,steel);bar(a,r,1.997,1.48,.035,.085,gold);
+ for(const r of [4.45,8.25,11.5]){
+  for(const s of [-1,1]){
+   bar(a,r,1.764,.21,.61,.41,steel,s*.666);
+   bar(a,r,1.826,.052,.29,.19,bronze,s*.791);
+  }
+  plate(a,r,2.005,1.53,.135,.4,graphite,iron,steel,.047);
+  bar(a,r,2.136,1.32,.038,.092,gold);
  }
- kind=35;
- bar(a,13,.5,3,1,3,basalt);bar(a,13,1.53,2.85,1.06,2.84,slate);
- bar(a,13,2.39,2.57,1.14,2.45,dark);
- bar(a,13,3.08,2.56,.25,2.23,steel);
- bar(a,13,3.24,1.74,.09,1.83,edge);
- engraved(a,13,3.3,1.51,.07,1.58,slate,{4:capCode(i)});
- for(let s of [-1,1]){
-  bar(a,13,1.93,.44,2.43,2.76,steel,s*1.25);
-  bar(a,13,3.16,.44,.09,2.74,edge,s*1.25);
-  bar(a,13,2.04,.1,1.55,.78,black,s*1.478);
-  bar(a,13,2.12,.05,.94,.15,cyan,s*1.53);
-  bar(a,13,1.24,.43,.16,2.88,bronze,s*1.25);
+ // Load-bearing corner posts flank a deeply set five-slit output window.
+ bar(a,13,.5,3,1,3,basalt);bar(a,13,1.48,2.78,.96,2.73,slate);
+ bar(a,13,2.39,2.52,1.08,2.28,dark);
+ plate(a,13,2.897,2.56,.27,2.56,graphite,iron,steel,.072);
+ for(const s of [-1,1]){
+  bar(a,13,2.006,.403,2.24,2.72,graphite,s*1.227);
+  for(const side of [-1,1]){
+   const r=13+side*.953;
+   bar(a,r,1.523,.5,.917,.822,steel,s*1.22);
+   plate(a,r,1.971,.52,.973,.799,graphite,iron,steel,.066,s*1.22);
+   for(let j=0;j<4;j++){
+    bar(a,r,2.092+j*.199,.14,.093,.691,iron,s*1.474);
+    bar(a,13+side*1.356,2.092+j*.199,.448,.093,.111,steel,s*1.25);
+   }
+  }
+  plate(a,13,2.929,.57,.311,2.852,slate,trim,edge,.092,s*1.227);
+  bar(a,13,2.034,.106,1.56,.87,black,s*1.422);
+  bar(a,13,2.12,.05,.94,.154,cyan,s*1.474);
+  for(const side of [-1,1])bar(a,13+side*.437,2.046,.13,1.674,.099,iron,s*1.49);
+  bar(a,13,1.23,.491,.157,2.836,bronze,s*1.238);
+  const r=13+s*1.18;
+  bar(a,r,2.414,2.01,.915,.115,black);
+  for(const y of [1.957,2.88])bar(a,13+s*1.323,y,2.024,.136,.313,steel);
+  for(let j=-2;j<=2;j++){
+   bar(a,13+s*1.279,2.421,.248,.606,.118,0xffa213,j*.336);
+   bar(a,13+s*1.337,2.421,.067,.809,.121,iron,j*.336-.169);
+  }
+  bar(a,13+s*1.337,2.421,.067,.809,.121,iron,.841);
  }
- for(let r of [11.67,14.215]){
-  bar(a,r,2.43,2,.97,.24,steel);bar(a,r+(r<13?-.13:.13),2.45,1.74,.77,.08,black);
-  for(let j=-2;j<=2;j++)bar(a,r+(r<13?-.18:.18),2.45,.225,.51,.05,0xffa213,j*.307);
+ // Recessed cap with one to four separate brass keys, retaining port IDs.
+ bar(a,13,3.177,1.85,.075,1.82,black);
+ for(const s of [-1,1]){
+  plate(a,13,3.154,.179,.213,1.86,slate,trim,iron,.043,s*.802);
+  bar(a,13+s*.811,3.26,1.464,.18,.214,steel);
+ }
+ for(let j=0;j<4;j++){
+  const u=(j-1.5)*.31;
+  bar(a,13,3.225,.207,.061,1.016,graphite,u);
+  if(j<=i)plate(a,13,3.251,.157,.121,.796,bronze,sun,gold,.032,u);
  }
 }
-kind=36;
-for(let [r,y,w,h,c] of [[3.54,1.62,1,.46,slate],[3.57,1.93,.97,.16,edge],[3.59,2.04,.81,.12,steel],[3.03,1.91,.14,.25,gold],[2.58,1.76,.7,.72,dark],[2.35,2.16,.25,.12,cyan],[1.89,1.89,.65,.93,slate],[1.96,2.39,.48,.09,edge],[1.59,2.38,.14,.13,gold],[.84,1.92,1.24,1.04,black]])ring(r,y,w,h,c,48);
+// Three concentric steps around the crystal socket.
+for(const [r,y,w,h,c] of [[3.54,1.62,1,.46,graphite],[3.57,1.89,.97,.105,iron],[3.59,1.99,.81,.097,slate],
+ [3.03,1.91,.14,.25,gold],[2.58,1.76,.7,.72,dark],[2.35,2.16,.25,.12,cyan],[1.89,1.89,.65,.93,slate],
+ [1.96,2.39,.48,.09,edge],[1.59,2.38,.14,.13,gold],[.84,1.86,1.24,.92,black],[1.38,2.32,.16,.15,bronze]])ring(r,y,w,h,c,48);
 for(let i=0;i<12;i++){
- let a=i*TAU/12;
- bar(a,3.58,1.98,.79,.51,1.18,slate);bar(a,3.58,2.26,.76,.07,1.11,edge);engraved(a,3.58,2.31,.2,.05,1,gold,{4:[[1,.11,bronze,.21,sun,.32,black,.71,gold,.79,black,.86,sun,1,bronze]]});
+ const a=i*TAU/12;
+ plate(a,3.58,1.702,.842,.565,1.22,slate,iron,steel,.102);
+ for(const s of [-1,1])plate(a,3.58,2.235,.193,.157,1.008,slate,trim,edge,.047,s*.236);
+ plate(a,3.58,2.255,.151,.102,.826,bronze,sun,gold,.03);
+ bar(a,4.151,1.912,.53,.233,.125,black);
+ bar(a,4.236,1.92,.237,.092,.05,brass);
 }
 for(let i=0;i<4;i++){
- let a=i*TAU/4;
- let points=[[.58,2.24],[1.6,3.74],[1.86,4.35],[1.56,4.94],[.74,5.88]];
+ const a=i*TAU/4;
+ const points=[[.58,2.24],[1.6,3.74],[1.86,4.35],[1.56,4.94],[.74,5.88]];
  for(let j=1;j<points.length;j++){
-  let A=polar(a,...points[j-1]),B=polar(a,...points[j]);
+  const A=polar(a,...points[j-1]),B=polar(a,...points[j]);
   rod(A,B,j<3?.21:.125,gold);
   rod(A.map((x,k)=>x+(k===1?.04:0)),B.map((x,k)=>x+(k===1?.04:0)),.072,sun);
  }
 }
 ring(1.83,4.32,.111,.117,gold,32);
-// Three identical tapered hangers and Y spokes.
+// A split race: daylight passes between the upper rail and the dark lower rail.
 const R=11.46,H=16.42,angles=[-2.29,-2.29+TAU/3,-2.29+2*TAU/3];
-kind=37;
-for(let [y,w,h,c] of [[-.12,.46,.21,black],[.028,.48,.12,bronze],[.113,.48,.072,sun],[.17,.45,.049,slate]])ring(R,H+y,w,h,c,120);
+for(const [y,w,h,c] of [[-.194,.47,.147,graphite],[-.117,.485,.051,iron],
+ [.107,.477,.097,brass],[.173,.524,.046,gold],[.215,.372,.065,slate]])
+ ring(R,H+y,w,h,c,120);
 for(let i=0;i<24;i++){
- let a=i*TAU/24;
- engraved(a,R,H,.78,.43,.63,gold,{2:collar,3:collar});bar(a,R,H+.232,.54,.049,.43,bronze);bar(a,R,H+.26,.19,.04,.16,sun);
+ const a=i*TAU/24;
+ bar(a,R,H,.648,.502,.491,black);
+ for(const s of [-1,1]){
+  bar(a,R,H,.116,.617,.755,brass,s*.331);
+  for(const t of [-1,1])bar(a,R+s*.284,H,.081,.534,.127,iron,t*.108);
+ }
+ bar(a,R,H-.293,.842,.128,.814,bronze);
+ plate(a,R,H+.248,.87,.156,.82,bronze,sun,gold,.047);
+ plate(a,R,H+.4,.492,.1,.452,slate,iron,steel,.04);
+ bar(a,R,H+.511,.189,.039,.16,gold);
+ // Narrow intervening bridge inside the open section.
+ bar(a+PI/24,R,H,.197,.451,.398,steel);
+ for(const s of [-1,1])bar(a+s*TAU/72,R+.223,H+.111,.189,.211,.126,bronze);
 }
-for(let a of angles){
- kind=37;
- bar(a,6.1,H,.58,.35,9.86,slate);
- const rails=[];
- for(let u=0;u<8;u++)rails.push((u+.08)/8,black,(u+.18)/8,bronze,(u+.24)/8,edge,(u+1)/8,steel);
- engraved(a,6.1,H+.185,.36,.064,9.86,steel,{4:[[.22,1,slate],[.78,...rails],[1,1,slate]]});
- for(let s of [-1,1])bar(a,6.1,H+.065,.079,.135,9.86,sun,s*.3);
- let [x,,z]=polar(a,R,0);
- function shaft(y,Y,r,t,c){frustum(x,z,y,Y,r,t,c,8,a+PI/8)}
- kind=38;
- shaft(10.35,11.98,.16,.86,[dark,slate,basalt,steel]);
- shaft(11.98,14.85,.86,.86,[dark,slate,basalt,steel]);
- shaft(14.85,15.85,.86,.42,[slate,dark,steel,basalt]);
+for(const a of angles){
+ // Split boxed girders with cross ties and an exposed central channel.
+ bar(a,6.1,H-.156,.54,.117,9.86,graphite);
+ for(const s of [-1,1]){
+  bar(a,6.1,H+.038,.151,.318,9.86,steel,s*.248);
+  bar(a,6.1,H+.08,.064,.089,9.86,gold,s*.339);
+  bar(a,6.1,H+.21,.124,.052,9.86,edge,s*.256);
+ }
+ for(let j=0;j<7;j++){
+  const at=2.35+j*1.245;
+  plate(a,at,H+.162,.805,.159,.244,graphite,iron,steel,.048);
+  bar(a,at,H-.053,.745,.426,.148,graphite);
+  bar(a,at,H+.321,.161,.046,.109,gold);
+ }
+ const [x,,z]=polar(a,R,0);
+ const shaft=(y,Y,r,t,c)=>frustum(x,z,y,Y,r,t,c,8,a+PI/8);
+ const at=(b,r,y,u=0)=>{const p=polar(b,r,y,u);return [x+p[0],y,z+p[2]]};
+ // Load-bearing core with alternating protective fins and uncovered light guides.
+ shaft(10.35,11.98,.16,.86,[graphite,slate]);
+ shaft(11.98,14.85,.713,.713,dark);
+ shaft(14.85,15.85,.86,.42,[slate,graphite]);
+ for(const y of [12.05,14.67]){
+  shaft(y-.091,y,.826,.945,bronze);
+  shaft(y,y+.124,.945,.945,gold);
+  shaft(y+.124,y+.22,.945,.817,steel);
+ }
  for(let j=0;j<8;j++){
-   let b=a+j*TAU/8;
-   let at=(r,y)=>[x+r*sin(b),y,z+r*cos(b)];
-   rod(at(.81,12),at(.81,14.82),.075,black);
-   if(j%2===0){
-    rod(at(.834,12.06),at(.834,14.78),.065,cyan);
-    rod(at(.2,10.55),at(.828,11.99),.052,cyan);
-   }
+  const b=a+j*TAU/8;
+  for(const s of [-1,1])box(...at(b,.747,13.45,s*.208),.117,2.57,.219,iron,b);
+  if(j%2===0){
+   box(...at(b,.692,13.45),.096,2.56,.084,cyan,b);
+   rod(at(b,.2,10.55),at(b,.828,11.99),.052,cyan);
+  }else{
+   box(...at(b,.733,13.45),.297,2.51,.165,slate,b);
+   for(let k=0;k<6;k++)box(...at(b,.825,12.62+k*.298),.279,.089,.113,steel,b);
+  }
+  for(const y of [12.358,14.449])box(...at(b,.819,y),.442,.108,.156,brass,b);
  }
- shaft(15.82,16.02,.84,1.15,bronze);shaft(16.02,16.78,1.15,1.15,[slate,basalt,steel,dark]);
- shaft(16.78,16.89,1.17,1.17,sun);shaft(16.89,17.13,1.14,.73,slate);
- shaft(17.13,17.25,.68,.68,gold);
+ shaft(15.82,16.02,.84,1.15,bronze);shaft(16.02,16.78,1.15,1.15,slate);
+ shaft(16.78,16.89,1.17,1.17,gold);shaft(16.89,17.13,1.14,.73,steel);
+ shaft(17.13,17.25,.68,.68,brass);shaft(17.25,17.29,.483,.41,graphite);
  for(let i=0;i<4;i++){
-  let b=a+i*TAU/4;
-  box(x+1.07*sin(b),16.39,z+1.07*cos(b),.72,.49,.12,black,b);
-  box(x+1.14*sin(b),16.39,z+1.14*cos(b),.42,.18,.07,cyan,b);
+  const b=a+i*TAU/4;
+  box(...at(b,1.07,16.39),.72,.52,.12,black,b);
+  box(...at(b,1.14,16.39),.42,.18,.07,cyan,b);
+  for(const s of [-1,1])box(...at(b,1.139,16.39,s*.351),.101,.57,.2,iron,b);
  }
 }
-kind=39;
-for(let [y,Y,r,t,c] of [[15.45,15.73,1.22,1.75,dark],[15.73,15.85,1.76,1.76,gold],[15.85,16.61,1.78,1.78,slate],[16.61,16.78,1.85,1.85,gold],[16.78,17,1.75,1.39,steel],[17,17.18,1.31,1.31,bronze]])frustum(0,0,y,Y,r,t,c,12,PI/12);
+for(const [y,Y,r,t,c] of [[15.45,15.73,1.22,1.75,dark],[15.73,15.85,1.76,1.76,gold],[15.85,16.61,1.78,1.78,slate],
+ [16.61,16.78,1.85,1.85,gold],[16.78,17,1.75,1.39,steel],[17,17.18,1.31,1.31,bronze]])frustum(0,0,y,Y,r,t,c,12,PI/12);
 for(let i=0;i<8;i++){
- let a=i*TAU/8;
+ const a=i*TAU/8;
  bar(a,1.77,16.23,.97,.52,.18,black);bar(a,1.88,16.26,.59,.14,.06,cyan);
+ for(const s of [-1,1])bar(a,1.852,16.237,.111,.623,.235,iron,s*.48);
  rod(polar(a,1.26,17.11),polar(a,.92,17.8),.16,sun);
 }
 ring(.87,17.41,.13,.11,gold,24);
-// Store only the surfaces inside each placeable block. Trim slivers on the edge of a cell.
-const buffers=[];
+// The client mesh uses signed 1/16384 positions, plus one occlusion byte per vertex.
+// Game logic only needs the independent 16-byte records in orbit-tripod.layout.gz.
 function u16(n){let b=Buffer.alloc(2);b.writeUInt16BE(n);return b}
-function rgb(n){return Buffer.of(n>>16,n>>8,n)}
-for(let [key,cell] of cells){
- let {x,y,z,faces,id}=cell;
- if(max(abs(x),abs(z))>14||key==='0,0,14')continue;
- let pts=faces.flatMap(f=>f.slice(1)),lo=[0,1,2].map(i=>min(...pts.map(p=>p[i]))),hi=[0,1,2].map(i=>max(...pts.map(p=>p[i])));
- if(hi.some((v,i)=>v-lo[i]<.003))continue;
- buffers.push(Buffer.of(x,y,z,id),u16(faces.length));
- for(let [color,...ps] of faces)buffers.push(rgb(color),...ps.flat().map(k=>u16(round(max(0,min(1,k))*16384))));
+const buffers=[];
+let total=0;
+for(const {x,y,z,id,faces} of cells.values()){
+ if(!faces.length)throw Error('Empty member '+[x,y,z]);
+ total+=faces.length;
+ const b=Buffer.alloc(6+31*faces.length);
+ b.set([x,y,z,id]);b.writeUInt16BE(faces.length,4);
+ let off=6;
+ for(const [color,...ps] of faces){
+  b.writeUIntBE(color,off,3);off+=3;
+  for(const p of ps)for(const v of p){b.writeInt16BE(round(v*16384),off);off+=2}
+  const world=ps.map(p=>[p[0]+x-.5,p[1]+y,p[2]+z-.5]);
+  b.set(shade.bake(world),off);off+=4;
+ }
+ buffers.push(b);
 }
 const save=(file,parts)=>fs.writeFileSync(out+file,zlib.gzipSync(Buffer.concat(parts),{level:9}));
 save('orbit-tripod.cells.gz',buffers);
-console.log('cells',buffers.filter(b=>b.length===4).length, 'before trimming',cells.size);
+console.log('cells',cells.size,'quads',total);
 // Moving, nonphysical parts. Heights and radii are in world blocks.
 function gem(name,r,h,n,top,bottom){
  group=name;
