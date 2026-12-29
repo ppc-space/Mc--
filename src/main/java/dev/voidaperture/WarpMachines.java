@@ -21,6 +21,13 @@ public final class WarpMachines {
     }
     public static boolean form(ServerLevel w,BlockPos core,ServerPlayer p,WarpKind kind){
         var state=w.getBlockState(core);
+        if(kind.device!=null){
+            if(!(w.getBlockEntity(core) instanceof R2Device d)||!kind.device.equals(d.id())||!d.structure(w))return false;
+            d.line.owner=p.getUUID();
+            d.line.front=state.getValue(BlockStateProperties.HORIZONTAL_FACING);
+            d.setChanged();
+            return true;
+        }
         if(kind==WarpKind.RING){
             var pos=core.relative(state.getValue(BlockStateProperties.HORIZONTAL_FACING).getOpposite(),2);
             var projector=w.getBlockState(pos);
@@ -37,6 +44,11 @@ public final class WarpMachines {
         };
     }
     public static boolean idle(ServerLevel w,BlockPos core,UUID owner,WarpKind kind){
+        if(kind.device!=null){
+            return w.getBlockEntity(core) instanceof R2Device d&&kind.device.equals(d.id())
+                &&owner.equals(d.line.owner)&&d.isEmpty()&&d.progress==0&&d.job.isEmpty()
+                &&d.line.batch==0&&java.util.Arrays.stream(d.line.locks).allMatch(ItemStack::isEmpty);
+        }
         var data=ApertureManager.get(w);
         return switch(kind){
             case WAREHOUSE->data.warehouse.warpIdle(core,owner);

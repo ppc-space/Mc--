@@ -4,6 +4,7 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.*;
 import net.minecraft.client.renderer.GameRenderer;
 import org.joml.Matrix4f;
+import net.minecraft.client.ParticleStatus;
 import java.io.*;
 import java.util.*;
 import java.util.zip.GZIPInputStream;
@@ -60,12 +61,13 @@ final class PrismArray {
         buffer.bind();
         buffer.drawWithShader(matrix,projection,GameRenderer.getPositionColorShader());
     }
-    static void render(Printer p,double time,Matrix4f pose,Matrix4f projection,boolean minimal){
+    static void render(Printer p,double time,Matrix4f pose,Matrix4f projection,ParticleStatus particles){
+        boolean minimal=particles==ParticleStatus.MINIMAL;
         boolean trio=p.prism==PrismPlan.TRIO;
         if(!parts.containsKey(trio?"jewel0":"gem0"))upload(trio?"/orbit-tripod.fx.gz":"/orbit-r5.bin.gz");
         int mode=p.visualMode;
         float angle=animations.computeIfAbsent(p,k->new Motion()).update(time,mode);
-        if(trio){tripod(pose,projection,mode,time,angle,minimal,TripodModels.spin(p.center()));return;}
+        if(trio){tripod(pose,projection,mode,time,angle,particles,TripodModels.spin(p.center()));return;}
         var floor=new Matrix4f(RenderSystem.getModelViewMatrix()).mul(pose).translate(0,-.5f,0).scale(1/.6f).translate(0,-FLOOR,0);
         var sky=new Matrix4f(floor).translate(0,SKY,0);
         float lift=mode==0?0:.09f*(float)sin(time*2);
@@ -108,7 +110,8 @@ final class PrismArray {
             RenderSystem.enableCull();
         }
     }
-    private static void tripod(Matrix4f origin,Matrix4f projection,int mode,double time,float angle,boolean minimal,float spin){
+    private static void tripod(Matrix4f origin,Matrix4f projection,int mode,double time,float angle,ParticleStatus particles,float spin){
+        boolean minimal=particles==ParticleStatus.MINIMAL;
         float wave=(float)sin(time*1.9),lift=mode==0?0:.11f*wave;
         var base=new Matrix4f(RenderSystem.getModelViewMatrix()).mul(origin).translate(0,-.5f,0);
         RenderSystem.enableDepthTest();
@@ -128,7 +131,11 @@ final class PrismArray {
                     draw("tip",mode,new Matrix4f(cap).translate(0,y>15?-.25f:.29f,0),projection);
                 }
             }
-            if(mode==0)return;
+
+            if(mode==0){
+                TripodDrift.draw(origin,time,spin,mode,particles,lift);
+                return;
+            }
             float y0=5.88f+lift,len=15.48f-y0;
             var beam=new Matrix4f(base).translate(0,y0,0).scale(1,len,1);
             draw("core",mode,beam,projection);
@@ -159,6 +166,7 @@ final class PrismArray {
                     draw("shine",mode,jewel,projection);
                 }finally{RenderSystem.defaultBlendFunc();RenderSystem.depthMask(true);RenderSystem.disableBlend();}
             }
+            TripodDrift.draw(origin,time,spin,mode,particles,lift);
         }finally{VertexBuffer.unbind();RenderSystem.enableCull();}
     }
 

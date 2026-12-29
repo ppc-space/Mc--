@@ -159,7 +159,7 @@ public final class PrintRenderer implements BlockEntityRenderer<Printer> {
                     pose.translate(center.getX()+.5-camera.x,center.getY()+.5-camera.y,center.getZ()+.5-camera.z);
                     pose.mulPose(new Quaternionf().rotationY((float)(-p.turns*PI/2)));
                     if(p.prism!=null)PrismArray.render(p,(mc.level.getGameTime()+(double)e.getPartialTick())/20,
-                        pose.last().pose(),e.getProjectionMatrix(),mc.options.particles().get()==ParticleStatus.MINIMAL);
+                        pose.last().pose(),e.getProjectionMatrix(),mc.options.particles().get());
                     else drawLights(p,e.getPartialTick(),pose,buffers);
                 }finally{pose.popPose();}
             }

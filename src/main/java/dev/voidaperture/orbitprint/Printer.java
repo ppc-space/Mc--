@@ -107,10 +107,12 @@ public final class Printer extends BlockEntity {
         return result;
     }
     int total(){return prism!=null?prism.count():TOTAL;}
+    TripodLight.Field lightField;
     int visualRefresh,visualMode;
     public void setVisualMode(int mode){
         if(prism==null||visualMode==mode)return;
         visualMode=mode;
+        if(mode==0&&lightField!=null&&level instanceof ServerLevel w)lightField.clear(w);
         level.sendBlockUpdated(worldPosition,getBlockState(),getBlockState(),Block.UPDATE_CLIENTS);
     }
     @Override public void onLoad(){
@@ -255,7 +257,7 @@ public final class Printer extends BlockEntity {
             &&p.built.cardinality()==p.required()&&p.loaded()&&p.warpActive(world)?p:null;
     }
     public boolean verifyProduction(java.util.function.Predicate<BlockPos> permitted){
-        if(phase!=Phase.FORMED||!loaded()||!permitted.test(worldPosition))return false;
+        if(phase!=Phase.FORMED||PrismPlan.looseRotor(prism,manual)>=0||!loaded()||!permitted.test(worldPosition))return false;
         for(int i=0;i<total();i++){
             var at=target(i);
             if(!permitted.test(at))return false;
@@ -390,25 +392,41 @@ public final class Printer extends BlockEntity {
             }
         }
     }
-    // A hand-repaired frame is consumed in place only after the protection event succeeds.
-    private boolean bindManualFrame(Player p){
-        var at=target(CONSOLE);
-        if(!manual.get(CONSOLE))return ours(CONSOLE);
-        if(p==null||!controls(p)||!level.mayInteract(p,at)||level.getBlockEntity(at)!=null
-                ||!(item(Material.FRAME) instanceof BlockItem bi)||!level.getBlockState(at).is(bi.getBlock()))return false;
+    // Convert a loose frame in place. It is already paid for, so don't consume another item.
+    private boolean bindManualFrame(Player p,int slot){
+        if(!manual.get(slot))return ours(slot);
+        var at=target(slot);
+        if(p==null||!controls(p)||!level.hasChunkAt(at)||!level.mayInteract(p,at)
+                ||!level.getWorldBorder().isWithinBounds(at)||level.getBlockEntity(at)!=null
+                ||ingredient(slot,prism)!=Material.FRAME||!(item(Material.FRAME) instanceof BlockItem bi)
+                ||!level.getBlockState(at).is(bi.getBlock()))return false;
         BlockSnapshot old=BlockSnapshot.create(level.dimension(),level,at);
-        if(!level.setBlock(at,OrbitPrint.surface(CONSOLE,turns,prism,false),Block.UPDATE_CLIENTS))return false;
+        var state=OrbitPrint.surface(slot,turns,prism,false);
+        if(!level.setBlock(at,state,Block.UPDATE_CLIENTS))return false;
         boolean bound=false;
         try{
             if(ForgeEventFactory.onBlockPlace(p,old,Direction.UP)||isRemoved()
-                    ||!(level.getBlockEntity(at) instanceof Member m)||!OrbitPrint.isConsole(level.getBlockState(at)))return false;
-            m.bind(this,CONSOLE);manual.clear(CONSOLE);bound=true;return true;
+                    ||level.getBlockState(at)!=state||!(level.getBlockEntity(at) instanceof Member m))return false;
+            m.bind(this,slot);
+            if(slot==CONSOLE)manual.clear(slot);
+            bound=true;
+            return true;
         }finally{
-            if(!bound&&OrbitPrint.isConsole(level.getBlockState(at)))old.restore(true,false);
+            if(!bound&&level.getBlockState(at)==state)old.restore(true,false);
         }
     }
     private void form(Player p){
-        if(!bindManualFrame(p)){needsConfirmation=true;pause(p,"无法安装横梁主控器，请检查权限");return;}
+        if(!bindManualFrame(p,CONSOLE)){needsConfirmation=true;pause(p,"无法安装横梁主控器，请检查权限");return;}
+        int failed=PrismPlan.bindRotor(prism,manual,slot->bindManualFrame(p,slot));
+        if(failed>=0){
+            needsConfirmation=true;
+            pause(p,"无法安装旋转构件，请检查权限后重新核验 "+target(failed).toShortString());
+            return;
+        }
+        // A placement callback may have changed another part during the repair.
+        if(prism==PrismPlan.TRIO){
+            for(int slot:prism.order)if(prism.rotates(slot)&&!ours(slot)){damaged(slot);return;}
+        }
         String problem=fillVolume(p);
         if(problem!=null){
             needsConfirmation=true;resetShell=true;pause(p,problem);return;
@@ -425,6 +443,8 @@ public final class Printer extends BlockEntity {
         built.clear(i);manual.clear(i);phase=Phase.PAUSED;nextCheck=0;sync();
     }
     void step(ServerLevel w){
+        if(lightField==null&&visualMode!=0&&prism==PrismPlan.TRIO)lightField=new TripodLight.Field();
+        if(lightField!=null)lightField.update(w,this);
         if(warpRefreshTicks>0&&--warpRefreshTicks==0&&phase==Phase.FORMED&&built.cardinality()==required())
             refreshWarp(w);
         if(isWarp()){
@@ -445,6 +465,10 @@ public final class Printer extends BlockEntity {
             if(ours(CONSOLE)&&w.getBlockEntity(target(CONSOLE)) instanceof Member member)
                 member.upgradeFrame(this,phase==Phase.FORMED);
             if(manual.get(CONSOLE)&&phase==Phase.FORMED)volumeBroken();
+        }
+        if(phase==Phase.FORMED&&PrismPlan.looseRotor(prism,manual)>=0){
+            // Rebind loose frames already counted by the previous R6 build.
+            phase=Phase.PAUSED;needsConfirmation=false;resetShell=true;nextCheck=0;sync();
         }
         if(resetShell){resetShell=false;clearVolume();skinFrame(false);}
 
@@ -469,6 +493,10 @@ public final class Printer extends BlockEntity {
             if(!loaded())return;
             var previousManual=(BitSet)manual.clone();
             inspect(null);
+            if(PrismPlan.looseRotor(prism,manual)>=0){
+                phase=Phase.PAUSED;needsConfirmation=false;resetShell=true;nextCheck=0;sync();
+                return;
+            }
             if(built.cardinality()!=required()){
                 resetShell=true;pause(null,"检测到结构缺件");nearby("检测到结构缺件，请在核心面板继续打印");
             }else{
@@ -656,6 +684,7 @@ public final class Printer extends BlockEntity {
         return RefundPacking.add(slots,sample,remaining,REFUND_SLOTS);
     }
     void release(){
+        if(lightField!=null&&level instanceof ServerLevel w)lightField.clear(w);
         if(dismantling||isWarp())return;
         clearVolume();
         for(int i=0;i<required();i++){

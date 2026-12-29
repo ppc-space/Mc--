@@ -14,9 +14,10 @@ import net.minecraftforge.fml.common.Mod;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
-/** Separate fixed and rotating position/color buffers per section. Each face belongs to a loaded block. */
+/** Separate fixed and rotating textured buffers per section. Each face belongs to a loaded block. */
 @Mod.EventBusSubscriber(modid=OrbitPrint.ID,value=Dist.CLIENT)
 public final class TripodModels {
+    private static final net.minecraft.resources.ResourceLocation ATLAS=OrbitPrint.id("textures/models/tripod_panels.png");
     private record Batch(SectionPos section, BlockPos pivot){}
     private static final Map<Batch,VertexBuffer> meshes=new HashMap<>();
     private static final Map<BlockPos,Float> spins=new HashMap<>();
@@ -59,7 +60,7 @@ public final class TripodModels {
         }
         groups.forEach((key,parts)->{
             var origin=key.section().origin();
-            builder.begin(VertexFormat.Mode.QUADS,DefaultVertexFormat.POSITION_COLOR);
+            builder.begin(VertexFormat.Mode.QUADS,DefaultVertexFormat.POSITION_COLOR_TEX);
             for(var m:parts)build(TripodCells.at(m.tile()>>2),m.tile()&3,m.getBlockPos().subtract(origin));
             for(var at:cores.getOrDefault(key,List.of()))core(at.subtract(origin));
             var mesh=new VertexBuffer(VertexBuffer.Usage.STATIC);
@@ -88,8 +89,10 @@ public final class TripodModels {
         double range=mc.options.getEffectiveRenderDistance()*16;
         var view=new Matrix4f(RenderSystem.getModelViewMatrix()).mul(e.getPoseStack().last().pose());
         RenderSystem.enableDepthTest();
+        int previous=RenderSystem.getShaderTexture(0);
         RenderSystem.disableCull();
         try{
+            RenderSystem.setShaderTexture(0,ATLAS);
             for(var entry:meshes.entrySet()){
                 var p=entry.getKey().section().origin();
                 var c=entry.getKey().pivot();
@@ -102,9 +105,9 @@ public final class TripodModels {
                 }
                 var vbo=entry.getValue();
                 vbo.bind();
-                vbo.drawWithShader(model,e.getProjectionMatrix(),GameRenderer.getPositionColorShader());
+                vbo.drawWithShader(model,e.getProjectionMatrix(),GameRenderer.getPositionColorTexShader());
             }
-        }finally{VertexBuffer.unbind();RenderSystem.enableCull();}
+        }finally{VertexBuffer.unbind();RenderSystem.setShaderTexture(0,previous);RenderSystem.enableCull();}
     }
     private static void core(BlockPos pos){
         box(pos,0,0,0,1,1,1,0x19162a);
@@ -121,27 +124,63 @@ public final class TripodModels {
         box(pos,.2f,1.003f,.2f,.8f,1.005f,.8f,0x272437);
     }
     private static void box(BlockPos pos,float x,float y,float z,float X,float Y,float Z,int c){
-        for(int i:new int[]{0,1,3,2,4,5,7,6,0,1,5,4,2,3,7,6,0,2,6,4,1,3,7,5})
-            builder.vertex(pos.getX()+((i&1)==0?x:X),pos.getY()+((i&2)==0?y:Y),pos.getZ()+((i&4)==0?z:Z))
-                .color(c>>16&255,c>>8&255,c&255,255).endVertex();
+        int tile=c==0x19162a?11:c==0x27d3ed?13:c==0xc08a3b?12:14;
+        int index=0;
+        for(int i:new int[]{0,1,3,2,4,5,7,6,0,1,5,4,2,3,7,6,0,2,6,4,1,3,7,5}){
+            float px=(i&1)==0?x:X,py=(i&2)==0?y:Y,pz=(i&4)==0?z:Z;
+            int axis=index++/8;
+            vertex(pos,px,py,pz,c>>16&255,c>>8&255,c&255,1,tile,axis==2?pz:px,axis==1?pz:1-py);
+        }
+    }
+
+    // Select by material before component: gold, signal glass and trim cross many cell types.
+    private static int panel(TripodCells.Cell cell,int r,int g,int b,boolean top){
+        if(g>=190&&b>=175||r>=246&&g>145)return 13;
+        if(r>125&&r>g&&g>b*1.4f)return 12;
+        if(r>=134)return 14;
+        int variant=Math.floorMod(cell.x()*31+cell.z()*17+cell.x()*cell.z()*3,4);
+        return switch(cell.skin()){
+            case 33 -> top?variant:4;
+            case 34 -> top?9:5;
+            case 35 -> top?(cell.y()>=3?7:15):cell.y()==0?4:cell.y()==2?6:15;
+            case 36 -> top?15:8;
+            case 37 -> top?9:14;
+            case 38 -> top?15:cell.y()>=12&&cell.y()<15?10:14;
+            case 39 -> top?7:8;
+            default -> 15;
+        };
+    }
+    private static void vertex(BlockPos pos,float x,float y,float z,int r,int g,int b,float shade,int tile,float u,float v){
+        // Inset the outer texel by a fraction of a pixel to prevent adjacent tile bleed.
+        float s=((tile&3)*16+.05f+15.9f*Math.max(0,Math.min(1,u)))/64;
+        float t=((tile>>2)*16+.05f+15.9f*Math.max(0,Math.min(1,v)))/64;
+        float k=shade*(tile==13?1:tile==12?1.17f:1.55f);
+        builder.vertex(pos.getX()+x,pos.getY()+y,pos.getZ()+z)
+            .color(Math.min(255,(int)(r*k)),Math.min(255,(int)(g*k)),Math.min(255,(int)(b*k)),255)
+            .uv(s,t).endVertex();
     }
     private static void build(TripodCells.Cell cell,int turns,BlockPos pos){
         var buf=java.nio.ByteBuffer.wrap(cell.faces());
-
         var p=new Vector3f[]{new Vector3f(),new Vector3f(),new Vector3f(),new Vector3f()};
+        var n=new Vector3f();
+        var edge=new Vector3f();
         while(buf.hasRemaining()){
             int r=buf.get()&255,g=buf.get()&255,b=buf.get()&255;
-            for(var pt:p){
-                float x=buf.getShort()/16384f,y=buf.getShort()/16384f,z=buf.getShort()/16384f;
-                for(int i=0;i<turns;i++){float tmp=x;x=1-z;z=tmp;}
-                pt.set(x,y,z);
-            }
-            var n=new Vector3f(p[1]).sub(p[0]).cross(new Vector3f(p[2]).sub(p[0]));
+            for(var pt:p)pt.set(buf.getShort()/16384f,buf.getShort()/16384f,buf.getShort()/16384f);
+            p[1].sub(p[0],n).cross(p[2].sub(p[0],edge));
             if(n.lengthSquared()<1e-12f)continue;
             n.normalize();
+            // Project before rotating, so clipped faces share one continuous block-local UV grid.
+            boolean side=Math.abs(n.x)>Math.abs(n.z);
+            boolean top=Math.abs(n.y)>=Math.max(Math.abs(n.x),Math.abs(n.z));
+            int tile=panel(cell,r,g,b,top);
+            for(int i=0;i<turns;i++)n.set(-n.z,n.y,n.x);
             float lit=(g>=190&&b>=175||r>=246&&g>145)?1f:.82f+.17f*n.y-.11f*n.x+.06f*n.z;
-            for(var pt:p)builder.vertex(pos.getX()+pt.x,pos.getY()+pt.y,pos.getZ()+pt.z)
-                .color(Math.min(255,(int)(r*lit)),Math.min(255,(int)(g*lit)),Math.min(255,(int)(b*lit)),255).endVertex();
+            for(var pt:p){
+                float x=pt.x,z=pt.z;
+                for(int i=0;i<turns;i++){float tmp=x;x=1-z;z=tmp;}
+                vertex(pos,x,pt.y,z,r,g,b,lit,tile,!top&&side?pt.z:pt.x,top?pt.z:1-pt.y);
+            }
         }
     }
 }

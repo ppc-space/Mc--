@@ -14,7 +14,7 @@ public final class RotorPhysics {
     }
     static boolean active(Printer p){
         return !p.isRemoved()&&p.prism==PrismPlan.TRIO&&p.phase==Printer.Phase.FORMED
-            &&p.built.cardinality()==p.required();
+            &&p.built.cardinality()==p.required()&&PrismPlan.looseRotor(p.prism,p.manual)<0;
     }
     static float angle(Printer p,float partial){
         double ticks=max(0,p.getLevel().getGameTime()-p.formedAt+(double)partial);

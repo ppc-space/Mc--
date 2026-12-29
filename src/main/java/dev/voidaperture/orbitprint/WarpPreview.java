@@ -131,6 +131,7 @@ public final class WarpPreview {
         void clearTarget(){operator=null;stage=Stage.OFF;target=null;outside.clear();}
         WarpKind kind=WarpKind.WAREHOUSE;
         boolean follow(){
+            if(level.dimension()==dev.voidaperture.hollow.HollowGate.KEY)return false;
             if(!valid(link,1)||!(level.getBlockEntity(link) instanceof Node store)
                 ||kind==store.kind&&slot==store.slot)return false;
             kind=store.kind;slot=store.slot;return true;
@@ -141,6 +142,7 @@ public final class WarpPreview {
         WarpBook.Entry pending;
         // A creative build has no ledger entry. Never restore creative authority from NBT.
         UUID creativeBuilder;
+        WarpKind localJob;
         @Override public void onChunkUnloaded(){
             WarpSurvival.cancel(this);
             super.onChunkUnloaded();

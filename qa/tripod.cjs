@@ -3,7 +3,7 @@ const fs=require('fs'),zlib=require('zlib'),{sin,cos,PI,hypot,abs,min,max,floor,
 const TAU=PI*2,out='src/main/resources/',cells=new Map(),fx=new Map();
 const dark=0x151224,basalt=0x211c30,black=0x0b0a14,slate=0x333952,steel=0x505871,
  edge=0x9197a9,light=0xc4c9ce,gold=0xd4a04c,sun=0xffdc89,bronze=0x946028,cyan=0x24daef,ice=0xb4ffff;
-let group=null,kind=33;
+let group=null,kind=33,reserve=false;
 const sub=(a,b)=>a.map((x,i)=>x-b[i]),cross=([x,y,z],[u,v,w])=>[y*w-z*v,z*u-x*w,x*v-y*u];
 const mix=(a,b,t)=>a.map((x,i)=>x+(b[i]-x)*t);
 function clip(p,k,d,s){
@@ -37,7 +37,7 @@ function face(c,...p){
    if(hypot(...cross(sub(vs[1],vs[0]),sub(vs[2],vs[0])))<.000002)continue;
    const key=[x,y,z].join(',');
    if(!cells.has(key))cells.set(key,{x,y,z,id:kind,faces:[]});
-   const cell=cells.get(key);cell.id=max(cell.id,kind);cell.faces.push([c,...vs]);
+   const cell=cells.get(key);cell.id=max(cell.id,kind);if(!reserve)cell.faces.push([c,...vs]);
   }
  }
 }
@@ -47,6 +47,52 @@ function box(x,y,z,w,h,d,c,a=0){
  for(let f of [[0,4,6,2],[5,1,3,7],[1,0,2,3],[4,5,7,6],[2,6,7,3],[0,1,5,4]])face(c,...f.map(i=>pts[i]));
 }
 function bar(a,r,y,w,h,d,c,u=0){box(...polar(a,r,y,u),w,h,d,c,a)}
+// Subdivide existing surfaces before grid clipping. This preserves the outer profile,
+// including the side walls of the rotating hangers, without coplanar overlays.
+function inlay(quad,rows){
+ // Register the unsplit quad first to keep the existing save's cell order.
+ reserve=true;face(0,...quad);reserve=false;
+ let last=0;
+ const point=(u,v)=>mix(mix(quad[0],quad[1],u),mix(quad[3],quad[2],u),v);
+ for(const [end,...segments] of rows){
+  let left=0;
+  for(let i=0;i<segments.length;i+=2){
+   const right=segments[i];
+   face(segments[i+1],point(left,last),point(right,last),point(right,end),point(left,end));
+   left=right;
+  }
+  if(left!==1||end<=last)throw Error('Invalid inlay row');
+  last=end;
+ }
+ if(last!==1)throw Error('Incomplete inlay');
+}
+function engraved(a,r,y,w,h,d,c,tiles,u=0){
+ const [x,,z]=polar(a,r,y,u);
+ let pts=Array.from({length:8},(_,i)=>{let [s,v,t]=polar(a,i&4?d/2:-d/2,i&2?h/2:-h/2,i&1?w/2:-w/2);return [x+s,y+v,z+t]});
+ const faces=[[0,4,6,2],[5,1,3,7],[1,0,2,3],[4,5,7,6],[2,6,7,3],[0,1,5,4]];
+ faces.forEach((f,i)=>{
+  const p=f.map(k=>pts[k]);
+  if(tiles[i])inlay(p,tiles[i]);else face(c,...p);
+ });
+}
+const collar=[[.1,1,bronze],[.24,1,gold],[.34,.13,gold,.87,bronze,1,gold],
+ [.66,.13,gold,.2,bronze,.32,black,.42,edge,.58,black,.68,edge,.8,black,.87,bronze,1,gold],
+ [.76,.13,gold,.87,bronze,1,gold],[.91,1,gold],[1,1,sun]];
+function capCode(i){
+ const code=[.17,steel,.22,black,.28,bronze,.33,black];
+ for(let k=0;k<4;k++)code.push(.38+k*.08,k<=i?sun:slate,.41+k*.08,black);
+ code.push(.72,black,.78,bronze,.83,black,1,steel);
+ return [[.07,1,edge],[.19,1,steel],[.24,1,black],[.34,.17,steel,.83,black,1,steel],
+  [.66,...code],[.76,.17,steel,.83,black,1,steel],[.81,1,black],[.94,1,steel],[1,1,edge]];
+}
+function hanger(c,i){
+ const pin=[.12,c,.19,bronze,.26,gold,.74,slate,.81,gold,.88,bronze,1,c];
+ const vane=[.08,steel,.17,black,.26,c,.74,i%2?slate:c,.83,c,.92,black,1,steel];
+ return [[.025,1,black],[.047,1,bronze],[.075,1,gold],[.104,1,black],[.16,...pin],
+  [.24,...vane],[.27,.18,steel,.82,black,1,steel],[.31,.18,steel,.82,bronze,1,steel],
+  [.82,...vane],[.88,...pin],[.91,1,black],[.936,1,gold],[.975,1,bronze],[1,1,black]];
+}
+
 function ring(r,y,w,h,c,N=96,offset=0){
  let pt=(i,s,t)=>polar(offset+i*TAU/N,r+s*w/2,y+t*h/2);
  for(let i=0;i<N;i++){
@@ -60,7 +106,7 @@ function frustum(x,z,y,Y,r,R,c,N=8,angle=0){
  for(let i=0;i<N;i++){
   let a=pt(i,r,y),b=pt(i+1,r,y),d=pt(i,R,Y),e=pt(i+1,R,Y);
   const color=Array.isArray(c)?c[i%c.length]:c;
-  if(!r)face(color,a,e,d);else if(!R)face(color,a,b,d);else face(color,a,b,e,d);
+  if(!r)face(color,a,e,d);else if(!R)face(color,a,b,d);else if(!group&&kind===38&&y===11.98&&Y===14.85)inlay([a,b,e,d],hanger(color,i));else face(color,a,b,e,d);
   if(R)face(color,d,e,[x,Y,z]);if(r)face(color,b,a,[x,y,z]);
  }
 }
@@ -121,7 +167,7 @@ for(let i=0;i<4;i++){
  bar(a,13,2.39,2.57,1.14,2.45,dark);
  bar(a,13,3.08,2.56,.25,2.23,steel);
  bar(a,13,3.24,1.74,.09,1.83,edge);
- bar(a,13,3.3,1.51,.07,1.58,slate);
+ engraved(a,13,3.3,1.51,.07,1.58,slate,{4:capCode(i)});
  for(let s of [-1,1]){
   bar(a,13,1.93,.44,2.43,2.76,steel,s*1.25);
   bar(a,13,3.16,.44,.09,2.74,edge,s*1.25);
@@ -138,7 +184,7 @@ kind=36;
 for(let [r,y,w,h,c] of [[3.54,1.62,1,.46,slate],[3.57,1.93,.97,.16,edge],[3.59,2.04,.81,.12,steel],[3.03,1.91,.14,.25,gold],[2.58,1.76,.7,.72,dark],[2.35,2.16,.25,.12,cyan],[1.89,1.89,.65,.93,slate],[1.96,2.39,.48,.09,edge],[1.59,2.38,.14,.13,gold],[.84,1.92,1.24,1.04,black]])ring(r,y,w,h,c,48);
 for(let i=0;i<12;i++){
  let a=i*TAU/12;
- bar(a,3.58,1.98,.79,.51,1.18,slate);bar(a,3.58,2.26,.76,.07,1.11,edge);bar(a,3.58,2.31,.2,.05,1,gold);
+ bar(a,3.58,1.98,.79,.51,1.18,slate);bar(a,3.58,2.26,.76,.07,1.11,edge);engraved(a,3.58,2.31,.2,.05,1,gold,{4:[[1,.11,bronze,.21,sun,.32,black,.71,gold,.79,black,.86,sun,1,bronze]]});
 }
 for(let i=0;i<4;i++){
  let a=i*TAU/4;
@@ -156,12 +202,14 @@ kind=37;
 for(let [y,w,h,c] of [[-.12,.46,.21,black],[.028,.48,.12,bronze],[.113,.48,.072,sun],[.17,.45,.049,slate]])ring(R,H+y,w,h,c,120);
 for(let i=0;i<24;i++){
  let a=i*TAU/24;
- bar(a,R,H,.78,.43,.63,gold);bar(a,R,H+.232,.54,.049,.43,bronze);bar(a,R,H+.26,.19,.04,.16,sun);
+ engraved(a,R,H,.78,.43,.63,gold,{2:collar,3:collar});bar(a,R,H+.232,.54,.049,.43,bronze);bar(a,R,H+.26,.19,.04,.16,sun);
 }
 for(let a of angles){
  kind=37;
  bar(a,6.1,H,.58,.35,9.86,slate);
- bar(a,6.1,H+.185,.36,.064,9.86,steel);
+ const rails=[];
+ for(let u=0;u<8;u++)rails.push((u+.08)/8,black,(u+.18)/8,bronze,(u+.24)/8,edge,(u+1)/8,steel);
+ engraved(a,6.1,H+.185,.36,.064,9.86,steel,{4:[[.22,1,slate],[.78,...rails],[1,1,slate]]});
  for(let s of [-1,1])bar(a,6.1,H+.065,.079,.135,9.86,sun,s*.3);
  let [x,,z]=polar(a,R,0);
  function shaft(y,Y,r,t,c){frustum(x,z,y,Y,r,t,c,8,a+PI/8)}

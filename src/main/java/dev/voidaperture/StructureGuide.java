@@ -56,7 +56,19 @@ public final class StructureGuide {
     }
 
     public static List<Plan> stationPlans(){
-        return List.of(warehouse(),relay(),ring(),singularity());
+        var plans=new ArrayList<>(List.of(warehouse(),relay(),ring(),singularity()));
+        for(var kind:dev.voidaperture.orbitprint.WarpKind.values()){
+            if(kind.device==null)continue;
+            Block core=Block.byItem(R2.item(kind.device));
+            if(!(core instanceof R2Device.Housing h)||!h.id.equals(kind.device))
+                throw new IllegalStateException("Missing device "+kind.device);
+            var cells=new ArrayList<Cell>();
+            cells.add(new Cell(BlockPos.ZERO,core,Role.CORE,FRONT));
+            for(Direction side:Direction.Plane.HORIZONTAL)
+                cells.add(new Cell(BlockPos.ZERO.relative(side),R2.IRON.get(),Role.FRAME,null));
+            plans.add(Plan.of(kind.device,core,cells,FRONT));
+        }
+        return List.copyOf(plans);
     }
 
     private static Plan warehouse() {

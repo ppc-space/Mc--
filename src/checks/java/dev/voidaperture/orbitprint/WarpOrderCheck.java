@@ -101,6 +101,21 @@ public final class WarpOrderCheck {
             cycle=cycle.deploy().recover();
             require(cycle.identity.equals(initial.identity)&&cycle.cost()==800&&Arrays.stream(cycle.amounts()).sum()==0);
         }
+        var devices=new HashSet<String>();
+        for(var k:WarpKind.values()){
+            require(WarpKind.selected(k.action())==k&&k.action()<128);
+            if(k.device!=null){
+                require(devices.add(k.device)&&k.blocks==5&&k.height==1&&k.tier()==1);
+                require(k.ingredient(0).id().equals("void_aperture:"+k.device)&&k.required(0)==1);
+                require(k.ingredient(1).id().equals("void_aperture:rift_iron_block")&&k.required(1)==4);
+                for(int i=2;i<16;i++)require(k.required(i)==0);
+            }
+        }
+        dev.voidaperture.WarpFactoryCheck.verify(devices);
+        for(var k:WarpKind.values())if(k.device!=null)
+            require(k.hollowOnly()==Set.of("logic","anneal","spectrum").contains(k.device));
+        System.out.println("Warp catalog: "+WarpKind.values().length+" choices, "+devices.size()+" framed devices; bills and menu actions passed");
+        for(int i=17;i<=24;i++)require(WarpKind.selected(i)==null);
         var many=new WarpBook();
         var ids=new HashSet<UUID>();
         int total=0;
@@ -117,7 +132,7 @@ public final class WarpOrderCheck {
                 require(e!=null&&ids.add(e.order.identity));e.order=e.order.submit(cost);
                 if(slot==1){
                     e.order=e.order.deploy();
-                    e.core=link.offset(0,0,100*kind.tier());e.turns=kind.tier()&3;e.printer=UUID.randomUUID();
+                    e.core=link.offset(0,0,100*(kind.ordinal()+1));e.turns=kind.tier()&3;e.printer=UUID.randomUUID();
                     if(kind!=WarpKind.ORBIT){
                         e.positions=new long[kind.blocks];
                         for(int j=0;j<e.positions.length;j++)e.positions[j]=e.core.offset(j,0,0).asLong();

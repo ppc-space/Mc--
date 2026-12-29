@@ -59,11 +59,13 @@ public final class WarpSurvival {
             &&n.pending==null&&n.target!=null&&w.hasChunkAt(n.getBlockPos())&&w.getBlockEntity(n.getBlockPos())==n;
     }
     static boolean directValid(ServerLevel w,Node n,ServerPlayer p){
-        return creativeStation(w,n,p)&&n.stage==Stage.IN&&p.getUUID().equals(n.creativeBuilder);
+        return n.stage==Stage.IN&&p!=null&&p.getUUID().equals(n.creativeBuilder)
+            &&(n.localJob==null?creativeStation(w,n,p):n.kind==n.localJob&&HollowAssembly.allowed(w,n,p));
     }
     static void direct(Node n,ServerPlayer p){
         var w=p.serverLevel();
-        if(n.stage!=Stage.PLAN||!creativeStation(w,n,p)||!site(w,n,p))return;
+        if(n.stage!=Stage.PLAN||!(p.isCreative()?creativeStation(w,n,p):HollowAssembly.allowed(w,n,p))||!site(w,n,p))return;
+        n.localJob=p.isCreative()?null:n.kind;
         n.creativeBuilder=p.getUUID();
         n.stage=Stage.IN;n.started=w.getGameTime();n.sync();
     }
@@ -77,7 +79,7 @@ public final class WarpSurvival {
             if(age<44||age>64||!directValid(w,n,p)||!site(w,n,p))return;
             done=n.kind==WarpKind.ORBIT?place(w,p,n,null):WarpConstruction.place(w,p,n,null);
         }finally{
-            n.creativeBuilder=null;
+            n.creativeBuilder=null;n.localJob=null;
             if(done)n.clearTarget();else n.stage=Stage.PLAN;
             if(!n.isRemoved())n.sync();
             if(p!=null)say(p,done?n.kind.title+"已建造，核心坐标 "+origin.toShortString():
@@ -85,7 +87,9 @@ public final class WarpSurvival {
         }
     }
     private static boolean site(ServerLevel w,Node n,ServerPlayer p){
-        if(!p.isCreative()&&!WarpUpgrade.permits(w,n,p))return false;
+        if(!p.isCreative()&&HollowAssembly.local(w,n.kind)){
+            if(!HollowAssembly.pay(p,n.kind,false)){say(p,"背包需要无附加数据的对应核心、4 个隙铁块和 1 个临时信标。");return false;}
+        }else if(!p.isCreative()&&!WarpUpgrade.permits(w,n,p))return false;
         n.coverage();
         if(!n.outside.isEmpty()){n.report(p);n.sync();return false;}
         if(n.kind!=WarpKind.ORBIT)return WarpConstruction.site(w,n,p);
@@ -127,7 +131,7 @@ public final class WarpSurvival {
         say(p,"请留在折跃站 8 格内。实体成型后扣 "+cost+" 折能。");
     }
     static void cancel(Node n){
-        if(n.creativeBuilder!=null){n.creativeBuilder=null;n.stage=Stage.PLAN;}
+        if(n.creativeBuilder!=null){n.creativeBuilder=null;n.localJob=null;n.stage=Stage.PLAN;}
         if(n.pending==null)return;
         if(n.pending.pending==n)n.pending.pending=null;
         n.pending=null;n.operator=null;n.stage=Stage.PLAN;

@@ -26,7 +26,7 @@ import net.minecraftforge.registries.*;
 public final class OrbitPrint {
     public static final String ID="void_aperture";
     public static ResourceLocation id(String path){return ResourceLocation.fromNamespaceAndPath(ID,path);}
-    static Block core,part,console;
+    static Block core,part,console,light;
     public static Item printerItem(){return core.asItem();}
     public static boolean isConsole(BlockState state){return console!=null&&state.is(console);}
     static net.minecraft.world.inventory.MenuType<PrintMenu> panel;
@@ -38,6 +38,7 @@ public final class OrbitPrint {
             ()->panel=new net.minecraft.world.inventory.MenuType<>(PrintMenu::new,net.minecraft.world.flag.FeatureFlags.DEFAULT_FLAGS));
         event.register(ForgeRegistries.Keys.BLOCKS,id("orbit_printer_core"),()->core=new Core());
         event.register(ForgeRegistries.Keys.BLOCKS,id("orbit_printed_shell"),()->part=new Shell());
+        event.register(ForgeRegistries.Keys.BLOCKS,id("orbit_tripod_light"),()->light=new TripodLight());
         event.register(ForgeRegistries.Keys.BLOCKS,id("orbit_command"),()->console=new Console());
         event.register(ForgeRegistries.Keys.ITEMS,id("orbit_printer_core"),
             ()->new BlockItem(core,new Item.Properties().stacksTo(1)){

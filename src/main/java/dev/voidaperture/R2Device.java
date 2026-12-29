@@ -44,6 +44,7 @@ final class R2Device extends BaseContainerBlockEntity implements WorldlyContaine
         }
         @Override public InteractionResult use(BlockState s,Level w,BlockPos pos,Player p,InteractionHand h,BlockHitResult hit){
             if(p instanceof ServerPlayer sp&&w.getBlockEntity(pos) instanceof R2Device d&&w.mayInteract(p,pos)){
+                if(dev.voidaperture.orbitprint.WarpConstruction.interact(sp,pos))return InteractionResult.CONSUME;
                 if(!p.isShiftKeyDown()){
                     if(id.equals("vault")&&d.canOpen(p))R2Vault.open(sp,d,false);else sp.openMenu(d);
                 }

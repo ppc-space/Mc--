@@ -23,7 +23,7 @@ public final class WarpPattern {
                     case "relay"->WarpKind.RELAY;
                     case "critical_ring"->WarpKind.RING;
                     case "singularity"->WarpKind.SINGULARITY;
-                    default->throw new IllegalArgumentException(plan.path());
+                    default->Arrays.stream(WarpKind.values()).filter(v->plan.path().equals(v.device)).findFirst().orElseThrow();
                 };
                 PATTERNS.put(k,new WarpPattern(k,plan));
             }

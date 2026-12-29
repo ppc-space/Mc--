@@ -20,10 +20,15 @@ public final class WarpConstruction {
     private WarpConstruction(){}
     static boolean site(ServerLevel w,Node n,ServerPlayer p){
         var origin=core(n);
+        boolean local=HollowAssembly.local(w,n.kind);
+        if(n.kind.hollowOnly()&&!local){say(p,"该机型仅能在折光空腔施工。");return false;}
+        if(n.kind.device!=null&&(!w.hasChunkAt(origin.above())||!w.isInWorldBounds(origin.above())||!w.isEmptyBlock(origin.above()))){
+            say(p,"请保留加工核心上方净空。");return false;
+        }
         if(!WarpMachines.vacant(w,origin)){say(p,"控制器位置已有机器记录。");return false;}
         for(var cell:WarpPattern.of(n.kind).pieces(origin,n.turns)){
             var at=cell.at();
-            if(!clear(w,at,p)||!WarpMachines.available(w,at,origin)
+            if(!(local?HollowAssembly.space(w,at,p)&&w.isEmptyBlock(at)&&w.getBlockEntity(at)==null:clear(w,at,p))||!WarpMachines.available(w,at,origin)
                 ||!w.getEntities((net.minecraft.world.entity.Entity)null,new AABB(at),ent->!ent.isSpectator()).isEmpty()){
                 say(p,"请检查结构空间、光路和权限："+at.toShortString());return false;
             }
@@ -33,6 +38,8 @@ public final class WarpConstruction {
     static boolean place(ServerLevel w,ServerPlayer p,Node n,WarpBook.Entry e){
         var origin=core(n);var link=n.link;var book=WarpBook.get(w);
         var pieces=WarpPattern.of(n.kind).pieces(origin,n.turns);
+        boolean local=HollowAssembly.local(w,n.kind);
+        if(local&&e!=null||n.kind.hollowOnly()&&!local)return false;
         var before=new ArrayList<BlockSnapshot>();
         var installed=new ArrayList<Target>();
         var next=e==null?null:e.order.deploy(p.getUUID());
@@ -42,7 +49,7 @@ public final class WarpConstruction {
             for(var piece:pieces){
                 if(piece.state()==null)continue;
                 var pos=piece.at();
-                if(!clear(w,pos,p))return false;
+                if(!(local?HollowAssembly.space(w,pos,p)&&w.isEmptyBlock(pos)&&w.getBlockEntity(pos)==null:clear(w,pos,p)))return false;
                 var snap=BlockSnapshot.create(w.dimension(),w,pos);
                 if(!w.setBlock(pos,piece.state(),FLAGS))return false;
                 before.add(snap);installed.add(new Target(pos,piece.state(),w.getBlockEntity(pos)));
@@ -53,10 +60,12 @@ public final class WarpConstruction {
             n.coverage();if(!n.outside.isEmpty())return false;
             for(var cell:pieces){
                 var at=cell.at();
-                if(!w.hasChunkAt(at)||!w.mayInteract(p,at)||ProjectionClaims.blocked(w,at)
+                if(!w.hasChunkAt(at)||!w.mayInteract(p,at)||(local?!HollowAssembly.space(w,at,p):ProjectionClaims.blocked(w,at))
                     ||!WarpMachines.available(w,at,origin)||cell.state()==null&&!clear(w,at,p))return false;
             }
+            if(n.kind.device!=null&&!w.isEmptyBlock(origin.above()))return false;
             if(!WarpMachines.form(w,origin,p,n.kind))return false;
+            if(local&&!p.isCreative()&&!HollowAssembly.pay(p,n.kind,true))return false;
             if(e==null){committed=true;return true;}
             e.turns=n.turns;e.printer=UUID.randomUUID();e.core=origin;
             e.positions=installed.stream().mapToLong(c->c.pos().asLong()).toArray();
@@ -92,16 +101,20 @@ public final class WarpConstruction {
         var w=p.serverLevel();var book=WarpBook.get(w);var e=book.at(pos);
         if(e==null||e.order.kind==WarpKind.ORBIT)return false;
         var kind=e.order.kind;
-        if(!validPlayer(w,p,pos)||e.locked()){say(p,"当前无法回收，请确认订单与权限。");return true;}
+        if(!validPlayer(w,p,pos)||e.locked()||kind.device!=null&&!p.getUUID().equals(e.order.owner)&&!p.hasPermissions(2)){say(p,"当前无法回收，请确认订单与权限。");return true;}
         if(!WarpMachines.idle(w,pos,e.order.owner,kind)){
             e.confirmUntil=0;
             if(kind==WarpKind.SINGULARITY)return false;
-            say(p,kind==WarpKind.RING?"请先清空投影仪、领取结算并解除隔离。":"请先停机并解除绑定。");return true;
+            say(p,kind.device!=null?"请清空设备库存，结束批次并解除校准。":kind==WarpKind.RING?"请先清空投影仪、领取结算并解除隔离。":"请先停机并解除绑定。");return true;
         }
         if(!linked(w,p,e.link)){say(p,"请加载原链接站："+e.link.toShortString());return true;}
         long now=w.getGameTime();
         if(!p.getUUID().equals(e.confirming)||e.confirmUntil<=now||e.confirmUntil>now+100){
             e.confirming=p.getUUID();e.confirmUntil=now+100;
+            if(kind.device!=null){
+                say(p,"5 秒内再次潜行空手右击回收"+kind.title+"。余能、燃料进度和端口设置将清空。");
+                return true;
+            }
             say(p,"5 秒内再次潜行空手右击，回收"+kind.title+" #"+(e.slot+1)+"。搬家会清空路由设置与演算进度。");
             return true;
         }

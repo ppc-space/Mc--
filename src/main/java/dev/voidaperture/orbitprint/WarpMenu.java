@@ -31,6 +31,7 @@ final class WarpMenu extends AbstractContainerMenu {
         return !station()?node:WarpSurvival.linked(p.serverLevel(),p,node.link)
             &&node.getBlockPos().distSqr(node.link)<=256*256?(WarpPreview.Node)p.serverLevel().getBlockEntity(node.link):null;
     }
+    private WarpKind indexedKind;
     private final Map<Item,Integer> ingredients=new IdentityHashMap<>();
     WarpMenu(int id,Inventory inv){this(id,inv,null);}
     private WarpMenu(int id,Inventory inv,WarpPreview.Node n){
@@ -39,8 +40,8 @@ final class WarpMenu extends AbstractContainerMenu {
         for(int row=0;row<4;row++)for(int col=0;col<9;col++)
             addSlot(new Slot(inv,(row==3?0:(row+1)*9)+col,BAG_X+18*col,bagY(row)));
         viewer=inv.player;node=n;if(n!=null)rememberSelection();
-        if(n!=null&&station())page=viewer.isShiftKeyDown()||!viewer.isCreative()&&n.rank==0?2:n.target!=null?1:0;
-        if(n!=null)for(int i=0;i<BILL.size();i++)ingredients.put(item(i),i);
+        if(n!=null&&station())page=viewer.isShiftKeyDown()||!viewer.isCreative()&&n.rank==0&&n.getLevel().dimension()!=dev.voidaperture.hollow.HollowGate.KEY?2:n.target!=null?1:0;
+
         addDataSlots(data);refresh();
     }
     static void open(ServerPlayer p,WarpPreview.Node n){
@@ -48,12 +49,17 @@ final class WarpMenu extends AbstractContainerMenu {
             Component.literal(n.station()?"折跃站 · 虚空棱镜":"链接站")));
     }
     int value(int i){return data.get(i);}
-    static Item item(int i){return ForgeRegistries.ITEMS.getValue(ResourceLocation.parse(BILL.get(i).id()));}
-    private static boolean plain(ItemStack stack){
+    static Item item(WarpKind kind,int i){return ForgeRegistries.ITEMS.getValue(ResourceLocation.parse(kind.ingredient(i).id()));}
+    static boolean plain(ItemStack stack){
         return !stack.isEmpty()&&!stack.hasTag()&&stack.save(new CompoundTag()).getCompound("ForgeCaps").isEmpty()
             &&MachineBoundary.mayHaul(stack);
     }
     private int[] inventory(){
+        if(indexedKind!=node.kind){
+            indexedKind=node.kind;
+            ingredients.clear();
+            for(int i=0;i<BILL.size();i++)if(indexedKind.required(i)>0)ingredients.put(item(indexedKind,i),i);
+        }
         int[] result=new int[BILL.size()];
         for(var stack:viewer.getInventory().items){
             Integer i=ingredients.get(stack.getItem());
@@ -129,7 +135,7 @@ final class WarpMenu extends AbstractContainerMenu {
         return copy;
     }
     @Override public boolean clickMenuButton(Player player,int action){
-        if(!(player instanceof ServerPlayer p)||p.containerMenu!=this||!stillValid(p)||action<0||action>24)return false;
+        if(!(player instanceof ServerPlayer p)||p.containerMenu!=this||!stillValid(p)||action<0||action>24&&WarpKind.selected(action)==null)return false;
         var world=p.serverLevel();var link=node.getBlockPos();var book=WarpBook.get(world);
         if(changedSelection()){broadcastChanges();return false;}
         if(action==19){
@@ -145,9 +151,10 @@ final class WarpMenu extends AbstractContainerMenu {
         }
         if(action==7&&station()){node.rangeVisible=!node.rangeVisible;node.sync();broadcastChanges();return true;}
         if(station()&&node.stage==WarpPreview.Stage.AIM)return false;
-        if(action>=12&&action<=16||action==4||action==5){
+        var selected=WarpKind.selected(action);
+        if(selected!=null||action==4||action==5){
             if(station()&&node.busy()||action>=12&&page!=0||action<12&&page!=1)return false;
-            var k=action>=12?WarpKind.fromIndex(action-12):node.kind;
+            var k=selected!=null?selected:node.kind;
             int slot=k!=node.kind?0:Math.max(0,Math.min(WarpBook.MAX_SLOT,node.slot+(action==4?-1:action==5?1:0)));
             if(node.kind!=k||node.slot!=slot){
                 if(station())node.clearTarget();
@@ -170,7 +177,8 @@ final class WarpMenu extends AbstractContainerMenu {
                 node.turns=(node.turns+1)&3;
                 if(node.stage==WarpPreview.Stage.PLAN){node.coverage();node.stage=WarpPreview.Stage.PROJECT;node.started=world.getGameTime();}
             }else if(action==17){
-                if(!p.isCreative()&&(node.rank<1||WarpUpgrade.complete(node.plan(),WarpUpgrade.filled(world,node,p))<1))return false;
+                if(node.kind.hollowOnly()&&!HollowAssembly.local(world,node.kind))return false;
+                if(!p.isCreative()&&!HollowAssembly.local(world,node.kind)&&(node.rank<1||WarpUpgrade.complete(node.plan(),WarpUpgrade.filled(world,node,p))<1))return false;
                 if(node.follow()){node.clearTarget();node.sync();broadcastChanges();return false;}
                 node.clearTarget();node.rangeVisible=true;node.operator=p.getUUID();node.stage=WarpPreview.Stage.AIM;node.started=world.getGameTime();
                 node.sync();p.closeContainer();
@@ -178,7 +186,7 @@ final class WarpMenu extends AbstractContainerMenu {
             }else if(action==18&&node.stage==WarpPreview.Stage.PLAN&&node.target!=null){
                 if(node.follow()){node.clearTarget();node.sync();broadcastChanges();return false;}
                 p.closeContainer();
-                if(p.isCreative()){
+                if(p.isCreative()||HollowAssembly.local(world,node.kind)){
                     node.coverage();
                     if(!node.outside.isEmpty()){node.report(p);return false;}
                     WarpSurvival.direct(node,p);
@@ -195,13 +203,14 @@ final class WarpMenu extends AbstractContainerMenu {
         for(var stack:p.getInventory().items)slots.add(stack.copy());
         WarpOrder next;
         if(action==0){
+            if(node.kind.hollowOnly()||HollowAssembly.local(world,node.kind))return false;
             if(!FoldWorldProfile.industry(world)){notice=4;return false;}
             next=prior.submit(inventory());
             if(Arrays.equals(prior.amounts(),next.amounts())){notice=2;return false;}
             for(int i=0;i<BILL.size();i++){
                 int remaining=next.count(i)-prior.count(i);
                 if(remaining==0)continue;
-                for(var stack:slots)if(stack.is(item(i))&&plain(stack)){
+                for(var stack:slots)if(stack.is(item(prior.kind,i))&&plain(stack)){
                     int n=Math.min(remaining,stack.getCount());stack.shrink(n);remaining-=n;
                     if(remaining==0)break;
                 }
@@ -210,7 +219,7 @@ final class WarpMenu extends AbstractContainerMenu {
         }else{
             if(prior.empty())return false;
             for(int i=0;i<BILL.size();i++)if(prior.count(i)>0){
-                var type=item(i);
+                var type=item(prior.kind,i);
                 if(type==null||type==Items.AIR||!Printer.credit(slots,new ItemStack(type),prior.count(i))){
                     notice=3;return false;
                 }

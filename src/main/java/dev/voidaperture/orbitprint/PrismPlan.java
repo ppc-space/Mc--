@@ -36,6 +36,20 @@ final class PrismPlan {
         }
     }
     static PrismPlan read(boolean blocks,boolean effects){return !blocks?null:effects?R5:R5C;}
+    boolean rotates(int slot){return this==TRIO&&get(slot).y()>=10;}
+    static int looseRotor(PrismPlan plan,BitSet manual){
+        if(plan!=TRIO)return -1;
+        for(int i=manual.nextSetBit(0);i>=0&&i<plan.count();i=manual.nextSetBit(i+1))
+            if(plan.rotates(i))return i;
+        return -1;
+    }
+    static int bindRotor(PrismPlan plan,BitSet manual,java.util.function.IntPredicate install){
+        for(int slot=looseRotor(plan,manual);slot>=0;slot=looseRotor(plan,manual)){
+            if(!install.test(slot))return slot;
+            manual.clear(slot);
+        }
+        return -1;
+    }
     int count(){return slots.size();}
     Voxel get(int slot){return slots.get(slot);}
     private void put(int x,int y,int z,int skin){blocks.put(new Point(x,y,z),skin);}
