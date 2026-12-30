@@ -13,7 +13,7 @@ final class PrinterPanelWidgets {
     private final Button tab;
     private final Button[] actions = new Button[3];
     private final int kind;
-    private boolean selected;
+    private boolean selected, initialized, building;
 
     PrinterPanelWidgets(PrinterPanelData data, int kind, IntConsumer send, Consumer<Button> add,
                          int tabX,int tabY,int x,int y,int width) {
@@ -31,6 +31,15 @@ final class PrinterPanelWidgets {
     }
     boolean showing(){return selected && data.available();}
     void sync(){
+        if(data.available()&&!initialized){
+            initialized=true;
+            selected=switch(data.status()){
+                case READY, RUNNING, PAUSED, NEED_MATERIALS -> true;
+                default -> false;
+            };
+        }
+        if(building&&data.status()==BuildPrinter.Status.DONE)selected=false;
+        building=data.status()==BuildPrinter.Status.RUNNING||data.status()==BuildPrinter.Status.PAUSED;
         tab.visible=data.available();
         tab.setMessage(Component.literal(showing()?"返回控制":"施工蓝图"));
         actions[0].setMessage(Component.literal(data.get(4)!=0?"关闭预览":"开启预览"));
@@ -39,9 +48,10 @@ final class PrinterPanelWidgets {
             case PAUSED -> "继续施工";
             default -> "逐格打印";
         }));
+        ((DaylightButton)actions[1]).selected(data.status()==BuildPrinter.Status.READY||data.status()==BuildPrinter.Status.PAUSED);
         actions[2].setMessage(Component.literal("取消施工"));
         for(int i=0;i<actions.length;i++){
-            actions[i].visible=showing();
+            actions[i].visible=showing()&&(i!=2||data.suggests(PrinterPanelData.CANCEL));
             actions[i].active=showing()&&data.suggests(PrinterPanelData.PREVIEW+i);
         }
     }

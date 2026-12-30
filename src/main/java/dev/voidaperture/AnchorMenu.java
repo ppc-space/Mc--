@@ -100,8 +100,12 @@ final class AnchorMenu extends AbstractContainerMenu {
             return true;
         }
         String name = id == 0 ? "link" : id == 1 ? (anchor.paused ? "resume" : "pause") : "unlink";
-        sp.closeContainer();
+        if(id==0)sp.closeContainer();
         Controls.execute(sp, anchor, name);
+        if(sp.containerMenu==this){
+            revision=anchor.revision;
+            broadcastChanges();
+        }
         return true;
     }
     @Override public void clicked(int slot, int button, ClickType type, Player p) {

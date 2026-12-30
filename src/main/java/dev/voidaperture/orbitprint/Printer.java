@@ -309,7 +309,8 @@ public final class Printer extends BlockEntity {
         if(built.cardinality()==required()){form(p);return;}
         standby=null;operator=p.getUUID();phase=Phase.PRINTING;sync();tell(p,"创造模式免材料施工已开始。请留在核心 32 格内。");
     }
-    void use(Player p,boolean hide){
+    void use(Player p,boolean hide){use(p,hide,false);}
+    void use(Player p,boolean hide,boolean direct){
         if(isWarp())return;
         if(migrateConsole){tell(p,"旧主控器账本尚未迁移，请检查站点冲突");return;}
         if(!p.mayBuild()||!level.mayInteract(p,worldPosition))return;
@@ -323,7 +324,7 @@ public final class Printer extends BlockEntity {
         if(problem!=null){pause(p,problem);return;}
         if(built.cardinality()==required()){form(p);return;}
         status(p);
-        if(phase==Phase.IDLE||phase==Phase.FORMED){
+        if(phase==Phase.IDLE&&!direct||phase==Phase.FORMED){
             phase=Phase.PREVIEW;sync();tell(p,prism!=null?"向"+heading()+" 28 格。潜行右击投影搭建，青色用框架、紫色用透镜、金色用信标。":"投影已展开，向"+heading()+" 28 格。右键核心打开控制面板。");return;
         }
         for(Material m:Material.values())if(item(m)==null){pause(p,"找不到材料 "+m.path);return;}

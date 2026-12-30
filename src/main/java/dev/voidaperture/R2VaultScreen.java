@@ -10,8 +10,9 @@ final class R2VaultScreen extends AbstractContainerScreen<R2Vault>{
     EditBox filter;
     R2VaultScreen(R2Vault m,Inventory i,Component t){super(m,i,t);imageWidth=176;imageHeight=223;}
     @Override protected void init(){
+        String query=filter==null?"":filter.getValue();
         super.init();filter=new EditBox(font,leftPos+80,topPos+6,88,15,Component.literal("查找物品"));
-        filter.setHint(Component.literal("查找本页"));addRenderableWidget(filter);
+        filter.setValue(query);filter.setHint(Component.literal("查找本页"));addRenderableWidget(filter);
         for(int n=0;n<2;n++){
             int delta=n==0?-1:1;
             addRenderableWidget(Button.builder(Component.literal(n==0?"‹":"›"),b->{
@@ -19,6 +20,14 @@ final class R2VaultScreen extends AbstractContainerScreen<R2Vault>{
                 if(count>0&&minecraft.gameMode!=null)minecraft.gameMode.handleInventoryButtonClick(menu.containerId,Math.floorMod(menu.page.get(0)+delta,count));
             }).bounds(leftPos+6+n*53,topPos+16,16,15).build());
         }
+    }
+    @Override public boolean mouseScrolled(double x,double y,double amount){
+        int page=menu.page.get(0)+(amount>0?-1:1);
+        if(amount!=0&&y<topPos+126&&menu.getCarried().isEmpty()&&page>=0&&page<menu.page.get(1)&&minecraft.gameMode!=null){
+            minecraft.gameMode.handleInventoryButtonClick(menu.containerId,page);
+            return true;
+        }
+        return super.mouseScrolled(x,y,amount);
     }
     @Override public boolean keyPressed(int key,int scan,int mods){
         if(filter.isFocused()&&key!=256){filter.keyPressed(key,scan,mods);return true;}

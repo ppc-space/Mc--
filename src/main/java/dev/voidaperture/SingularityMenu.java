@@ -12,7 +12,7 @@ import net.minecraft.world.item.ItemStack;
 
 /** No item slots: a projection of the single server-side ledger. */
 final class SingularityMenu extends AbstractContainerMenu {
-    static final int FORM=0, GATE=1, WHITE=2, PAUSE=3, SAMPLE=4, COLLECT=5, PREVIEW=6, PRINT=7, CANCEL=8;
+    static final int FORM=0, GATE=1, WHITE=2, PAUSE=3, SAMPLE=4, COLLECT=5, PREVIEW=6, PRINT=7, CANCEL=8, START_SAMPLE=9;
     static final int FORMED=1, READY=2, STABLE=4, ENTRY=8, PRODUCTION=16, EMPTY_HAND=32, SAMPLE_HAND=64, SYNC=128, ENERGY_WAIT=256;
     static final int IDLE=0,CALCULATING=1,OPEN=2,PRODUCING=3;
     private static final int PHASE=0,FLAGS=1,STOCK=2,ELAPSED=3,GOAL=5,PERIOD=7,PROGRESS=9,
@@ -59,6 +59,7 @@ final class SingularityMenu extends AbstractContainerMenu {
     String core(){return pos(CORE);}
     String problem(){return pos(PROBLEM);}
     int printStatus(){return fields.get(26);}
+    BuildPrinter.Status printState(){return BuildPrinter.Status.values()[printStatus()];}
     int missing(){return fields.get(27);}
     boolean suggests(int action){
         if(!has(SYNC|EMPTY_HAND)||!getCarried().isEmpty())return false;
@@ -68,9 +69,12 @@ final class SingularityMenu extends AbstractContainerMenu {
             case GATE -> false;
             case WHITE -> operate&&has(PRODUCTION)&&phase()==IDLE;
             case PAUSE -> phase()==OPEN||phase()==PRODUCING;
+            case START_SAMPLE -> operate&&has(PRODUCTION|SAMPLE_HAND)&&phase()==IDLE;
             case SAMPLE -> operate&&has(PRODUCTION|SAMPLE_HAND)&&phase()==PRODUCING;
             case COLLECT -> (phase()==IDLE||phase()==PRODUCING)&&(stock()>0||phase()==IDLE&&item()!=0);
-            case PREVIEW,PRINT,CANCEL -> printStatus()!=0;
+            case PREVIEW -> printStatus()!=0;
+            case PRINT -> switch(printState()){case READY,RUNNING,PAUSED->true;default->false;};
+            case CANCEL -> switch(printState()){case RUNNING,PAUSED,BLOCKED,NOT_LOADED,NEED_MATERIALS->true;default->false;};
             default -> false;
         };
     }
@@ -87,9 +91,9 @@ final class SingularityMenu extends AbstractContainerMenu {
     @Override public boolean clickMenuButton(Player p,int action){
         if(owner==null||owner.containerMenu!=this||!stillValid(p)||!getCarried().isEmpty())return false;
         if(action==LayerBlueprintMenu.OPEN)return LayerBlueprintMenu.open(owner,()->data.layerPlan(level,owner,station));
-        if(action<FORM||action>CANCEL)return false;
+        if(action<FORM||action>START_SAMPLE)return false;
         boolean ok;
-        if(action<=COLLECT) ok=data.panelAction(owner,level,station,action);
+        if(action<=COLLECT||action==START_SAMPLE) ok=data.panelAction(owner,level,station,action);
         else {
             var plan=data.printPlan(level,owner,station);
             ok=plan!=null&&owner.getMainHandItem().isEmpty()&&switch(action){
@@ -99,6 +103,7 @@ final class SingularityMenu extends AbstractContainerMenu {
                 default -> false;
             };
         }
+        if(ok)owner.inventoryMenu.broadcastChanges();
         refresh();super.broadcastChanges();return ok;
     }
     @Override public ItemStack quickMoveStack(Player p,int i){return ItemStack.EMPTY;}

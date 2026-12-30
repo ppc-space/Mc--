@@ -17,11 +17,12 @@ import net.minecraftforge.registries.RegistryObject;
 final class OrbitMenu extends AbstractContainerMenu {
     static final RegistryObject<MenuType<OrbitMenu>> TYPE=VoidAperture.MENUS.register("orbit",
         ()->new MenuType<>(OrbitMenu::new,FeatureFlags.DEFAULT_FLAGS));
+    static final int CONNECT_ALL=48;
     private final ServerLevel level;
     private final BlockPos origin;
     private final boolean command;
     private final Player viewer;
-    private final SimpleContainerData data=new SimpleContainerData(67);
+    private final SimpleContainerData data=new SimpleContainerData(76);
     OrbitMenu(int id,Inventory inv){this(id,inv,null,null);}
     OrbitMenu(int id,Inventory inv,ServerLevel level,BlockPos origin){
         super(TYPE.get(),id);this.level=level;this.origin=origin;command=level!=null&&dev.voidaperture.orbitprint.OrbitPrint.isConsole(level.getBlockState(origin));this.viewer=inv.player;addDataSlots(data);
@@ -68,6 +69,8 @@ final class OrbitMenu extends AbstractContainerMenu {
             }
         }
         if(command&&access==OWNER){
+            data.set(75,(FoldWorldProfile.active(level,FoldWorldProfile.STRUCTURES)?1:0)
+                |(FoldWorldProfile.active(level,FoldWorldProfile.PROCESS)?2:0));
             data.set(48,FoldEnergy.availableAt(level,s.origin,s.owner));
             data.set(25,s.program.enabled()?1:0);data.set(26,s.program.substrates());data.set(27,s.outputMask);
             data.set(47,s.presets.keySet().stream().mapToInt(i->1<<i).reduce(0,(a,b)->a|b));
@@ -82,6 +85,8 @@ final class OrbitMenu extends AbstractContainerMenu {
                 }
                 data.set(58+arm.ordinal()*2,rule.budget()&32767);
                 data.set(59+arm.ordinal()*2,rule.budget()>>>15);
+                data.set(67+2*arm.ordinal(),rule.low());
+                data.set(68+2*arm.ordinal(),rule.high());
                 data.set(i,Math.min(32767,rule.remaining()));
                 data.set(i+1,s.program.progress(arm));data.set(i+2,s.program.duration(arm));
                 data.set(i+3,(rule.lend()?1:0)|(rule.guarantee()?2:0)|(s.program.split(arm)?4:0));
@@ -128,14 +133,17 @@ final class OrbitMenu extends AbstractContainerMenu {
             }
         }
         boolean ok=switch(e.op()){
-            case 0->{
+            case 0,15->{
+                boolean enable=e.op()==15;
+                if(enable?(s.program.enabled()||!FoldWorldProfile.active(level,FoldWorldProfile.STRUCTURES)):!s.program.enabled())yield false;
                 var sample=a.ledger().sample();
-                if(!s.program.enabled()||sample==null&&(e.quantity()!=0||e.high()!=0)||sample!=null&&e.high()>sample.capacity()||e.high()==0&&e.low()!=0||
+                if(sample==null&&(e.quantity()!=0||e.high()!=0)||sample!=null&&e.high()>sample.capacity()||e.high()==0&&e.low()!=0||
                     e.high()!=0&&e.low()>=e.high()||
                     sample!=null&&sample.medium()==Medium.FLUID&&e.quantity()%1000!=0)yield false;
                 var rule=new dev.voidaperture.orbit.OrbitOrders.Rule(e.quantity(),e.energy(),e.low(),e.high(),
                     e.high()>0&&a.ledger().buffer()<e.high(),(e.flags()&1)!=0,(e.flags()&2)!=0);
                 if(!s.program.configure(arm,rule))yield false;
+                if(enable)s.program.setEnabled(true);
                 if(sample!=null&&e.quantity()>0)s.program.remember(arm,sample.key(),rule);
                 yield true;
             }
@@ -169,7 +177,7 @@ final class OrbitMenu extends AbstractContainerMenu {
             case 14->a.ledger().sample()!=null&&s.program.repeat(arm,a.ledger().sample().key(),a.ledger().buffer());
             default->false;
         };
-        if(ok){d.setDirty();p.getInventory().setChanged();}
+        if(ok){d.setDirty();p.getInventory().setChanged();p.inventoryMenu.broadcastChanges();}
         p.displayClientMessage(Component.literal(ok?(e.op()==5?"预检通过，确认后才会换样":"穹轨设置已更新"):"操作未应用：请核对供能配置、样本、库存、订单或拆迁条件"),true);
         refresh(p,true);super.broadcastChanges();
     }
@@ -209,9 +217,20 @@ final class OrbitMenu extends AbstractContainerMenu {
             s.ejectMask^=bit;
             d.setDirty();refresh(sp,true);super.broadcastChanges();return true;
         }
+        if(command&&action==CONNECT_ALL){
+            if(s==null)return false;
+            int connected=0;
+            for(var arm:Arm.values()){
+                if(!s.arms.containsKey(arm)&&d.configure(level,sp,origin,arm,sp.getMainHandItem()))connected++;
+            }
+            refresh(sp,true);super.broadcastChanges();
+            sp.displayClientMessage(Component.literal("接入 "+connected+" 条新分臂，未接入的请检查结构与权限"),true);
+            return connected>0;
+        }
         if(command&&action>=8){
             if(s==null||action<32||action>=44)return false;
             boolean ok=d.commandAction(level,sp,s,Arm.values()[(action-32)%4],(action-32)/4);
+            if(ok)sp.inventoryMenu.broadcastChanges();
             if(!ok)p.displayClientMessage(Component.literal("请检查样本、主手物品、暂停状态及库存"),true);
             refresh(sp,true);super.broadcastChanges();return ok;
         }
@@ -239,7 +258,10 @@ final class OrbitMenu extends AbstractContainerMenu {
         }
         var arm=Arm.values()[action%4];
         boolean ok=false;
-        if(action<4)ok=d.configure(level,sp,origin,arm,p.getMainHandItem());
+        if(action<4){
+            ok=d.configure(level,sp,origin,arm,p.getMainHandItem());
+            if(ok)sp.inventoryMenu.broadcastChanges();
+        }
         else if(d.invalid==null&&s!=null&&s.arms.containsKey(arm)){
             var a=s.arms.get(arm);s.arms.put(arm,new OrbitMachine.ArmState(a.ledger(),!a.enabled()));s.epoch++;d.dirty=true;d.setDirty();ok=true;
         }

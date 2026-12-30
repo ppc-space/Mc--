@@ -32,6 +32,14 @@ final class LayerBlueprintScreen extends AbstractContainerScreen<LayerBlueprintM
             if(minecraft.gameMode!=null&&menu.permits(id))minecraft.gameMode.handleInventoryButtonClick(menu.containerId,id);
         }).bounds(leftPos+x,topPos+y,width,18).build());
     }
+    @Override public boolean mouseScrolled(double x,double y,double amount){
+        int id=amount>0?NEXT:PREV;
+        if(amount!=0&&menu.permits(id)&&minecraft.gameMode!=null){
+            minecraft.gameMode.handleInventoryButtonClick(menu.containerId,id);
+            return true;
+        }
+        return super.mouseScrolled(x,y,amount);
+    }
     private void refreshButtons(){for(int i=0;i<buttons.length;i++)if(buttons[i]!=null)buttons[i].active=menu.permits(i);}
     @Override protected void containerTick(){super.containerTick();refreshButtons();}
     private void text(GuiGraphics g,Component s,int x,int y,int w,int color){
@@ -83,7 +91,8 @@ final class LayerBlueprintScreen extends AbstractContainerScreen<LayerBlueprintM
         }
     }
     @Override protected void renderLabels(GuiGraphics g,int mx,int my){
-        text(g,title,12,5,220,ConsolePalette.TEXT);
+        text(g,title,12,5,160,ConsolePalette.TEXT);
+        text(g,Component.literal("滚轮换层"),186,5,50,ConsolePalette.CYAN);
         if(!menu.shown()){text(g,label("unavailable"),81,21,151,ConsolePalette.ALERT);return;}
         text(g,label("layer",menu.level(),menu.total(),menu.y()),81,16,149,ConsolePalette.BLUE);
         text(g,label("scope",label("kind."+menu.kind()),label("face."+menu.front())),81,27,151,ConsolePalette.MUTED);

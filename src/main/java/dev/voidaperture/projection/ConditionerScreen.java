@@ -41,7 +41,12 @@ final class ConditionerScreen extends AbstractContainerScreen<ConditionerMenu> {
         g.drawString(font,progress,imageWidth-9-font.width(progress),48,ConsolePalette.MUTED,false);
     }
     @Override public void render(GuiGraphics g,int x,int y,float tick) {
-        for(int i=0;i<controls.length;i++) controls[i].active=menu.suggests(i);
+        for(int i=0;i<controls.length;i++){
+            var b=(dev.voidaperture.DaylightButton)controls[i];
+            b.active=menu.suggests(i);
+            b.visible=b.active||i==ConditionerMenu.START&&!menu.ready()&&!menu.suggests(ConditionerMenu.RETURN);
+            b.selected(b.active&&(i==ConditionerMenu.START||i==ConditionerMenu.CLAIM||i==ConditionerMenu.TOGGLE&&menu.paused()));
+        }
         controls[ConditionerMenu.TOGGLE].setMessage(Component.translatable(KEY+(menu.paused()?"resume":"pause")));
         renderBackground(g);
         super.render(g,x,y,tick);

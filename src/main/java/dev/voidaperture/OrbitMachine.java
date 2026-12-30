@@ -684,23 +684,64 @@ public final class OrbitMachine extends SavedData {
         }
     }
     static final class Port extends BlockEntity {
+        private record Binding(PortKey key,Direction side,long epoch,long sampleVersion){}
+        private Outputs outputs;
+        private boolean outputsActive=true;
         Port(BlockPos p,BlockState s){super(PORT.get(),p,s);}
         PortKey key(Direction side){
-            if(isRemoved()||side==null||!(level instanceof ServerLevel l)||!l.getServer().isSameThread()||!loaded(l,worldPosition))return null;
+            if(!outputsActive||isRemoved()||side==null||!(level instanceof ServerLevel l)||!l.getServer().isSameThread()||!loaded(l,worldPosition))return null;
             var d=get(l);var k=d.ports.get(worldPosition);
             return k!=null&&OrbitForgeWorld.direction(k.arm)==side&&d.gate(l,k)?k:null;
         }
         @Override public <T> LazyOptional<T> getCapability(Capability<T> cap,Direction side){
+            if(cap!=ForgeCapabilities.ITEM_HANDLER&&cap!=ForgeCapabilities.FLUID_HANDLER)return super.getCapability(cap,side);
             if(side==null||!getBlockState().hasProperty(FACE)||side!=getBlockState().getValue(FACE))return super.getCapability(cap,side);
-            // Old handler references become inert on replacement, shape loss, claim changes, or sample-version change.
-            var k=key(side); if(k==null)return super.getCapability(cap,side);
-            long version=k.station.arms.get(k.arm).ledger.port().version();long epoch=k.station.epoch;
-            java.util.function.Supplier<PortKey> guarded=()->{
-                var now=key(side);return now==null||!now.equals(k)||now.station.epoch!=epoch||now.station.arms.get(now.arm).ledger.port().version()!=version?null:now;
-            };
-            if(cap==ForgeCapabilities.ITEM_HANDLER)return LazyOptional.of(()->outputItems(guarded,(ServerLevel)level)).cast();
-            if(cap==ForgeCapabilities.FLUID_HANDLER)return LazyOptional.of(()->outputFluids(guarded,(ServerLevel)level)).cast();
-            return super.getCapability(cap,side);
+            var binding=currentBinding(side);
+            var old=outputs;
+            if(binding==null){
+                outputs=null;
+                if(old!=null)old.invalidate();
+                return super.getCapability(cap,side);
+            }
+            if(old==null||!old.binding.equals(binding)){
+                outputs=new Outputs(binding,(ServerLevel)level);
+                if(old!=null)old.invalidate();
+            }
+            var current=outputs;
+            if(current==null)return LazyOptional.empty();
+            return cap==ForgeCapabilities.ITEM_HANDLER?current.items.cast():current.fluids.cast();
+        }
+        private Binding currentBinding(Direction side){
+            var k=key(side);
+            return k==null?null:new Binding(k,side,k.station.epoch,k.station.arms.get(k.arm).ledger.port().version());
+        }
+        @Override public void invalidateCaps(){
+            outputsActive=false;
+            super.invalidateCaps();
+            var old=outputs;
+            outputs=null;
+            if(old!=null)old.invalidate();
+        }
+        @Override public void reviveCaps(){
+            super.reviveCaps();
+            outputsActive=true;
+        }
+        private final class Outputs {
+            private final Binding binding;
+            private final LazyOptional<IItemHandler> items;
+            private final LazyOptional<IFluidHandler> fluids;
+            Outputs(Binding binding,ServerLevel world){
+                this.binding=binding;
+                items=LazyOptional.of(()->outputItems(this::liveKey,world));
+                fluids=LazyOptional.of(()->outputFluids(this::liveKey,world));
+            }
+            private PortKey liveKey(){
+                return outputs==this&&binding.equals(currentBinding(binding.side()))?binding.key():null;
+            }
+            private void invalidate(){
+                items.invalidate();
+                fluids.invalidate();
+            }
         }
     }
     private static int exportable(PortKey k,ArmState a){

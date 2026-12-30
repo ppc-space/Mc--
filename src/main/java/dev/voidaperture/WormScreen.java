@@ -177,7 +177,7 @@ final class WormScreen extends AbstractContainerScreen<WormMenu> {
         text(g, lineStatus(), 23, 26, 270, statusColor);
 
         text(g, "本端物品  " + menu.occupied() + " / " + menu.visibleSize() + " 格", 10, 41, 159, ConsolePalette.TEXT);
-        text(g, "仓页 "+(menu.page()+1)+"/"+menu.pages()+" · 下方背包",61,92,117,STEEL);
+        text(g, "仓页 "+(menu.page()+1)+"/"+menu.pages()+" · 滚轮翻页",61,92,117,STEEL);
         channelHeader(g, 45, false);
         text(g,(menu.rate()==0?"未配对":menu.rate()+"件/20刻")+" · 实收 "+menu.lastItems(),185,56,111,MILD);
         channelHeader(g, 100, true);
@@ -187,6 +187,14 @@ final class WormScreen extends AbstractContainerScreen<WormMenu> {
         right(g, "收 " + menu.lastFluid() + " mB", 295, 124, 54, MILD);
     }
 
+    @Override public boolean mouseScrolled(double x,double y,double amount){
+        int op=amount>0?PAGE_LEFT:PAGE_RIGHT;
+        if(amount!=0&&x<leftPos+179&&y<topPos+INV_Y&&menu.suggests(op,hand())&&minecraft.gameMode!=null){
+            minecraft.gameMode.handleInventoryButtonClick(menu.containerId,op);
+            return true;
+        }
+        return super.mouseScrolled(x,y,amount);
+    }
     @Override protected void slotClicked(Slot slot,int id,int button,ClickType type) {
         if (menu.selecting()) {
             int i=menu.inventoryIndex(id);
@@ -202,6 +210,12 @@ final class WormScreen extends AbstractContainerScreen<WormMenu> {
             Button b = buttons[i];
             b.active = menu.suggests(i, hand());
             b.visible = i!=TIER_UP || menu.has(TIER_ENABLED) && (menu.visibleSize()==18 || menu.visibleSize()==27);
+            if(i==PAGE_LEFT||i==PAGE_RIGHT)b.visible=menu.pages()>1;
+            if(i==BULK_MODE)b.visible=menu.has(MAY_BULK);
+            if(i==BULK_COMMIT)b.visible=menu.selecting();
+            if(i==LINK)b.visible=!menu.has(CONNECTED)&&!menu.has(INTENT);
+            if(i==UNLINK)b.visible=menu.has(CONNECTED)||menu.has(INTENT);
+            ((DaylightButton)b).selected(b.active&&(i==LINK||i==BULK_COMMIT||i==DRAIN_TANK||i==FILL_TANK));
             String label = buttonText(i);
             if (!b.getMessage().getString().equals(label)) b.setMessage(Component.literal(label));
         }

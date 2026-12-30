@@ -13,7 +13,7 @@ import static dev.voidaperture.SingularityMenu.*;
 
 final class SingularityScreen extends AbstractContainerScreen<SingularityMenu> {
     private static final String KEY="screen.void_aperture.singularity.";
-    private static final int WIDTH=286,HEIGHT=199, TEXT=ConsolePalette.TEXT, SOFT=ConsolePalette.MUTED, ACTIVE=ConsolePalette.CYAN, WARN=ConsolePalette.ALERT;
+    private static final int WIDTH=286,HEIGHT=216, TEXT=ConsolePalette.TEXT, SOFT=ConsolePalette.MUTED, ACTIVE=ConsolePalette.CYAN, WARN=ConsolePalette.ALERT;
     private static final String[] ACTIONS={"form","gate","white","pause","sample","collect","preview","print","print.cancel"};
     private final Button[] buttons=new Button[ACTIONS.length];
     SingularityScreen(SingularityMenu m,Inventory inv,Component title){
@@ -23,21 +23,50 @@ final class SingularityScreen extends AbstractContainerScreen<SingularityMenu> {
     @Override protected void init(){
         super.init();
         for(int i=0;i<buttons.length;i++){
-            final int action=i;
+            final int action=i==GATE?START_SAMPLE:i;
             var b=dev.voidaperture.DaylightButton.make(c(ACTIONS[i]), ignored->{
                 if(menu.suggests(action)&&minecraft.gameMode!=null)
                     minecraft.gameMode.handleInventoryButtonClick(menu.containerId,action);
-            }).bounds(leftPos+8+(i%3)*91,topPos+119+(i/3)*21,88,18).build();
-            b.setTooltip(Tooltip.create(c(ACTIONS[i]+".tip")));
-            b.active=menu.suggests(i);buttons[i]=addRenderableWidget(b);
+            }).bounds(leftPos+8+(i%3)*91,topPos+111+(i/3)*21,88,18).build();
+            if(i==GATE)b.setMessage(Component.literal("投样并启动"));
+            b.setTooltip(Tooltip.create(i==GATE?Component.literal("扣除副手一件合规样本并启动白洞。"):c(ACTIONS[i]+".tip")));
+            b.active=menu.suggests(action);buttons[i]=addRenderableWidget(b);
         }
         addRenderableWidget(dev.voidaperture.DaylightButton.make(LayerBlueprintScreen.label("open"),b->{
             if(minecraft.gameMode!=null)minecraft.gameMode.handleInventoryButtonClick(menu.containerId,LayerBlueprintMenu.OPEN);
         }).bounds(leftPos+201,topPos+3,76,18).build());
     }
-    @Override protected void containerTick(){
-        super.containerTick();
-        for(int i=0;i<buttons.length;i++)if(buttons[i]!=null)buttons[i].active=menu.suggests(i);
+    @Override public boolean mouseClicked(double x,double y,int button){
+        if(PanelHotbar.select(x-leftPos-105,y-topPos-189,button))return true;
+        return super.mouseClicked(x,y,button);
+    }
+    private void update(){
+        boolean idle=menu.phase()==IDLE,formed=menu.has(FORMED);
+        for(int i=0;i<buttons.length;i++){
+            var b=(DaylightButton)buttons[i];
+            b.active=menu.suggests(i==GATE?START_SAMPLE:i);
+            b.visible=switch(i){
+                case FORM -> !formed;
+                case GATE -> formed&&idle&&menu.item()==0;
+                case WHITE -> formed&&idle;
+                case PAUSE -> menu.phase()==PRODUCING||menu.phase()==OPEN;
+                case SAMPLE -> menu.phase()==PRODUCING&&menu.item()==0;
+                case COLLECT -> (idle||menu.phase()==PRODUCING)&&(menu.stock()>0||idle&&menu.item()!=0);
+                default -> menu.printStatus()!=0;
+            };
+            b.selected(b.active&&(i==FORM||i==GATE||i==SAMPLE||i==COLLECT||i==PRINT||i==WHITE&&!menu.has(SAMPLE_HAND)));
+        }
+        buttons[FORM].setX(leftPos+8);
+        buttons[GATE].setX(leftPos+8);
+        buttons[WHITE].setX(leftPos+(menu.item()==0?99:8));
+        buttons[PAUSE].setY(topPos+111);
+        buttons[SAMPLE].setY(topPos+111);
+        buttons[COLLECT].setY(topPos+111);
+        for(int i=PREVIEW;i<=CANCEL;i++)buttons[i].setY(topPos+134);
+        buttons[COLLECT].setMessage(Component.literal(menu.stock()>0?"领取产物":"退回样本"));
+        buttons[PRINT].setMessage(Component.literal(switch(menu.printState()){
+            case PAUSED->"继续施工";case RUNNING->"暂停施工";default->"逐格打印";
+        }));
     }
     private void line(GuiGraphics g,int y,Component c,int color){
         g.drawString(font,font.plainSubstrByWidth(c.getString(),WIDTH-18),leftPos+9,topPos+y,color,false);
@@ -65,13 +94,17 @@ final class SingularityScreen extends AbstractContainerScreen<SingularityMenu> {
             line(g,55,c("sample.status",sample,menu.stock()),TEXT);
             line(g,69,c("rate",menu.period()),SOFT);
         }
-        line(g,92,c("exclusive"),SOFT);
-        if(!menu.has(EMPTY_HAND))line(g,110,c("empty.main"),WARN);
-        line(g,183,c("legacy"),SOFT);
+        if(!menu.has(EMPTY_HAND))line(g,91,Component.literal("点击下方空格腾出主手，再操作设备"),WARN);
+        else if(menu.has(FORMED)&&menu.item()==0)line(g,91,Component.literal(menu.has(SAMPLE_HAND)?
+            "副手样本可用 · 投样消耗 1 件":"副手放普通样本，或先启动再从左口进料"),SOFT);
+        else line(g,91,c("exclusive"),SOFT);
         if(menu.printStatus()!=0)line(g,175,Component.translatable("orbit.va.printer.state",menu.missing(), Component.translatable("orbit.va.printer.status."+menu.printStatus())),SOFT);
+        else line(g,175,Component.literal("停机并清仓可退样 · 进入折光空腔请用寻光台"),SOFT);
+        line(g,194,Component.literal("点击切换主手"),SOFT);
+        PanelHotbar.draw(g,leftPos+105,topPos+189);
     }
     @Override protected void renderLabels(GuiGraphics g,int x,int y){}
     @Override public void render(GuiGraphics g,int x,int y,float partial){
-        renderBackground(g);super.render(g,x,y,partial);renderTooltip(g,x,y);
+        update();renderBackground(g);super.render(g,x,y,partial);renderTooltip(g,x,y);
     }
 }

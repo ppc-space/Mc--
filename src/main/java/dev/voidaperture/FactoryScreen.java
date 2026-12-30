@@ -13,13 +13,19 @@ final class FactoryScreen extends AbstractContainerScreen<FactoryMenu>{
     static final int TEXT=0xffe2f3ff,DIM=0xffa3b6d0,CYAN=0xff64eed9,GOLD=0xffffcc7a;
     static final String[] DIR={"下","上","北","南","西","东"};
     final Map<Integer,Button> keys=new LinkedHashMap<>();
-    int tab;
+    int tab,side=-1;
     FactoryScreen(FactoryMenu m,Inventory i,Component title){super(m,i,title);imageWidth=304;imageHeight=228;}
     String id(){var key=ForgeRegistries.ITEMS.getKey(Item.byId(menu.value(22)));return key==null?"":key.getPath();}
     void button(int op,int x,int y,int width){
-        keys.put(op,addRenderableWidget(Button.builder(Component.empty(),b->{
-            if(op<0)tab=-1-op;
-            else if(minecraft.gameMode!=null)minecraft.gameMode.handleInventoryButtonClick(menu.containerId,op);
+        keys.put(op,addRenderableWidget(DaylightButton.make(Component.empty(),b->{
+            if(op<0){tab=-1-op;side=-1;return;}
+            if(op>=10&&op<=15){side=side==op-10?-1:op-10;return;}
+            if(op>=FactoryMenu.PORT_PICK){
+                int mode=op-FactoryMenu.PORT_PICK;
+                if(side>=0&&mode<Production.PORT.length&&minecraft.gameMode!=null)
+                    minecraft.gameMode.handleInventoryButtonClick(menu.containerId,FactoryMenu.portChoice(side,mode));
+                side=-1;
+            }else if(minecraft.gameMode!=null)minecraft.gameMode.handleInventoryButtonClick(menu.containerId,op);
         }).bounds(leftPos+x,topPos+y,width,16).build()));
     }
     @Override protected void init(){
@@ -27,6 +33,7 @@ final class FactoryScreen extends AbstractContainerScreen<FactoryMenu>{
         for(int i=0;i<3;i++)button(-1-i,180+39*i,7,38);
         for(int i=0;i<5;i++)button(i,181,31+i*19,114);
         for(int i=0;i<6;i++)button(10+i,181+i%2*58,31+i/2*19,56);
+        for(int i=0;i<=Production.PORT.length;i++)button(FactoryMenu.PORT_PICK+i,181+i%2*58,106+i/2*20,56);
         for(int i=0;i<3;i++)button(16+i,181,88+i*19,114);
         button(8,181,201,55);button(9,239,201,56);button(19,181,145,114);
         button(20,181,174,114);button(21,181,164,114);button(24,181,164,114);
@@ -35,6 +42,7 @@ final class FactoryScreen extends AbstractContainerScreen<FactoryMenu>{
     String flag(int bit){return (v(29)&bit)!=0?"开":"关";}
     String label(int i){
         if(i<0)return new String[]{"生产","接面","用途"}[-1-i];
+        if(i>=FactoryMenu.PORT_PICK)return i-FactoryMenu.PORT_PICK==Production.PORT.length?"返回":Production.PORT[i-FactoryMenu.PORT_PICK];
         if(i>=10&&i<16){int m=v(16+i-10);return DIR[i-10]+(m>=10?"·":" ")+Production.PORT[m%10];}
         return switch(i){
             case 0->"启动单批";case 1->"连续生产";case 2->v(12)>0?"继续":"暂停";
@@ -92,12 +100,16 @@ final class FactoryScreen extends AbstractContainerScreen<FactoryMenu>{
             }
             g.drawString(font,info,183,129,DIM,false);
             if(id().equals("abyss"))g.drawString(font,"保护储备 "+menu.number(0)/40000+" 秒",183,184,DIM,false);
-        }else g.drawString(font,"· 默认   点击切换",183,157,DIM,false);
+        }else if(side>=0)g.drawString(font,"选择"+DIR[side]+"面用途",183,91,CYAN,false);
+        else g.drawString(font,"· 自动分配  点面选用途",183,157,DIM,false);
     }
     @Override public void render(GuiGraphics g,int x,int y,float t){
         for(var entry:keys.entrySet()){
             int i=entry.getKey();var b=entry.getValue();
             b.visible=i<0||i==8||i==9||(tab==1&&(i>=10&&i<=18||i==20))||(tab==0&&(i<=4||i==19&&Set.of("well","polar","abyss","spectrum","grow","forge","kettle","energy02","energy12","energy22").contains(id())||i==21&&id().equals("abyss")||i==24&&id().equals("anneal")));
+            if(tab==1&&i>=16)b.visible=side<0?i<FactoryMenu.PORT_PICK:i>=FactoryMenu.PORT_PICK;
+            int mode=side<0?-1:v(16+side);
+            ((DaylightButton)b).selected(i==-tab-1||side>=0&&(i==10+side||i==FactoryMenu.PORT_PICK+(mode>=10?0:mode)));
             b.active=i!=-tab-1;b.setMessage(Component.literal(label(i)));
         }
         renderBackground(g);super.render(g,x,y,t);renderTooltip(g,x,y);

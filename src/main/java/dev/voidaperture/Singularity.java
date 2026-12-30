@@ -355,10 +355,13 @@ public final class Singularity extends SavedData {
         if(action==SingularityMenu.WHITE && PRODUCTION.get() && a.phase==Phase.IDLE){
             change(l,a,Phase.WHITE);return true;
         }
-        if(action==SingularityMenu.SAMPLE && PRODUCTION.get() && a.phase==Phase.WHITE && a.specimen==null){
+        boolean starting=action==SingularityMenu.START_SAMPLE&&a.phase==Phase.IDLE;
+        if((starting||action==SingularityMenu.SAMPLE&&a.phase==Phase.WHITE)&&PRODUCTION.get()&&a.specimen==null){
             var hand=p.getOffhandItem();
             if(!sample(hand))return false;
-            a.specimen=hand.getItem();hand.shrink(1);p.getInventory().setChanged();setDirty();return true;
+            a.specimen=hand.getItem();hand.shrink(1);p.getInventory().setChanged();setDirty();
+            if(starting)change(l,a,Phase.WHITE);
+            return true;
         }
         return false;
     }

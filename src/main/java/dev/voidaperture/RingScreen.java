@@ -27,7 +27,7 @@ public final class RingScreen extends AbstractContainerScreen<RingMenu> {
         super.init();
         lock=addRenderableWidget(dev.voidaperture.DaylightButton.make(Component.literal("开启试验隔离"),b->send(0))
                 .bounds(leftPos+12,topPos+157,64,20).build());
-        inspect=addRenderableWidget(dev.voidaperture.DaylightButton.make(Component.literal("查看仪器"),b->send(1))
+        inspect=addRenderableWidget(dev.voidaperture.DaylightButton.make(Component.literal("查看仪器"),b->send(menu.actionable()?1:3))
                 .bounds(leftPos+77,topPos+157,60,20).build());
         power=addRenderableWidget(dev.voidaperture.DaylightButton.make(Component.literal("关闭观测"),b->send(2))
                 .bounds(leftPos+139,topPos+157,64,20).build());
@@ -77,7 +77,7 @@ public final class RingScreen extends AbstractContainerScreen<RingMenu> {
             if(menu.synced())line(g,22,56,cell+"  "+menu.location(),TEXT);
             line(g,22,79,"底层 5×5 外圈，前中为控制器。",SOFT);
             line(g,22,94,"中央放基础仪器；四角上方各放紫水晶块。",SOFT);
-            line(g,22,117,"修复后重开控制器；拆环不会解除隔离。",BLUE);
+            line(g,22,117,"修复后点重新检测；拆环不会解除隔离。",BLUE);
             return;
         }
         int color=menu.load()>=192?WARN:menu.load()>=128?BLUE:MINT;
@@ -94,14 +94,18 @@ public final class RingScreen extends AbstractContainerScreen<RingMenu> {
         line(g,20,76,"连续 "+menu.streak()+" / 100 刻",TEXT);
         line(g,20,94,menu.isolated()?"试验隔离中 · 外部自动化已锁":"未隔离 · 过载检测始终有效",menu.isolated()?WARN:MINT);
         line(g,20,109,"中央 "+menu.location()+"  ·  待领 "+menu.pending(),SOFT);
-        line(g,20,129,!menu.actionable()?"仪器状态已变，请重开观测面板":menu.isolated()?
+        line(g,20,129,!menu.actionable()?"仪器状态已变，请点重新检测":menu.isolated()?
             "回中央仪器结清实物和本轮作业后手动解除":
             menu.settled()?"请回仪器结清本轮，试验环不产出物品":"试验隔离不重置负载或暂停临界计时。",BLUE);
     }
     @Override public void render(GuiGraphics g,int mx,int my,float partial){
         printing.sync();
         lock.visible=inspect.visible=power.visible=!printing.showing();
-        lock.active=menu.canIsolate();inspect.active=menu.actionable();
+        lock.active=menu.canIsolate();inspect.active=menu.synced()&&menu.powered();
+        inspect.setMessage(Component.literal(menu.actionable()?"查看仪器":"重新检测"));
+        ((DaylightButton)inspect).selected(inspect.active);
+        ((DaylightButton)power).selected(!menu.powered());
+        lock.visible&=menu.canIsolate();
         power.active=menu.synced() && (menu.powered() || menu.fault()==CriticalRing.Fault.NONE);
         power.setMessage(Component.literal(menu.powered()?"关闭观测":"开启观测"));
         renderBackground(g);super.render(g,mx,my,partial);renderTooltip(g,mx,my);

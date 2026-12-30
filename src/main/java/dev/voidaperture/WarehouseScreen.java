@@ -44,8 +44,9 @@ final class WarehouseScreen extends AbstractContainerScreen<WarehouseMenu> {
         for (int i = 0; i < controls.length; i++) {
             final int id = i;
             Button b = dev.voidaperture.DaylightButton.make(Component.literal(buttonLabel(i)), ignored -> {
-                if (menu.suggests(id) && minecraft.gameMode != null)
-                    minecraft.gameMode.handleInventoryButtonClick(menu.containerId, id);
+                int op=id==1&&menu.suggests(FORM_BIND)?FORM_BIND:id;
+                if (menu.suggests(op) && minecraft.gameMode != null)
+                    minecraft.gameMode.handleInventoryButtonClick(menu.containerId, op);
             }).bounds(leftPos + offsets[i], topPos + (id<5 ? 166 : 205), widths[i], 20).build();
             b.setTooltip(Tooltip.create(Component.literal(TIPS[i])));
             b.setTooltipDelay(350);
@@ -57,10 +58,21 @@ final class WarehouseScreen extends AbstractContainerScreen<WarehouseMenu> {
         }).bounds(leftPos+215,topPos+205,70,18).build());
     }
 
+    private int primary(){
+        if(menu.suggests(FORM_BIND))return 1;
+        return switch(menu.status()){
+            case 0 -> 0;
+            case 7 -> 1;
+            case 8 -> 2;
+            case 9 -> 3;
+            default -> menu.printStatus()==BuildPrinter.Status.READY||menu.printStatus()==BuildPrinter.Status.PAUSED?6:-1;
+        };
+    }
+
     private String buttonLabel(int id) {
         return switch (id) {
             case 0 -> "检查成型";
-            case 1 -> "绑定线路";
+            case 1 -> menu.suggests(FORM_BIND)?"成型并绑定":"绑定线路";
             case 2 -> menu.has(AUTO) ? "撤销自动化" : "启用自动化";
             case 3 -> menu.has(PAUSED) ? "恢复线路" : "暂停线路";
             case 4 -> "解绑";
@@ -73,7 +85,7 @@ final class WarehouseScreen extends AbstractContainerScreen<WarehouseMenu> {
 
     private String hint() {
         return switch (menu.status()) {
-            case 0 -> "按下「检查成型」，核对 3 × 2 × 2 范围内的九格。";
+            case 0 -> menu.suggests(FORM_BIND)?"已配对。核对方向后可直接成型并绑定，自动化另行开启。":"按下「检查成型」，核对 3 × 2 × 2 范围内的九格。";
             case 1 -> "补齐上方标记的缺件，再检查成型。";
             case 2 -> "等待标记区块加载，再检查成型。";
             case 3 -> "核对标记处的方块、朝向和占用情况。";
@@ -191,7 +203,10 @@ final class WarehouseScreen extends AbstractContainerScreen<WarehouseMenu> {
         for (int i = 0; i < controls.length; i++) {
             Button b = controls[i];
             b.visible = i < 5 || menu.printStatus()!=BuildPrinter.Status.OFF;
-            b.active = menu.suggests(i);
+            b.active = menu.suggests(i)||i==1&&menu.suggests(FORM_BIND);
+            if(i==1||i==4)b.visible=b.active;
+            if(i==2||i==3)b.visible=menu.has(BOUND);
+            ((DaylightButton)b).selected(i==primary());
             String label = buttonLabel(i);
             if (!b.getMessage().getString().equals(label)) b.setMessage(Component.literal(label));
         }

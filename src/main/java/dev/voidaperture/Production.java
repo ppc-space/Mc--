@@ -74,8 +74,10 @@ final class Production {
     boolean output(int i){return i>=7||i>=5&&d.id().equals("parallel");}
     boolean locked(int i){return d.id().equals("parallel")?i<4&&!d.job.isEmpty():i<3&&!locks[i].isEmpty();}
     boolean accept(int i,ItemStack v){
+        return acceptsIngredient(i,v)&&!locked(i);
+    }
+    boolean acceptsIngredient(int i,ItemStack v){
         if(i<0||i>3||v.isEmpty())return false;
-        if(locked(i))return false;
         if(d.id().equals("parallel"))return sample(v);
         if(d.id().equals("abyss")&&i==1)return v.is(Items.NETHER_STAR);
         if(d.producer())return i==0&&!d.id().equals("harvester")&&(d.id().equals("polar")&&v.is(R2.item("freq"))||ForgeHooks.getBurnTime(v,RecipeType.SMELTING)>=200);

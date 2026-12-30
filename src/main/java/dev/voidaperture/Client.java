@@ -36,6 +36,7 @@ public final class Client {
 
     static final class BufferScreen extends AbstractContainerScreen<AnchorMenu> {
         private final Button[] actions = new Button[3+SupplyMode.values().length];
+        private final Button[] industrial=new Button[8];
         BufferScreen(AnchorMenu menu, Inventory inventory, Component title) {
             super(menu, inventory, title);
             imageHeight = 221;
@@ -52,7 +53,7 @@ public final class Client {
             }
             for(int i=0;i<8;i++){
                 int action=10+i;
-                addRenderableWidget(DaylightButton.make(Component.literal(new String[]{"供能","物品","统储","接收","确认","停/开","换向","解绑"}[i]),
+                industrial[i]=addRenderableWidget(DaylightButton.make(Component.literal(new String[]{"供能","物品","统储","接收","确认","停/开","换向","解绑"}[i]),
                     btn->minecraft.gameMode.handleInventoryButtonClick(menu.containerId,action))
                     .bounds(leftPos+5+i%4*42,topPos+181+i/4*18,40,16).build());
             }
@@ -119,6 +120,19 @@ public final class Client {
             g.blit(texture, x, y, 0, 0, width, height, width, height);
         }
         @Override public void render(GuiGraphics g, int x, int y, float partial) {
+            boolean routed=menu.route.get(0)>0;
+            boolean stopped=menu.route.get(2)>0;
+            for(int i=0;i<industrial.length;i++){
+                var b=industrial[i];
+                b.visible=menu.synced()&&(routed?i>=5:!menu.linked()&&menu.mode()==SupplyMode.BUFFER&&(i<=4||i==7));
+                b.active=menu.getCarried().isEmpty()&&(!routed||i==5||stopped);
+            }
+            industrial[5].setMessage(Component.literal(stopped?"恢复":"暂停"));
+            industrial[7].setMessage(Component.literal(routed?"解绑":"取消配对"));
+            actions[0].visible=!routed&&!menu.linked();
+            actions[1].visible=!routed;
+            actions[2].visible=!routed&&menu.linked();
+            ((DaylightButton)actions[0]).selected(actions[0].visible);
             actions[0].active = menu.synced() && !menu.linked();
             actions[1].active = menu.synced() && (!menu.paused() || menu.linked());
             actions[1].setMessage(Component.literal(menu.paused() && menu.linked() ? "恢复" : "暂停"));
@@ -126,7 +140,7 @@ public final class Client {
             for(var mode:SupplyMode.values()){
                 if(!mode.freight())continue;
                 var button=(DaylightButton)actions[3+mode.ordinal()];
-                button.visible=menu.synced()&&menu.mode().freight();
+                button.visible=menu.synced()&&menu.linked()&&menu.mode().freight()&&!routed;
                 button.selected(menu.linked()&&menu.mode()==mode);
                 button.active=menu.synced()&&menu.linked()&&menu.state()!=5&&menu.getCarried().isEmpty()
                     &&!menu.blocked(mode).blocksSelection();
@@ -134,7 +148,7 @@ public final class Client {
             renderBackground(g);
             super.render(g,x,y,partial);
             renderTooltip(g,x,y);
-            for(var mode:SupplyMode.values())if(mode.freight()&&menu.mode().freight()&&actions[3+mode.ordinal()].isHovered()){
+            for(var mode:SupplyMode.values())if(mode.freight()&&menu.mode().freight()&&actions[3+mode.ordinal()].visible&&actions[3+mode.ordinal()].isHovered()){
                 String hint=mode==SupplyMode.BUFFER?"每秒传送最多 8 件，不耗能":"每秒最多 32 件，成功一批扣 4 折跃能";
                 String help=mode==SupplyMode.BUFFER?"发送端放入物品，到接收端取出":"从发送端储能设备扣能，空仓或满仓不扣";
                 String extra=!menu.linked()?"先配对发送端，再配对接收端":

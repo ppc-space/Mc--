@@ -294,7 +294,12 @@ final class Warehouse {
             return false;
         }
         boolean action(ServerPlayer p, int button) {
-            if (!valid(p) || button < 0 || button > 4) return false;
+            boolean both=button==WarehouseMenu.FORM_BIND;
+            if (!valid(p) || !both&&(button<0||button>4)) return false;
+            if(both){
+                if(station.formed||station.anchor!=null)return false;
+                button=1;
+            }
             var s = station;
             if (button == 4 || button == 2 && s.enabled) {
                 if (s.anchor == null) return false;
@@ -315,7 +320,7 @@ final class Warehouse {
                     }
                     display(level,s);
                 } else {
-                    if (!s.formed) return fail(p,"请先检查成型");
+                    if (!s.formed&&!both) return fail(p,"请先检查成型");
                     if (local == null || local.natural() || !data.ready(level, local))
                         return fail(p,"请在上层后中框架背面挂便携洞");
                     if (local.mode!=SupplyMode.BUFFER) return fail(p,"请使用物品洞的普通传输模式");
@@ -325,6 +330,10 @@ final class Warehouse {
                         return fail(p,"请先在背面锚点菜单完成同维配对");
                     if (button == 1) {
                         if (!s.matches(local)) {
+                            if(both){
+                                for(var pos:s.cells)claims.put(pos,s);
+                                s.formed=true;
+                            }
                             s.anchor = local.id;
                             s.link = local.link;
                             s.enabled = false;

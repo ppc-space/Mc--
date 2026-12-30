@@ -454,7 +454,12 @@ final class Relay {
         }
         private boolean fail(ServerPlayer p,String msg) { Gate.note(p,msg); return false; }
         boolean action(ServerPlayer p,int button) {
-            if (button<0 || button>9 || !valid(p)) return false;
+            boolean both=button==RelayMenu.FORM_BIND;
+            if (!valid(p)||!both&&(button<0||button>9))return false;
+            if(both){
+                if(s.formed||s.anchor!=null)return false;
+                button=1;
+            }
             var r=data.network.route(local);
             if (button==5 || button==2 && s.enabled) {
                 if (s.anchor==null) return false;
@@ -466,10 +471,14 @@ final class Relay {
                     for (var part : s.plan.claims()) claims.put(pos(part),s);
                     s.formed=true;
                 } else {
-                    if (!s.formed || local==null || !local.worm() || local.natural()
+                    if (!s.formed&&!both || local==null || !local.worm() || local.natural()
                             || !data.ready(level,local) || r==null || r.pending) return fail(p,"请先在 M 背面绑定一对已接通的虫洞");
                     if (button==1) {
                         if (s.anchor!=null || bound.containsKey(local.id)) return fail(p,"已被绑定");
+                        if(both){
+                            for(var part:s.plan.claims())claims.put(pos(part),s);
+                            s.formed=true;
+                        }
                         s.anchor=local.id; s.link=r.id; bound.put(local.id,s); s.enabled=false;
                     } else {
                         if (!s.matches(local,r) || s.enabled) return fail(p,"先绑定并撤销自动化授权再改配置");

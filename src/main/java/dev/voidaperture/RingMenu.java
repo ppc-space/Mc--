@@ -10,7 +10,7 @@ import static dev.voidaperture.CriticalRing.*;
 /** Data-only reading. There are no slots, rewards or client-supplied coordinates on this menu. */
 final class RingMenu extends AbstractContainerMenu {
     private final SimpleContainerData values=new SimpleContainerData(22);
-    private final Session session;
+    private Session session;
     private final PrinterPanelData printer=new PrinterPanelData();
     PrinterPanelData printer(){return printer;}
     RingMenu(int id,Inventory inv){this(id,inv,null);}
@@ -66,9 +66,20 @@ final class RingMenu extends AbstractContainerMenu {
         if(id==LayerBlueprintMenu.OPEN)return LayerBlueprintMenu.open(s,()->session.printerPlan());
         if(id<0||id>PrinterPanelData.CANCEL)return false;
         if(id>=PrinterPanelData.PREVIEW)return printer.click(session.printerPlan(),s,id);
+        if(id==3){
+            var next=CriticalRing.open(s,session.station.pos);
+            if(next==null)return false;
+            session=next;
+            broadcastChanges();
+            return true;
+        }
         if(id>2)return false;
         boolean ok=id==2?session.power():session.action(id);
-        if(s.containerMenu==this)s.closeContainer();
+        if(s.containerMenu==this&&ok){
+            var next=CriticalRing.open(s,session.station.pos);
+            if(next==null)s.closeContainer();
+            else {session=next;broadcastChanges();}
+        }
         return ok;
     }
     @Override public ItemStack quickMoveStack(Player p,int index){return ItemStack.EMPTY;}

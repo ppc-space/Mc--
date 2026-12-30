@@ -102,9 +102,11 @@ final class WarehouseMenu extends AbstractContainerMenu {
     String coordinates() { return readPos(X) + ", " + readPos(Y) + ", " + readPos(Z); }
 
     // UI hints only. The server rechecks session, ownership, current revision and the live structure.
+    static final int FORM_BIND=8;
     boolean suggests(int action) {
         if (!synced() || status() == 14) return false;
         boolean ready = has(FORMED | ANCHOR | PAIRED);
+        if(action==FORM_BIND)return status()==0&&has(ANCHOR|PAIRED)&&!has(BOUND);
         if (action >= 5) return switch (action) {
             case 5 -> printStatus()!=BuildPrinter.Status.OFF;
             case 6 -> printStatus()==BuildPrinter.Status.READY || printStatus()==BuildPrinter.Status.PAUSED || printStatus()==BuildPrinter.Status.RUNNING;
@@ -134,8 +136,8 @@ final class WarehouseMenu extends AbstractContainerMenu {
     @Override public boolean clickMenuButton(Player player, int action) {
         if(session==null||!stillValid(player)||player.containerMenu!=this||!getCarried().isEmpty())return false;
         if(action==LayerBlueprintMenu.OPEN)return LayerBlueprintMenu.open(viewer,()->session.blueprint());
-        if(action<0||action>7)return false;
-        boolean accepted = action < 5 ? session.action(viewer, action) : session.printButton(viewer,action);
+        if(action<0||action>FORM_BIND)return false;
+        boolean accepted = action==FORM_BIND ? suggests(action)&&session.action(viewer,action) : action < 5 ? session.action(viewer, action) : session.printButton(viewer,action);
         refresh();
         super.broadcastChanges();
         return accepted;

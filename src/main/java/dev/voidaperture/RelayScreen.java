@@ -46,8 +46,9 @@ final class RelayScreen extends AbstractContainerScreen<RelayMenu> {
         for (int i = 0; i < controls.length; i++) {
             int action = i;
             Button b = dev.voidaperture.DaylightButton.make(Component.literal(label(i)), ignored -> {
-                if (menu.suggests(action) && minecraft.gameMode != null)
-                    minecraft.gameMode.handleInventoryButtonClick(menu.containerId, action);
+                int op=action==BIND&&menu.suggests(FORM_BIND)?FORM_BIND:action;
+                if (menu.suggests(op) && minecraft.gameMode != null)
+                    minecraft.gameMode.handleInventoryButtonClick(menu.containerId, op);
             }).bounds(leftPos + BX[i], topPos + BY[i], BW[i], 18).build();
             b.setTooltip(Tooltip.create(Component.literal(TIPS[i])));
             b.setTooltipDelay(250);
@@ -65,7 +66,7 @@ final class RelayScreen extends AbstractContainerScreen<RelayMenu> {
     private String label(int button) {
         return switch (button) {
             case CHECK -> "检查成型";
-            case BIND -> "绑定虫洞";
+            case BIND -> menu.suggests(FORM_BIND)?"成型并绑定":"绑定虫洞";
             case AUTHORIZE -> menu.has(AUTO) ? "关闭自动化" : "启动自动化";
             case CYCLE_LEFT, CYCLE_RIGHT -> "切换介质";
             case UNBIND -> "解绑中继";
@@ -111,7 +112,7 @@ final class RelayScreen extends AbstractContainerScreen<RelayMenu> {
 
     private String nextStep() {
         return switch (menu.status()) {
-            case 0 -> "检查 15 格成型；左、右只与对端同侧对接。";
+            case 0 -> menu.suggests(FORM_BIND)?"虫洞已配对，可直接成型并绑定。核对端口后再启动自动化。":"检查 15 格成型；左、右只与对端同侧对接。";
             case 1, 2, 3 -> "检查位置  " + menu.coordinates();
             case 4 -> "在中层后排中央框架的背面挂上升级后的虫洞。";
             case 5 -> "请确认虫洞有效，区块已加载。";
@@ -210,14 +211,19 @@ final class RelayScreen extends AbstractContainerScreen<RelayMenu> {
     }
 
     @Override public void render(GuiGraphics g, int x, int y, float partial) {
+        printing.sync();
         for (int i = 0; i < controls.length; i++) {
             Button b = controls[i];
             b.visible = !printing.showing();
-            b.active = b.visible && menu.suggests(i);
+            if(i==BIND)b.visible&=!menu.has(BOUND);
+            if(i>=AUTHORIZE)b.visible&=menu.has(BOUND);
+            if(i==ACTIVE_LEFT||i==ACTIVE_RIGHT)b.visible&=menu.role(i==ACTIVE_RIGHT)==ITEMS_OUT;
+            b.active = b.visible && (menu.suggests(i)||i==BIND&&menu.suggests(FORM_BIND));
+            int next=menu.suggests(FORM_BIND)||menu.status()==7?BIND:menu.status()==0?CHECK:menu.status()==8?AUTHORIZE:-1;
+            ((DaylightButton)b).selected(i==next&&b.active);
             String label = label(i);
             if (!b.getMessage().getString().equals(label)) b.setMessage(Component.literal(label));
         }
-        printing.sync();
         renderBackground(g);
         super.render(g, x, y, partial);
         renderTooltip(g, x, y);

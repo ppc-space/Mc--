@@ -47,6 +47,14 @@ final class TerminalScreen extends AbstractContainerScreen<TerminalMenu>{
                     all[i]==Material.REDSTONE_LAMP?k("lamp_tip",name):name);
         }
     }
+    @Override public boolean mouseScrolled(double x,double y,double amount){
+        if(amount!=0&&x>=leftPos+12&&x<leftPos+135&&y>=topPos+61&&y<topPos+121){
+            int op=2*((int)(y-topPos-61)/20)+(amount>0?1:0);
+            if(menu.suggests(op)&&minecraft.gameMode!=null)minecraft.gameMode.handleInventoryButtonClick(menu.containerId,op);
+            return true;
+        }
+        return super.mouseScrolled(x,y,amount);
+    }
     @Override protected void containerTick(){
         super.containerTick();
         buttons.forEach((id,widget)->widget.active=menu.suggests(id));
@@ -80,7 +88,8 @@ final class TerminalScreen extends AbstractContainerScreen<TerminalMenu>{
         text(g,!menu.ready()?k("sync"):menu.active()?k("active"):menu.remote()?(menu.target()?k("linked"):k("waiting")):k("local"),
                 18,30,232,menu.active()?MINT:menu.target()?BLUE:ALERT);
         text(g,k("count",menu.count()),257,30,57,SOFT);
-        text(g,k("cursor"),14,51,128,TEXT);
+        text(g,k("cursor"),14,51,61,TEXT);
+        text(g,Component.literal("滚轮调整"),86,51,52,MINT);
         int[] xyz={menu.x(),menu.y(),menu.z()};
         for(int i=0;i<3;i++){
             text(g,Component.literal("XYZ".substring(i,i+1)),13,67+i*20,12,ACCENT);

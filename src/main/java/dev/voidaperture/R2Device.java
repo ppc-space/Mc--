@@ -19,6 +19,11 @@ import net.minecraft.world.level.block.state.*;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraftforge.common.ForgeHooks;
+import net.minecraftforge.common.capabilities.Capability;
+import net.minecraftforge.common.capabilities.ForgeCapabilities;
+import net.minecraftforge.common.util.LazyOptional;
+import net.minecraftforge.items.IItemHandler;
+import net.minecraftforge.items.wrapper.InvWrapper;
 import java.util.*;
 
 final class R2Device extends BaseContainerBlockEntity implements WorldlyContainer {
@@ -34,6 +39,7 @@ final class R2Device extends BaseContainerBlockEntity implements WorldlyContaine
         @Override public void setPlacedBy(Level w,BlockPos pos,BlockState state,net.minecraft.world.entity.LivingEntity placer,ItemStack stack){
             if(placer instanceof ServerPlayer p&&w.getBlockEntity(pos) instanceof R2Device d){
                 d.line.front=p.getDirection().getOpposite();w.setBlock(pos,state.setValue(BlockStateProperties.HORIZONTAL_FACING,d.line.front),2);d.line.owner=p.getUUID();d.setChanged();
+                d.itemFacesChanged();
             }
         }
         @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b){b.add(BlockStateProperties.LIT,BlockStateProperties.HORIZONTAL_FACING);}
@@ -61,13 +67,89 @@ final class R2Device extends BaseContainerBlockEntity implements WorldlyContaine
     }
     @Override public int[] getSlotsForFace(Direction side){
         if(stacks.size()==45)return java.util.stream.IntStream.range(0,45).toArray();
-        return switch(line.mode(side)){case 1->new int[]{0,1,2,3};case 2->new int[]{8,7,6,5};case 3->new int[]{7};default->new int[0];};
+        return switch(itemMode(side)){case 1->new int[]{0,1,2,3};case 2->new int[]{8,7,6,5};case 3->new int[]{7};default->new int[0];};
     }
-    @Override public boolean canPlaceItemThroughFace(int i,ItemStack v,Direction side){return stacks.size()==45||side!=null&&line.mode(side)==1&&line.accept(i,v);}
-    @Override public boolean canTakeItemThroughFace(int i,ItemStack v,Direction side){return stacks.size()==45||side!=null&&!line.paused&&line.output(i)&&v.getCount()>line.keep
-        &&(line.rule.isEmpty()||ItemStack.isSameItemSameTags(v,line.rule))
-        &&(line.filter==0||line.filter==1&&i==8||line.filter==2&&i==7)
-        &&(line.mode(side)==2||line.mode(side)==3&&i==7);}
+    @Override public boolean canPlaceItemThroughFace(int slot,ItemStack stack,Direction side){
+        return stacks.size()==45||itemMode(side)==1&&!line.paused&&line.accept(slot,stack);
+    }
+    @Override public boolean canTakeItemThroughFace(int slot,ItemStack stack,Direction side){
+        return stacks.size()==45||extractable(slot,stack,side)>0;
+    }
+    private int extractable(int slot,ItemStack stack,Direction side){
+        int mode=itemMode(side);
+        if(line.paused||slot<0||slot>=getContainerSize()||!line.output(slot)
+                ||(mode!=2&&(mode!=3||slot!=7))
+                ||!(line.filter==0||line.filter==1&&slot==8||line.filter==2&&slot==7)
+                ||stack.isEmpty()
+                ||(!line.rule.isEmpty()&&!ItemStack.isSameItemSameTags(stack,line.rule)))return 0;
+        return Math.max(0,stack.getCount()-line.keep);
+    }
+    private int itemMode(Direction side){
+        return side==null||!itemPortsActive||isRemoved()?0:line.mode(side);
+    }
+    private boolean itemFace(Direction side){
+        int mode=itemMode(side);
+        return mode>=1&&mode<=3;
+    }
+    private final Map<Direction,ItemPort> itemPorts=new EnumMap<>(Direction.class);
+    private final IItemHandler inventory=new InvWrapper(this);
+    private boolean itemPortsActive=true;
+    @Override public <T> LazyOptional<T> getCapability(Capability<T> cap,Direction side){
+        if(cap!=ForgeCapabilities.ITEM_HANDLER||stacks.size()==45)return super.getCapability(cap,side);
+        return itemFace(side)?itemPorts.computeIfAbsent(side,ItemPort::new).capability.cast():LazyOptional.empty();
+    }
+    void itemFacesChanged(){
+        if(stacks.size()==45)return;
+        for(Direction side:Direction.values()){
+            if(itemFace(side))continue;
+            var old=itemPorts.remove(side);
+            if(old!=null)old.capability.invalidate();
+        }
+        if(level!=null)level.updateNeighborsAt(worldPosition,getBlockState().getBlock());
+    }
+    @Override public void invalidateCaps(){
+        itemPortsActive=false;
+        super.invalidateCaps();
+        var old=List.copyOf(itemPorts.values());
+        itemPorts.clear();
+        for(var port:old)port.capability.invalidate();
+    }
+    @Override public void reviveCaps(){
+        super.reviveCaps();
+        itemPortsActive=true;
+    }
+    private final class ItemPort implements IItemHandler {
+        private final Direction side;
+        private final LazyOptional<IItemHandler> capability=LazyOptional.of(()->this);
+        ItemPort(Direction side){this.side=side;}
+        private boolean liveSlot(int slot){
+            return slot>=0&&slot<getContainerSize()&&capability.isPresent()&&itemFace(side);
+        }
+        // Keep inventory indices stable while the face is reconfigured.
+        @Override public int getSlots(){return getContainerSize();}
+        @Override public int getSlotLimit(int slot){return liveSlot(slot)?getMaxStackSize():0;}
+        @Override public ItemStack getStackInSlot(int slot){
+            if(!liveSlot(slot)||line.paused)return ItemStack.EMPTY;
+            var stack=getItem(slot);
+            if(itemMode(side)==1&&slot<4)return stack.copy();
+            int count=extractable(slot,stack,side);
+            return count>0?stack.copyWithCount(count):ItemStack.EMPTY;
+        }
+        @Override public boolean isItemValid(int slot,ItemStack stack){
+            return liveSlot(slot)&&itemMode(side)==1&&line.acceptsIngredient(slot,stack);
+        }
+        @Override public ItemStack insertItem(int slot,ItemStack stack,boolean simulate){
+            if(!liveSlot(slot)||!canPlaceItemThroughFace(slot,stack,side))return stack;
+            return inventory.insertItem(slot,simulate?stack:stack.copy(),simulate);
+        }
+        @Override public ItemStack extractItem(int slot,int amount,boolean simulate){
+            if(!liveSlot(slot)||amount<=0)return ItemStack.EMPTY;
+            var stack=getItem(slot);
+            int count=Math.min(Math.min(amount,stack.getMaxStackSize()),extractable(slot,stack,side));
+            if(count<=0)return ItemStack.EMPTY;
+            return simulate?stack.copyWithCount(count):removeItem(slot,count);
+        }
+    }
     final Production line=new Production(this);
     final NonNullList<ItemStack> stacks;
     int energy,burn,progress,rate;

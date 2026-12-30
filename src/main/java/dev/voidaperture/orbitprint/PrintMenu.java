@@ -11,7 +11,7 @@ import static dev.voidaperture.orbitprint.Blueprint.*;
 
 final class PrintMenu extends AbstractContainerMenu {
     static final int CREATIVE_FORM=6, SURVIVAL_DISMANTLE=7;
-    static final int STANDBY=8, RELIEF=11;
+    static final int STANDBY=8, DIRECT=9, PRODUCTION=10, RELIEF=11;
     static final int MODE=10, CREATIVE=1, SURVIVAL=2;
     private final SimpleContainerData fields=new SimpleContainerData(13);
     private final Printer core;
@@ -47,6 +47,17 @@ final class PrintMenu extends AbstractContainerMenu {
     }
     @Override public boolean clickMenuButton(Player p,int action){
         if(core==null||p.containerMenu!=this||!stillValid(p)||!core.controls(p)||p.isSpectator())return false;
+        if(action==PRODUCTION){
+            if(!(p instanceof ServerPlayer sp)||core.phase!=Printer.Phase.FORMED)return false;
+            var pos=core.target(CONSOLE);
+            if(pos.distToCenterSqr(p.position())>36){
+                p.displayClientMessage(Component.literal("请靠近横梁主控器至 6 格内"),true);
+                return false;
+            }
+            if(Printer.attached(sp.serverLevel(),pos,p.getUUID())!=core)return false;
+            dev.voidaperture.OrbitMachine.openCommand(sp.serverLevel(),sp,pos);
+            return sp.containerMenu!=this;
+        }
         if(action==STANDBY)return p instanceof ServerPlayer sp&&core.volunteer(sp);
         if(action==CREATIVE_FORM||action==SURVIVAL_DISMANTLE){
             if(!(p instanceof ServerPlayer sp)||mode(sp)!=(action==CREATIVE_FORM?CREATIVE:SURVIVAL))return false;
@@ -59,13 +70,19 @@ final class PrintMenu extends AbstractContainerMenu {
             sp.closeContainer();
             return true;
         }
-        if(action==5){
+        if(action==DIRECT){
+            if(core.phase!=Printer.Phase.IDLE)return false;
+        }else if(action==5){
             if(core.phase!=Printer.Phase.PREVIEW&&core.phase!=Printer.Phase.PAUSED)return false;
         }else if(action!=core.phase.ordinal())return false;
         if(core.phase!=Printer.Phase.PRINTING&&core.getBlockPos().distToCenterSqr(p.position())>1024){
             p.displayClientMessage(Component.literal("请靠近打印核心至 32 格内"),false);p.closeContainer();return false;
         }
-        core.use(p,action==5);p.closeContainer();return true;
+        core.use(p,action==5,action==DIRECT);
+        // The preview is viewed in the world. Keep live controls open during construction.
+        if(core.phase==Printer.Phase.PREVIEW||action==5)p.closeContainer();
+        else broadcastChanges();
+        return true;
     }
     @Override public ItemStack quickMoveStack(Player p,int slot){return ItemStack.EMPTY;}
 }

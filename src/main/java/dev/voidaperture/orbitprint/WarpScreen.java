@@ -53,6 +53,17 @@ public final class WarpScreen extends AbstractContainerScreen<WarpMenu> {
     }
     @Override public boolean mouseScrolled(double x,double y,double amount){
         if(overModel(x,y)){diagram.zoom(amount);return true;}
+        if(!catalog&&!busy&&amount!=0&&page==v(PAGE)){
+            int dx=(int)x-leftPos,dy=(int)y-topPos;
+            if(page==0&&dx>=70&&dx<190&&dy>=115&&dy<132){
+                selection=Math.floorMod((selection<0?v(KIND):selection)+(amount>0?-1:1),WarpKind.values().length);
+                return true;
+            }
+            if(page==1&&dx>=201&&dx<314&&dy>=35&&dy<52){
+                if(amount>0?v(SLOT)>0:v(SLOT)<WarpBook.MAX_SLOT)send(amount>0?4:5);
+                return true;
+            }
+        }
         return super.mouseScrolled(x,y,amount);
     }
     @Override public boolean mouseClicked(double x,double y,int button){
@@ -115,7 +126,7 @@ public final class WarpScreen extends AbstractContainerScreen<WarpMenu> {
         text(g,"PHASE  "+PHASES[v(PHASE)],181,7,75,MUTE);
         boolean linked=station?v(LINK)>0:v(PAIR)==2;
         text(g,linked?"LINK  ON":"LINK  OFF",260,7,54,linked?CYAN:PINK);
-        text(g,"POWER   "+v(POWER)+" / 4800 FE",8,22,121,MUTE);
+        text(g,"折能  "+v(POWER)+" / 4800",8,22,121,MUTE);
         g.fill(134,24,313,29,SLOT_BG);
         int power=179*v(POWER)/4800;
         for(int i=0;i<power;i++){
@@ -143,14 +154,14 @@ public final class WarpScreen extends AbstractContainerScreen<WarpMenu> {
         g.pose().popPose();
     }
     private void catalog(GuiGraphics g,WarpKind current){
-        text(g,"选择机型 · 数字为所需站阶",72,39,158,TEXT);
+        text(g,"选机型进工单 · Shift 仅预览",72,39,158,TEXT);
         button(g,260,35,54,"返回",MUTE,()->catalog=false);
         for(var kind:WarpKind.values()){
             int i=kind.ordinal(),x=70+i%3*82,y=54+i/3*20;
             button(g,x,y,80,(local(kind)?"本地":kind.hollowOnly()?"空腔":kind.tier()+" ")+kind.title,kind==current?CYAN:kind.device==null?VIOLET:TEXT,
-                ()->{selection=kind.ordinal();catalog=false;});
+                ()->{selection=kind.ordinal();catalog=false;if(!hasShiftDown())order();});
             if(mx>=x&&mx<x+80&&my>=y&&my<y+17)
-                tip=kind.title+(local(kind)?" · 核心 ×1 + 隙铁块 ×4 + 临时信标 ×1":kind.hollowOnly()?" · 仅限折光空腔":(" · "+kind.blocks+" 格 · "+kind.cost+" FE"+(kind.device==null?"":" · 本机 ×1 + 隙铁块 ×4")));
+                tip=kind.title+(local(kind)?" · 核心 ×1 + 隙铁块 ×4 + 临时信标 ×1":kind.hollowOnly()?" · 仅限折光空腔":(" · "+kind.blocks+" 格 · "+kind.cost+" 折能"+(kind.device==null?"":" · 本机 ×1 + 隙铁块 ×4")));
         }
     }
     private boolean local(WarpKind k){return HollowAssembly.local(minecraft.level,k);}
@@ -169,20 +180,20 @@ public final class WarpScreen extends AbstractContainerScreen<WarpMenu> {
         button(g,70,115,17,"<",VIOLET,busy?null:()->selection=(k.ordinal()+count-1)%count);
         button(g,88,115,84,"目录 "+k.title,VIOLET,busy?null:()->catalog=true);
         button(g,173,115,17,">",VIOLET,busy?null:()->selection=(k.ordinal()+1)%count);
-        if(mx>=70&&mx<190&&my>=115&&my<132)tip="机型 "+(k.ordinal()+1)+" / "+count+" · 点击名称展开全部";
-        button(g,70,134,120,"HEADING   "+FACES[v(HEADING)],CYAN,station&&!busy?()->send(8):null);
+        if(mx>=70&&mx<190&&my>=115&&my<132)tip="机型 "+(k.ordinal()+1)+" / "+count+" · 滚轮切换，点击展开目录";
+        button(g,70,134,120,"朝向  "+FACES[v(HEADING)],CYAN,station&&!busy?()->send(8):null);
         panel(g,194,36,120,76,LINE,CARD);
         if(station){
             text(g,"TX   目标坐标",200,42,108,CYAN);
             text(g,v(PHASE)==0?"尚未锁定":coords(TX),200,55,109,TEXT);
             text(g,"SX   站点坐标",200,73,108,VIOLET);
             text(g,coords(SX),200,86,109,TEXT);
-            text(g,local(k)?"本地施工 · 临时信标":k.hollowOnly()?"仅限折光空腔":"需 "+k.tier()+" 阶  /  "+k.cost+" FE",200,99,108,MUTE);
+            text(g,local(k)?"本地施工 · 临时信标":k.hollowOnly()?"仅限折光空腔":"需 "+k.tier()+" 阶  /  "+k.cost+" 折能",200,99,108,MUTE);
             button(g,194,115,120,"自由选址",VIOLET,!busy&&(local(k)||!k.hollowOnly()&&(creative||rank>0))?()->{order();send(17);}:null);
         }else{
             text(g,"LINK   配对",200,43,106,CYAN);
             text(g,switch(v(PAIR)){case 1->"可绑定";case 2->"已绑定";case 3->"站点忙碌";default->"请先右击折跃站";},200,61,108,TEXT);
-            text(g,local(k)?"折跃站本地施工":k.hollowOnly()?"仅限折光空腔":k.blocks+" 格  /  "+k.cost+" FE",200,88,108,MUTE);
+            text(g,local(k)?"折跃站本地施工":k.hollowOnly()?"仅限折光空腔":k.blocks+" 格  /  "+k.cost+" 折能",200,88,108,MUTE);
             button(g,194,115,120,"绑定折跃站",VIOLET,v(PAIR)==1?()->send(19):null);
         }
         button(g,194,134,120,"进入工单  >",CYAN,busy?null:this::order);
@@ -271,7 +282,7 @@ public final class WarpScreen extends AbstractContainerScreen<WarpMenu> {
             text(g,"OUTSIDE "+out,246,160,68,out>0?PINK:CYAN);
             text(g,out>0?"超出覆盖范围":"范围内",246,174,68,out>0?PINK:MUTE);
             text(g,"生效 "+rank+" 阶",246,188,68,TEXT);
-            text(g,local(k)?"本地施工":k.hollowOnly()?"仅限空腔":(v(STATE)==3?k.move:k.cost)+" FE",246,201,68,VIOLET);
+            text(g,local(k)?"本地施工":k.hollowOnly()?"仅限空腔":(v(STATE)==3?k.move:k.cost)+" 折能",246,201,68,VIOLET);
             boolean shown=WarpRangeOverlay.showing(new BlockPos(number(SX),number(SX+2),number(SX+4)));
             button(g,245,214,69,shown?"隐藏范围":"显示范围",CYAN,()->send(7));
             if(page==1&&!local(k)&&!k.hollowOnly())text(g,creative?"免交材料":v(LINK)==0?"尚未绑定":"链接站交料",8,192,66,PINK);

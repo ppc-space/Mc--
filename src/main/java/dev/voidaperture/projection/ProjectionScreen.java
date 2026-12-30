@@ -51,7 +51,7 @@ final class ProjectionScreen extends AbstractContainerScreen<ProjectionMenu> {
         String query = search == null ? "" : search.getValue();
         search = new EditBox(font, leftPos + 8, topPos + 43, 72, 17, Component.literal("检索投影目录"));
         search.setMaxLength(28);
-        search.setHint(Component.literal("检索"));
+        search.setHint(Component.literal("检索 · 回车选"));
         search.setValue(query);
         addRenderableWidget(search);
         filter = addRenderableWidget(dev.voidaperture.DaylightButton.make(Component.literal(FILTERS[filterIndex]), ignored -> {
@@ -103,6 +103,20 @@ final class ProjectionScreen extends AbstractContainerScreen<ProjectionMenu> {
         minecraft.gameMode.handleInventoryButtonClick(menu.containerId, action);
     }
 
+    @Override public boolean keyPressed(int key,int scan,int mods){
+        if(search.isFocused()&&key!=256){
+            if(key==257||key==335){
+                int match=-1;
+                for(int i=0;i<rows.length;i++)if(rows[i].visible&&rows[i].active){
+                    if(match>=0)return true;
+                    match=i;
+                }
+                if(match>=0)act(match);
+            }else search.keyPressed(key,scan,mods);
+            return true;
+        }
+        return super.keyPressed(key,scan,mods);
+    }
     private boolean matches(ProjectionPlan.Kind k, String q) {
         boolean filterOK = switch (filterIndex) {
             case 1 -> k.runnable();
@@ -127,6 +141,7 @@ final class ProjectionScreen extends AbstractContainerScreen<ProjectionMenu> {
         for (var k : list) {
             Button row = rows[k.ordinal()];
             row.visible = matches(k, q);
+            ((dev.voidaperture.DaylightButton)row).selected(menu.selected()==k);
             row.active = row.visible && menu.suggests(k.ordinal());
             if (row.visible) row.setY(topPos + 62 + i++ * 14);
         }
@@ -142,6 +157,8 @@ final class ProjectionScreen extends AbstractContainerScreen<ProjectionMenu> {
                 case UNISOLATE -> menu.isolated();
                 default -> true;
             };
+            ((dev.voidaperture.DaylightButton)b).selected(b.active&&(confirming==action||
+                    confirming<0&&(action==ACTIVATE||action==CLAIM&&menu.stock()>0||action==ASSEMBLE)));
             if(action==EDIT_AGAIN)b.setY(topPos+51);
             if(action==CLAIM)b.setY(topPos+(editing?91:71));
             if(action==UNISOLATE)b.setY(topPos+(editing?111:91));
@@ -175,7 +192,7 @@ final class ProjectionScreen extends AbstractContainerScreen<ProjectionMenu> {
         if (menu.mode() == ProjectionPlan.Mode.SETTLE.ordinal())
             return menu.receipt() ? "领取余料与经验后，左下装配核心" : "待结清 · 不发放探索专属物";
         if (menu.mode() == ProjectionPlan.Mode.ACTIVE.ordinal()) return "固化运行 · 仅已验证功能接受真实投入";
-        if(menu.selected()==null)return "1 选蓝图   2 关闭界面右击放置   3 回来检查投放";
+        if(menu.selected()==null)return "选蓝图后右击放置，再回本机检查或直接投放";
         return "右击放置，左击移除整组。完成后回本机检查布局。";
     }
 

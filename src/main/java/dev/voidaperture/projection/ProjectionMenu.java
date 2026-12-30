@@ -23,7 +23,7 @@ final class ProjectionMenu extends AbstractContainerMenu {
     private final BlockPos pos;
     private final ServerPlayer viewer;
     private final UUID observedId;
-    private final long expectedRevision;
+    private long expectedRevision;
     private long nextRefresh;
 
     ProjectionMenu(int id, Inventory inv) { this(id, inv, null, null); }
@@ -179,7 +179,20 @@ final class ProjectionMenu extends AbstractContainerMenu {
         }
         if (action == CONDITION) return ConditionerMenu.open(sp, pos, live(p));
         boolean ok = ProjectionBridge.menu(sp, pos, observedId, expectedRevision, action);
-        if (sp.containerMenu == this) sp.closeContainer();
+        if(sp.containerMenu==this){
+            // A placement ticket is used out in the world. Stay here for checks and settlement.
+            if(ok&&action<CLEAR&&ProjectionPlan.Kind.values()[action].placeable())sp.closeContainer();
+            else {
+                var plan=ProjectionBridge.open(sp,pos);
+                if(plan==null||!observedId.equals(plan.id)||!ok&&plan.revision()!=expectedRevision){
+                    sp.closeContainer();
+                    return ok;
+                }
+                if(ok)expectedRevision=plan.revision();
+                refresh(plan);
+                super.broadcastChanges();
+            }
+        }
         return ok;
     }
 

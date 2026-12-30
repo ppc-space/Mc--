@@ -73,6 +73,8 @@ final class FactoryMenu extends AbstractContainerMenu {
         if(v.isEmpty())slot.set(ItemStack.EMPTY);else slot.setChanged();
         slot.onTake(p,v);return copy;
     }
+    static final int PORT_PICK=30;
+    static int portChoice(int side,int mode){return PORT_PICK+side*Production.PORT.length+mode;}
     @Override public boolean clickMenuButton(Player p,int op){
         if(!(p instanceof ServerPlayer sp)||p.containerMenu!=this||device==null||!stillValid(p)||!p.mayBuild()||!getCarried().isEmpty())return false;
         var d=device;var l=d.line;var w=sp.serverLevel();
@@ -94,7 +96,10 @@ final class FactoryMenu extends AbstractContainerMenu {
             }
         }
         pending=-1;
-        switch(op){
+        if(op>=PORT_PICK&&op<portChoice(6,0)){
+            int selection=op-PORT_PICK;
+            l.ports[selection/Production.PORT.length]=selection%Production.PORT.length;
+        }else switch(op){
             case 0,1->{l.continuous=op==1;l.done=false;l.paused=false;}
             case 2->l.paused=!l.paused;
             case 3->l.red=(l.red+1)%3;
@@ -130,6 +135,8 @@ final class FactoryMenu extends AbstractContainerMenu {
             case 24->{if(!d.id().equals("anneal")||!w.hasNeighborSignal(d.getBlockPos())||l.red!=1)return false;l.force=true;}
             default->{return false;}
         }
-        version=++l.revision;d.setChanged();broadcastChanges();return true;
+        version=++l.revision;d.setChanged();
+        if((op>=10&&op<=15)||op==18||op>=PORT_PICK)d.itemFacesChanged();
+        broadcastChanges();return true;
     }
 }

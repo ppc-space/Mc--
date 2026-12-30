@@ -38,10 +38,18 @@ final class R2Screen extends AbstractContainerScreen<R2Grid>{
         }
         g.drawString(font,"<   "+(menu.page()+1)+"    >",a+217,b+151,0xffb4a3ff);
         g.drawString(font,"− 层     + 层",a+215,b+172,0xff71e3fb);
-        g.drawString(font,"右键擦除 · 自动保存",a+9,b+188,0xff9babca);
+        g.drawString(font,"滚轮换层 · 右键擦除",a+9,b+188,0xff9babca);
         if(menu.selected()>0&&menu.selected()<=R2Grid.PALETTE.size())g.drawString(font,R2Grid.PALETTE.get(menu.selected()-1).getDescription(),a+148,b+188,0xffeefaff);
     }
     void send(int n){if(minecraft!=null&&minecraft.gameMode!=null)minecraft.gameMode.handleInventoryButtonClick(menu.containerId,n);}
+    @Override public boolean mouseScrolled(double x,double y,double amount){
+        if(amount!=0){
+            if(x>=leftPos+212&&y<topPos+165)send(amount>0?16:17);
+            else send(Math.max(0,Math.min(15,menu.layer()+(amount>0?1:-1))));
+            return true;
+        }
+        return super.mouseScrolled(x,y,amount);
+    }
     @Override public boolean mouseClicked(double x,double y,int b){
         int a=(int)x-leftPos,z=(int)y-topPos;
         if(a>=212&&a<304&&z>=29&&z<144)send(20+(a-212)/23+(z-29)/23*4);

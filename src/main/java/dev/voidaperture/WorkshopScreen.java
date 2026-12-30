@@ -35,6 +35,14 @@ public final class WorkshopScreen extends AbstractContainerScreen<WorkshopMenu> 
         button(9,4,140,30,"弹出");
         for(int i=0;i<6;i++)button(10+i,i<3?4:202,161+(i%3)*21,30,SIDES[i]);
     }
+    @Override public boolean mouseScrolled(double x,double y,double amount){
+        if(amount!=0&&x>=leftPos+10&&x<leftPos+226&&y>=topPos+21&&y<topPos+40){
+            var b=buttons[amount>0?0:1];
+            if(b.visible&&b.active)b.onPress();
+            return true;
+        }
+        return super.mouseScrolled(x,y,amount);
+    }
     private void update(){
         int bits=menu.value(11);
         boolean on=(bits&OutputSettings.ON)!=0;
@@ -52,7 +60,10 @@ public final class WorkshopScreen extends AbstractContainerScreen<WorkshopMenu> 
         buttons[5].visible=Workshop.PRESS.equals(menu.device());
         buttons[8].visible=menu.generator()||menu.device().equals("continuous_conditioner");
         buttons[8].active=!running;
+        buttons[6].visible=buttons[7].visible=running;
         buttons[6].active=buttons[7].active=running;
+        ((DaylightButton)buttons[2]).selected(!running);
+        ((DaylightButton)buttons[6]).selected(running&&menu.value(9)!=0);
         buttons[6].setMessage(Component.literal(menu.value(9)==0?"暂停":"继续"));
     }
     private void rect(GuiGraphics g,int x,int y,int w,int h,int c){
@@ -101,6 +112,8 @@ public final class WorkshopScreen extends AbstractContainerScreen<WorkshopMenu> 
         update();renderBackground(g);super.render(g,x,y,partial);renderTooltip(g,x,y);
         if(x>=leftPos+9&&x<leftPos+123&&y>=topPos+4&&y<topPos+19)
             g.renderTooltip(font,Component.literal("公共库存 · 任何玩家都可取出未消耗的原料和成品"),x,y);
+        if(buttons[0].visible&&y>=topPos+21&&y<topPos+40&&x>=leftPos+10&&x<leftPos+226)
+            g.renderTooltip(font,Component.literal(buttons[0].active?"滚轮切换配方":"停机并清空原料后可换配方"),x,y);
         if(buttons[9].isHovered())g.renderTooltip(font,Component.literal(menu.generator()?"向折能洞或相邻储能设备送能":"自动弹出至供料洞或相邻容器，+ 表示启用该面"),x,y);
         if(!menu.generator()&&x>=leftPos+124&&x<leftPos+230&&y>=topPos+4&&y<topPos+19)
             g.renderTooltip(font,Component.literal("机器折能缓存 "+menu.value(8)+" / 800 · 持空能匣右击机器取回余量"),x,y);

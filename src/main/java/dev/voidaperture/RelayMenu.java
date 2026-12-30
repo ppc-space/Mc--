@@ -93,11 +93,13 @@ final class RelayMenu extends AbstractContainerMenu {
         };
     }
 
+    static final int FORM_BIND=13;
     boolean suggests(int action) {
         if (!synced() || status() == 14 || !getCarried().isEmpty()) return false;
         boolean bound = has(FORMED | BOUND | PAIRED | OWNER_ANCHOR);
         boolean canConfigure = bound && !has(AUTO);
         return switch (action) {
+            case FORM_BIND -> status()==0&&has(PAIRED|OWNER_ANCHOR)&&!has(BOUND);
             case CHECK -> true;
             case BIND -> has(FORMED | PAIRED | OWNER_ANCHOR) && !has(BOUND);
             case AUTHORIZE -> has(AUTO) || bound;
@@ -128,8 +130,8 @@ final class RelayMenu extends AbstractContainerMenu {
     @Override public boolean clickMenuButton(Player p, int action) {
         if(viewer==null||viewer.containerMenu!=this||!getCarried().isEmpty()||!stillValid(p))return false;
         if(action==LayerBlueprintMenu.OPEN)return LayerBlueprintMenu.open(viewer,()->session.printerPlan());
-        if(action<CHECK||action>PrinterPanelData.CANCEL)return false;
-        boolean ok = action >= PrinterPanelData.PREVIEW ? printer.click(session.printerPlan(), viewer, action)
+        if(action<CHECK||action>FORM_BIND)return false;
+        boolean ok = action==FORM_BIND ? suggests(action)&&session.action(viewer,action) : action >= PrinterPanelData.PREVIEW ? printer.click(session.printerPlan(), viewer, action)
                 : session.action(viewer, action);
         refresh();
         super.broadcastChanges();
