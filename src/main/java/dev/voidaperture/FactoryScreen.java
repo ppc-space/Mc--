@@ -93,9 +93,11 @@ final class FactoryScreen extends AbstractContainerScreen<FactoryMenu>{
                 g.drawString(font,s,183,y0,TEXT,false);if((y0+=12)>188)break;
             }
         }else if(tab==0){
-            String info=menu.number(6)>0?"余燃 "+menu.number(6):v(9)>0?"本批 "+R2Device.le(v(28)*v(9))+" LE":"点击接面配置";
+            boolean regional=id().equals("anneal")||id().equals("spectrum")&&(v(29)&16)!=0;
+            String info=menu.number(6)>0?"余燃 "+menu.number(6):regional?"预计还需 "+R2Device.le(v(28)*v(106))+" LE":
+                v(9)>0?"本批 "+R2Device.le(v(28)*v(9))+" LE":"点击接面配置";
             if(v(9)>0&&!id().equals("abyss")&&!id().equals("anneal")){
-                String eta=v(8)==0&&!menu.getSlot(0).hasItem()?"等待投料":"额定余时 "+((v(106)+19)/20)+" 秒";
+                String eta=v(8)==0&&!menu.getSlot(0).hasItem()?"等待投料":(regional?"预计余时 ":"额定余时 ")+((v(106)+19)/20)+" 秒";
                 g.drawString(font,eta,183,180,DIM,false);
             }
             g.drawString(font,info,183,129,DIM,false);

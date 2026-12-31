@@ -50,9 +50,24 @@ public final class R2 {
     static void register(IEventBus bus){
         for(String id:("scope virtual latitude notes chart guide plan anti real matrix anchor gap_shard blank prism slice carrier base guidebase freq tab mode signal startup fluid").split(" ")){
             VoidAperture.ITEMS.register(id,()->new Item(new Item.Properties().stacksTo(Set.of("scope","guide","mode","tab","signal","startup").contains(id)?1:64)){
+                @Override public void appendHoverText(ItemStack stack,Level level,List<Component> out,TooltipFlag flag){
+                    if(id.equals("plan"))out.add(Component.literal("§b空腔内手持追踪首区图纸 · 对空右击查看图鉴"));
+                    if(id.equals("guide"))out.add(Component.literal("§b已修复导航阵列 32 格内 · 潜行右击空气回到盆地"));
+                }
                 @Override public boolean isFoil(ItemStack s){return id.equals("virtual")||super.isFoil(s);}
                 @Override public InteractionResultHolder<ItemStack> use(Level w,Player p,InteractionHand hand){
                     var stack=p.getItemInHand(hand);
+                    if(id.equals("plan")){
+                        if(p instanceof ServerPlayer sp){
+                            dev.voidaperture.hollow.ShardGenerator.recoverArchive(sp);
+                            Archive74.journal(sp);
+                        }
+                        return InteractionResultHolder.sidedSuccess(stack,w.isClientSide);
+                    }
+                    if(id.equals("guide")&&w.dimension()==HollowGate.KEY&&p.isShiftKeyDown()){
+                        if(p instanceof ServerPlayer sp)Gate.note(sp,HollowGate.navigate(sp));
+                        return InteractionResultHolder.sidedSuccess(stack,w.isClientSide);
+                    }
                     if(!id.equals("mode")&&!id.equals("tab"))return InteractionResultHolder.pass(stack);
                     if(p instanceof ServerPlayer sp)R2Device.remote(sp,stack,id.equals("mode"));
                     return InteractionResultHolder.sidedSuccess(stack,w.isClientSide);
@@ -64,6 +79,7 @@ public final class R2 {
         tools("iron",RIFT_TIER,ArmorMaterials.IRON);
         tools("light",Tiers.DIAMOND,null);
         tools("alloy",Tiers.NETHERITE,ArmorMaterials.NETHERITE);
+        ArchiveTerminal.register();
         BLOCKS.register(bus);TYPES.register(bus);
     }
     static void device(String id){DEVICES.add(block(id,()->new R2Device.Housing(id)));}

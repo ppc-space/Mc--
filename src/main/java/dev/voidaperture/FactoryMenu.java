@@ -53,7 +53,7 @@ final class FactoryMenu extends AbstractContainerMenu {
         int mask=0;
         for(int i=0;i<4;i++)if(l.locked(i))mask|=1<<i;
         view.set(104,mask);view.set(105,(int)Math.min(32000,l.deliveries));
-        view.set(106,Math.min(32000,Math.max(0,l.duration()-d.progress)));view.set(107,l.legacy?1:0);view.set(108,l.rule.isEmpty()?0:Item.getId(l.rule.getItem()));
+        view.set(106,Math.min(32000,l.estimatedTicks()));view.set(107,l.legacy?1:0);view.set(108,l.rule.isEmpty()?0:Item.getId(l.rule.getItem()));
     }
     @Override public void broadcastChanges(){refresh();super.broadcastChanges();}
     @Override public void clicked(int i,int b,ClickType type,Player p){

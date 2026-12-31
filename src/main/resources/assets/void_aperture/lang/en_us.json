@@ -1,4 +1,12 @@
 {
+  "block.void_aperture.resonance_archive": "Resonance Tower Archive",
+  "block.void_aperture.annealing_archive": "Annealing Workshop Archive",
+  "block.void_aperture.navigation_archive": "Navigation Array Archive",
+  "item.void_aperture.field_stabilizer": "Temporary Stabilizer",
+  "hint.void_aperture.field_stabilizer": "Use in the Hollow to pause erosion for 60 seconds.",
+  "hint.void_aperture.field_reserve": "Once per trip. Shared fields conserve the charge. Leaving clears it.",
+  "block.void_aperture.ruin_anchor": "Ruin Anchor",
+  "hollow.void_aperture.shortcut": "Back at the basin entrance. Use the monument behind you to return home.",
   "item.void_aperture.startup": "Array Ignition Permit",
   "block.void_aperture.warp_crown": "Orbital Antenna",
   "block.void_aperture.warp_focus": "Gravity Focuser",

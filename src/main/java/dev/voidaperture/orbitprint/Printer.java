@@ -257,7 +257,7 @@ public final class Printer extends BlockEntity {
             &&p.built.cardinality()==p.required()&&p.loaded()&&p.warpActive(world)?p:null;
     }
     public boolean verifyProduction(java.util.function.Predicate<BlockPos> permitted){
-        if(phase!=Phase.FORMED||PrismPlan.looseRotor(prism,manual)>=0||!loaded()||!permitted.test(worldPosition))return false;
+        if(phase!=Phase.FORMED||PrismPlan.looseRepair(prism,manual)>=0||!loaded()||!permitted.test(worldPosition))return false;
         for(int i=0;i<total();i++){
             var at=target(i);
             if(!permitted.test(at))return false;
@@ -274,7 +274,7 @@ public final class Printer extends BlockEntity {
         for(int i=0;i<required();i++){
             BlockPos at=target(i);
             if(ours(i)){built.set(i);continue;}
-            // A repaired real block remains its own block, including any port data.
+            // Track loose materials separately until the placement hooks approve binding.
             Item required=item(ingredient(i,prism));
             if(required instanceof BlockItem bi && level.getBlockState(at).is(bi.getBlock())){
                 built.set(i);manual.set(i);continue;
@@ -393,14 +393,17 @@ public final class Printer extends BlockEntity {
             }
         }
     }
-    // Convert a loose frame in place. It is already paid for, so don't consume another item.
-    private boolean bindManualFrame(Player p,int slot){
+    // Reuse the material already in this cell. Never consume another inventory item.
+    private boolean bindManualPart(Player p,int slot){
         if(!manual.get(slot))return ours(slot);
         var at=target(slot);
+        var material=ingredient(slot,prism);
         if(p==null||!controls(p)||!level.hasChunkAt(at)||!level.mayInteract(p,at)
-                ||!level.getWorldBorder().isWithinBounds(at)||level.getBlockEntity(at)!=null
-                ||ingredient(slot,prism)!=Material.FRAME||!(item(Material.FRAME) instanceof BlockItem bi)
-                ||!level.getBlockState(at).is(bi.getBlock()))return false;
+                ||!level.getWorldBorder().isWithinBounds(at)
+                ||!(item(material) instanceof BlockItem bi)||!level.getBlockState(at).is(bi.getBlock()))return false;
+        var existing=level.getBlockEntity(at);
+        // A fresh beacon has a port entity. Never discard stored data or attached capabilities.
+        if(existing!=null&&(material!=Material.BEACON||!existing.saveWithoutMetadata().isEmpty()))return false;
         BlockSnapshot old=BlockSnapshot.create(level.dimension(),level,at);
         var state=OrbitPrint.surface(slot,turns,prism,false);
         if(!level.setBlock(at,state,Block.UPDATE_CLIENTS))return false;
@@ -409,7 +412,7 @@ public final class Printer extends BlockEntity {
             if(ForgeEventFactory.onBlockPlace(p,old,Direction.UP)||isRemoved()
                     ||level.getBlockState(at)!=state||!(level.getBlockEntity(at) instanceof Member m))return false;
             m.bind(this,slot);
-            if(slot==CONSOLE)manual.clear(slot);
+            manual.clear(slot);
             bound=true;
             return true;
         }finally{
@@ -417,16 +420,23 @@ public final class Printer extends BlockEntity {
         }
     }
     private void form(Player p){
-        if(!bindManualFrame(p,CONSOLE)){needsConfirmation=true;pause(p,"无法安装横梁主控器，请检查权限");return;}
-        int failed=PrismPlan.bindRotor(prism,manual,slot->bindManualFrame(p,slot));
+        if(!bindManualPart(p,CONSOLE)){needsConfirmation=true;pause(p,"无法安装横梁主控器，请检查权限");return;}
+        if(!bindLooseParts(p))return;
+        finishForm(p);
+    }
+    private boolean bindLooseParts(Player p){
+        int failed=PrismPlan.bindRepairs(prism,manual,slot->bindManualPart(p,slot));
         if(failed>=0){
             needsConfirmation=true;
-            pause(p,"无法安装旋转构件，请检查权限后重新核验 "+target(failed).toShortString());
-            return;
+            pause(p,"无法安装构件，请检查权限和方块数据后重新核验 "+target(failed).toShortString());
+            return false;
         }
+        return true;
+    }
+    private void finishForm(Player p){
         // A placement callback may have changed another part during the repair.
         if(prism==PrismPlan.TRIO){
-            for(int slot:prism.order)if(prism.rotates(slot)&&!ours(slot)){damaged(slot);return;}
+            for(int slot:prism.order)if(!ours(slot)){damaged(slot);return;}
         }
         String problem=fillVolume(p);
         if(problem!=null){
@@ -467,8 +477,8 @@ public final class Printer extends BlockEntity {
                 member.upgradeFrame(this,phase==Phase.FORMED);
             if(manual.get(CONSOLE)&&phase==Phase.FORMED)volumeBroken();
         }
-        if(phase==Phase.FORMED&&PrismPlan.looseRotor(prism,manual)>=0){
-            // Rebind loose frames already counted by the previous R6 build.
+        if(phase==Phase.FORMED&&PrismPlan.looseRepair(prism,manual)>=0){
+            // Migrate already formed arrays with loose repairs from earlier builds.
             phase=Phase.PAUSED;needsConfirmation=false;resetShell=true;nextCheck=0;sync();
         }
         if(resetShell){resetShell=false;clearVolume();skinFrame(false);}
@@ -479,11 +489,15 @@ public final class Printer extends BlockEntity {
             var old=(BitSet)built.clone();
             var previousManual=(BitSet)manual.clone();
             inspect(null);
-            if(built.cardinality()==required()&&!needsConfirmation){
+            if(!needsConfirmation&&(built.cardinality()==required()||PrismPlan.looseRepair(prism,manual)>=0)){
                 var player=w.players().stream().filter(p->p.isAlive()&&p.mayBuild()&&!p.isSpectator()&&w.mayInteract(p,worldPosition))
                     .min(java.util.Comparator.comparingDouble(p->worldPosition.distToCenterSqr(p.position()))).orElse(null);
-                if(player!=null&&worldPosition.distToCenterSqr(player.position())<=1024)form(player);
-                else if(!old.equals(built)||!previousManual.equals(manual))sync();
+                if(player!=null&&worldPosition.distToCenterSqr(player.position())<=1024){
+                    if(built.cardinality()==required()){form(player);return;}
+                    // Restore individual meshes even when other cells are still missing.
+                    if(!bindLooseParts(player))return;
+                }
+                if(!old.equals(built)||!previousManual.equals(manual))sync();
             }
             else if(!old.equals(built)||!previousManual.equals(manual))sync();
             return;
@@ -494,7 +508,7 @@ public final class Printer extends BlockEntity {
             if(!loaded())return;
             var previousManual=(BitSet)manual.clone();
             inspect(null);
-            if(PrismPlan.looseRotor(prism,manual)>=0){
+            if(PrismPlan.looseRepair(prism,manual)>=0){
                 phase=Phase.PAUSED;needsConfirmation=false;resetShell=true;nextCheck=0;sync();
                 return;
             }
@@ -683,6 +697,9 @@ public final class Printer extends BlockEntity {
     };
     static boolean credit(List<ItemStack> slots,ItemStack sample,int remaining){
         return RefundPacking.add(slots,sample,remaining,REFUND_SLOTS);
+    }
+    boolean protectsCore(){
+        return !isWarp()&&!dismantling&&(!built.isEmpty()||phase==Phase.PRINTING||phase==Phase.FORMED);
     }
     void release(){
         if(lightField!=null&&level instanceof ServerLevel w)lightField.clear(w);

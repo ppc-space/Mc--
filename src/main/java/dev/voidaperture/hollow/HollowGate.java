@@ -24,6 +24,8 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.common.util.FakePlayer;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
+import net.minecraftforge.event.entity.player.PlayerInteractEvent;
+import net.minecraftforge.eventbus.api.Event;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
@@ -35,7 +37,7 @@ public final class HollowGate {
     private static final TagKey<Item> EXCLUSIVE=TagKey.create(Registries.ITEM,HollowContent.id("exploration_exclusive"));
     public enum Use { TERMINAL_PROJECTOR, ORBIT_HEART }
     public enum Result {
-        ARMED, ENTERED, RETURNED, FALLBACK, DENIED, UNAVAILABLE, BLOCKED, CANCELLED, FULL, VISITED, FOUND;
+        ARMED, ENTERED, RETURNED, FALLBACK, DENIED, UNAVAILABLE, BLOCKED, CANCELLED, FULL, VISITED, FOUND, SHORTCUT;
         String key(){return "hollow.void_aperture."+name().toLowerCase(Locale.ROOT);}
     }
 
@@ -175,6 +177,13 @@ public final class HollowGate {
             ClipContext.Block.OUTLINE,ClipContext.Fluid.NONE,p));
         return hit.getType()==HitResult.Type.BLOCK&&hit.getBlockPos().equals(pos);
     }
+    // Forge normally bypasses block use while sneaking with an item in either hand.
+    @SubscribeEvent public static void useFirst(PlayerInteractEvent.RightClickBlock e){
+        if(e.getLevel().dimension()==KEY&&ShardGenerator.FIRST.equals(e.getPos())
+                &&e.getEntity().isShiftKeyDown()&&e.getUseBlock()!=Event.Result.DENY
+                &&e.getLevel().getBlockState(e.getPos()).is(HollowContent.RELIC.get()))
+            e.setUseBlock(Event.Result.ALLOW);
+    }
     public static Result discover(ServerPlayer p,BlockPos pos) {
         if(!atSite(p,pos,false))return Result.DENIED;
         ServerLevel w=p.serverLevel();
@@ -182,10 +191,31 @@ public final class HollowGate {
            ||!pos.equals(ShardGenerator.siteAt(pos.getX(),pos.getZ(),w.getChunkSource().randomState())))return Result.DENIED;
         var ledger=HollowLedger.get(w);
         if(!ledger.origins.containsKey(p.getUUID()))return Result.DENIED;
+        boolean first=ledger.basin()&&ShardGenerator.FIRST.equals(pos);
+        if(first&&p.isShiftKeyDown()&&ledger.claimed(p.getUUID(),pos)){
+            if(!traveller(p))return Result.DENIED;
+            var land=landing(w);
+            if(land==null)return Result.BLOCKED;
+            return travel(p,w,land,180)?Result.SHORTCUT:Result.CANCELLED;
+        }
         Result r=ledger.award(p,pos);
+        if(first&&r==Result.FOUND)p.sendSystemMessage(Component.literal(
+            "断环盆地 · 已永久解锁个人捷径。潜行右击这座遗失碑，免费回到盆地入口。新生成区从碑东岔口沿青线登船，沿金线北上前往天衡遗城。"));
         if(r==Result.FOUND)p.getInventory().placeItemBackInInventory(new ItemStack(R2.BROKEN.get()));
         if(r==Result.FOUND&&w.random.nextFloat()<.7f)p.getInventory().placeItemBackInInventory(new ItemStack(w.random.nextBoolean()?net.minecraft.world.item.Items.DIAMOND:R2.item("raw_refraction"),2));
         return r;
+    }
+    /** In-dimension only. Do not erase the overworld return address or exposure clock. */
+    public static String navigate(ServerPlayer p){
+        var w=p.serverLevel();
+        if(!traveller(p)||w.dimension()!=KEY||!p.isShiftKeyDown()||!p.isHolding(R2.item("guide"))
+                ||!HollowLedger.get(w).origins.containsKey(p.getUUID()))return "请从寻光台进入折光空腔后使用";
+        if(!dev.voidaperture.Restoration.canNavigate(p))return "请进入已修复导航阵列的 32 格范围";
+        var dest=landing(w);
+        if(dest==null)return "盆地入口受阻，未传送";
+        if(!travel(p,w,dest,180))return "折跃取消";
+        p.getCooldowns().addCooldown(R2.item("guide"),60);
+        return "已回到盆地入口 · 右击身后的暗淡碑返程";
     }
     private static final UUID SEEKER=new UUID(0,2);
     public static String enter(ServerPlayer p,BlockPos pos){
@@ -195,7 +225,7 @@ public final class HollowGate {
         var ledger=HollowLedger.get(w);
         if(d==null||!ledger.writable())return "折光空腔未就绪";
         var land=landing(d);
-        if(land==null)return "出生岛落点受阻";
+        if(land==null)return "空腔入口落点受阻";
         BlockPos back=p.blockPosition();
         if(!safe(w,back)){
             back=pos.above();
@@ -203,7 +233,13 @@ public final class HollowGate {
         }
         var old=ledger.origins.put(p.getUUID(),new HollowLedger.Origin(w.dimension(),SEEKER,pos.immutable(),back));
         ledger.setDirty();
-        if(travel(p,d,land,180))return "折光空腔 · 在暗淡碑返回";
+        if(travel(p,d,land,180)){
+            // Remember the new landing in case players later replace its floor.
+            if(d.getBlockState(ShardGenerator.LAND.below()).is(Blocks.POLISHED_DEEPSLATE)
+                    &&d.getBlockState(ShardGenerator.LAND.below(2)).is(Blocks.CYAN_TERRACOTTA))ledger.markBasin();
+            return ledger.basin()?"断环盆地 · 沿东侧金线寻碑，沿西侧紫线找物资舱，身后暗淡碑可返程"
+                                 :"折光空腔 · 右击身后的暗淡碑返程";
+        }
         if(old==null)ledger.origins.remove(p.getUUID());else ledger.origins.put(p.getUUID(),old);
         return "传送取消";
     }

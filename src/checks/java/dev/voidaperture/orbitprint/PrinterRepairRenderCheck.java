@@ -25,6 +25,19 @@ public final class PrinterRepairRenderCheck {
             }
         }
         check(!needsRepairSkin(true,built,manual,-1)&&!needsRepairSkin(true,built,manual,SIZE));
+        var plan=PrismPlan.TRIO;
+        manual.set(0,plan.count());
+        var seen=new BitSet();
+        int denied=plan.count()/2;
+        check(PrismPlan.bindRepairs(plan,manual,i->{
+            if(i==denied)return false;
+            seen.set(i);return true;
+        })==denied);
+        check(manual.get(denied)&&manual.cardinality()==plan.count()-denied);
+        check(PrismPlan.bindRepairs(plan,manual,i->{check(!seen.get(i));seen.set(i);return true;})==-1);
+        check(manual.isEmpty()&&seen.cardinality()==1735);
+        manual.set(0);
+        check(PrismPlan.bindRepairs(PrismPlan.R5,manual,i->false)==-1&&manual.get(0));
         System.out.println("Printer repair rendering selection: "+checked+" checks passed");
     }
 }

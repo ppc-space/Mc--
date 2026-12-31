@@ -38,6 +38,14 @@ final class HollowLedger extends SavedData {
     private final Set<UUID> orders=new HashSet<>();
     private final Set<Find> visited=new HashSet<>();
     private final Set<Long> missing=new HashSet<>();
+    private boolean basin;
+    boolean basin(){return basin;}
+    void markBasin(){
+        if(writable()&&!basin){basin=true;setDirty();}
+    }
+    boolean claimed(UUID player,BlockPos pos){
+        return writable()&&visited.contains(new Find(player,pos.asLong()));
+    }
     boolean available(UUID player,BlockPos pos){
         return !missing.contains(pos.asLong())&&!visited.contains(new Find(player,pos.asLong()));
     }
@@ -112,6 +120,7 @@ final class HollowLedger extends SavedData {
     @Override public CompoundTag save(CompoundTag t) {
         if(quarantine!=null)return quarantine.copy();
         t.putInt("Version",1);
+        t.putBoolean("Basin",basin);
         t.putUUID("World",world);
         ListTag issueList=new ListTag();
         receipts.forEach((serial,f)->{
@@ -146,6 +155,7 @@ final class HollowLedger extends SavedData {
         try{
             require(t.getInt("Version")==1);
             HollowLedger l=new HollowLedger(t.getUUID("World"));
+            l.basin=t.getBoolean("Basin");
             for(long site:t.getLongArray("MissingSites"))l.missing.add(site);
             for(Tag e:list(t,"Receipts")){
                 CompoundTag c=(CompoundTag)e;

@@ -322,6 +322,13 @@ public final class WarpSurvival {
         return be instanceof Printer pr&&pr.isWarp()||be instanceof Member m&&m.warped();
     }
     @SubscribeEvent public static void protect(BlockEvent.BreakEvent event){
+        if(event.getLevel() instanceof ServerLevel w&&event.getState().is(OrbitPrint.core)
+                &&w.getBlockEntity(event.getPos()) instanceof Printer pr&&pr.protectsCore()
+                &&!(event.getPlayer().isCreative()&&event.getPlayer().isShiftKeyDown())){
+            event.setCanceled(true);
+            say(event.getPlayer(),event.getPlayer().isCreative()?"已保护穹轨。潜行破坏核心会拆除整机。":"已保护穹轨。请右键打印核心，选择一键拆除并归还。");
+            return;
+        }
         if(event.getLevel() instanceof ServerLevel w&&protectedAt(w,event.getPos())
             &&!checkingRemoval(w,event.getPos())){
             event.setCanceled(true);say(event.getPlayer(),"折跃站有工单或构件属于折跃整机。备料可在对应工单中撤回。");
@@ -334,6 +341,8 @@ public final class WarpSurvival {
         }
     }
     @SubscribeEvent public static void protectBlast(ExplosionEvent.Detonate event){
-        if(event.getLevel() instanceof ServerLevel w)event.getAffectedBlocks().removeIf(pos->protectedAt(w,pos));
+        if(event.getLevel() instanceof ServerLevel w)event.getAffectedBlocks().removeIf(pos->protectedAt(w,pos)
+                ||w.hasChunkAt(pos)&&w.getBlockState(pos).is(OrbitPrint.core)
+                &&w.getBlockEntity(pos) instanceof Printer pr&&pr.protectsCore());
     }
 }

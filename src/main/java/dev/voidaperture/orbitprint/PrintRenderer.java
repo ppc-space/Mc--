@@ -138,6 +138,7 @@ public final class PrintRenderer implements BlockEntityRenderer<Printer> {
                 var sections=new java.util.HashSet<SectionPos>();
                 sections.add(SectionPos.of(p.getBlockPos()));
                 for(int i=0;i<p.total();i++)sections.add(SectionPos.of(p.target(i)));
+                if(p.prism==PrismPlan.TRIO)Member.dirty.addAll(sections);
                 for(var section:sections)if(mc.level.hasChunkAt(section.origin()))
                     mc.levelRenderer.setSectionDirty(section.x(),section.y(),section.z());
             }

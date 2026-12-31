@@ -34,7 +34,7 @@ final class CreativeBlocksTab {
         basic_projector assimilation_component terminal_spatial_matter
         rift_iron_ore deepslate_rift_iron_ore raw_rift_iron rift_iron_dust rift_iron_ingot
         phase_tungsten_ore raw_phase_tungsten phase_tungsten_dust phase_tungsten_ingot
-        refraction_ore deepslate_refraction_ore raw_refraction refraction_wafer
+        refraction_ore deepslate_refraction_ore raw_refraction refraction_wafer field_stabilizer
         rift_rivet rift_plate drive_shaft simple_coil precision_coil gravity_coil basic_chassis reinforced_chassis
         phase_alloy_ingot phase_alloy_plate conditioned_substrate control_board spatial_board optic_module focusing_lens
         """).strip().split("\\s+");

@@ -359,7 +359,7 @@ final class R2Device extends BaseContainerBlockEntity implements WorldlyContaine
             if(d.producer())d.generate(w);else d.status="储能";
             if(d.energy>0)d.share(w);
         }else if(d.id().equals("abyss")&&d.line.ignited){
-            d.line.maintain();d.shielding=d.rate==-2000;
+            d.line.maintain();d.shielding=d.rate==-Production.SHIELD_COST;
             if((!d.line.done||d.line.continuous)&&d.getItem(0).is(R2.item("anti"))&&d.energy>=18000){
                 int maintenance=d.rate;d.work(w);if(d.rate!=maintenance)d.rate+=maintenance;
             }
@@ -369,12 +369,13 @@ final class R2Device extends BaseContainerBlockEntity implements WorldlyContaine
         if(d.formed&&!d.line.paused&&w.getGameTime()%20==0)FactoryIO.local(w,d);
         boolean active=d.formed&&(d.rate!=0||d.battery()&&d.energy>0||d.status.equals("原矿复制"));
         if(d.id().equals("abyss")){
-            if(d.shielding){
-                ACTIVE.add(d);
-
-            }else ACTIVE.remove(d);
+            if(d.shielding)ACTIVE.add(d);else ACTIVE.remove(d);
             if(!d.getItem(1).is(Items.NETHER_STAR)&&d.line.absorbing){d.line.absorbing=false;d.setChanged();}
-            if(d.formed&&!d.line.paused&&d.line.absorbing&&w.getGameTime()%20==0&&active)d.absorb(w);
+            // An ignited collector can run outside the Hollow without paying for a nonexistent shield.
+            boolean collecting=d.formed&&!d.line.paused&&d.line.absorbing
+                &&(active||d.line.ignited&&w.dimension()!=HollowGate.KEY);
+            if(collecting&&w.getGameTime()%20==0)d.absorb(w);
+            active|=collecting;
         }
         if(active!=s.getValue(BlockStateProperties.LIT))w.setBlock(pos,s.setValue(BlockStateProperties.LIT,active),2);
         if(active&&w.getGameTime()%8==0)w.sendParticles(ParticleTypes.END_ROD,pos.getX()+.5,pos.getY()+1.15,pos.getZ()+.5,2,.18,.06,.18,.01);

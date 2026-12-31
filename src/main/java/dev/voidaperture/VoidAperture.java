@@ -49,6 +49,8 @@ public final class VoidAperture {
         ProcessControls.register(bus);
         FoldEnergy.register(bus);
         Industry.register(bus);
+        ITEMS.register("field_stabilizer",FieldStabilizer::new);
+        ErosionSync.register();
         R2.register(bus);
         dev.voidaperture.projection.ProjectionModule.register(bus);
         SingularityBlocks.register(bus,context);
@@ -64,6 +66,7 @@ public final class VoidAperture {
         MENUS.register(bus);
         context.registerConfig(net.minecraftforge.fml.config.ModConfig.Type.SERVER, NaturalPairs.SPEC);
         Visuals.register();
+        dev.voidaperture.hollow.HollowHorizon.register();
         dev.voidaperture.orbitprint.WarpReturn.register();
     }
 }

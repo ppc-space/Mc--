@@ -21,6 +21,7 @@ final class Production {
     int[] ports=new int[6];
     ItemStack rule=ItemStack.EMPTY;
     int batch,red,keep,filter,round;
+    private int scanCredit;
     boolean paused,continuous,done,legacy,beam=true,scan,donate,absorbing,ignited,protect=true,reserveFuel,force;
     long deliveries,revision;
     String flow="暂无传输";
@@ -34,6 +35,7 @@ final class Production {
         t.putInt("Front",front.ordinal());t.putIntArray("Faces",ports);
         t.putInt("Batch",batch);t.putInt("Red",red);t.putInt("Keep",keep);t.putInt("Filter",filter);
         t.putLong("Runs",deliveries);
+        if(scanCredit!=0)t.putInt("ResonanceCredit",scanCredit);
         t.putBoolean("Pause",paused);t.putBoolean("Repeat",continuous);t.putBoolean("Done",done);
         t.putBoolean("Beam",beam);t.putBoolean("Scan",scan);t.putBoolean("Offer",donate);
         t.putBoolean("Ignited",ignited);t.putBoolean("Protect",protect);t.putBoolean("Reserve",reserveFuel);
@@ -52,6 +54,7 @@ final class Production {
         keep=Math.max(0,Math.min(64,t.getInt("Keep")));filter=Math.floorMod(t.getInt("Filter"),3);
         deliveries=t.getLong("Runs");paused=t.getBoolean("Pause");continuous=t.getBoolean("Repeat");done=t.getBoolean("Done");
         beam=t.getBoolean("Beam");scan=t.getBoolean("Scan");donate=t.getBoolean("Offer");
+        scanCredit=scan&&batch>0?Math.max(0,Math.min(3,t.getInt("ResonanceCredit"))):0;
         ignited=t.getBoolean("Ignited");protect=t.getBoolean("Protect");reserveFuel=t.getBoolean("Reserve");
         legacy=t.getBoolean("Legacy");absorbing=t.getBoolean("Absorb");
         for(int i=0;i<3;i++)locks[i]=ItemStack.of(t.getCompound("Input"+i));
@@ -88,8 +91,21 @@ final class Production {
         if(scan&&d.id().equals("spectrum"))return SCAN;
         return R2Device.WORK.get(d.id().startsWith("energy")&&d.id().endsWith("2")?"basic":d.id());
     }
+    private boolean restored(int kind){
+        return d.getLevel() instanceof ServerLevel w&&w.dimension()==HollowGate.KEY
+            &&Restoration.active(w,d.getBlockPos(),kind);
+    }
+    // Factory IO, the machine panel and the server debit all use this same per-tick rate.
     int price(){
-        var r=recipe();return d.id().startsWith("energy")&&r!=null?R2Device.COST[d.tier()]:r==null?0:r.price();
+        var r=recipe();
+        if(r==null)return 0;
+        if(d.id().startsWith("energy"))return R2Device.COST[d.tier()];
+        if(d.id().equals("anneal")&&restored(1))return r.price()-r.price()/4;
+        return r.price();
+    }
+    int estimatedTicks(){
+        int left=Math.max(0,duration()-d.progress);
+        return scan&&d.id().equals("spectrum")&&restored(0)?(left*4-scanCredit+4)/5:left;
     }
     int count(){return batch>0?batch:legacy||!d.id().startsWith("energy")?1:Math.max(1,Math.min(SIZE[d.tier()],d.getItem(0).getCount()));}
     int duration(){
@@ -100,7 +116,7 @@ final class Production {
         int n=SIZE[d.tier()];return (TIME[d.tier()]*count()+n-1)/n;
     }
     void clear(){
-        Arrays.fill(locks,ItemStack.EMPTY);d.progress=0;batch=0;legacy=false;force=false;d.setChanged();
+        Arrays.fill(locks,ItemStack.EMPTY);d.progress=0;scanCredit=0;batch=0;legacy=false;force=false;d.setChanged();
     }
     void finish(){
         deliveries++;done=!continuous;clear();d.status="本批已完成";
@@ -125,7 +141,8 @@ final class Production {
         if(!d.room(8,result)||d.getItem(8).getCount()+qty>result.getMaxStackSize()){d.status="主产物槽已满";return;}
         if(extra()!=null&&!d.room(7,R2.item(extra()))){d.status="副产物槽已满";return;}
         if(k.equals("anneal")&&!HollowGate.isAuthentic(w,d.getItem(1))){d.status="间隙物质缺少有效来源";return;}
-        if(d.energy<price()){d.status="缺能 · 保留进度";return;}
+        int debit=price();
+        if(d.energy<debit){d.status="缺能 · 保留进度";return;}
         if(k.equals("spectrum")&&!signal(w,true))return;
         if(k.equals("anneal")&&w.hasNeighborSignal(d.getBlockPos())&&red==1){
             if(!force){d.status="应力扰动 · 移除红石或强行退火";return;}
@@ -136,8 +153,17 @@ final class Production {
             batch=qty;
             for(int i=0;i<r.inputs().size();i++)locks[i]=d.getItem(i).copyWithCount(qty);
         }
-        d.status=scan?"扫描中":"运行";d.rate=-price();d.energy-=price();d.setChanged();
-        if(++d.progress<duration())return;
+        boolean resonating=surveying&&restored(0);
+        d.status=resonating?"谐振塔 · 扫描提速 25%":
+            k.equals("anneal")&&debit<r.price()?"退火工坊 · 节能 25%":surveying?"扫描中":"运行";
+        d.rate=-debit;d.energy-=debit;
+        // Credit only a running, paid scan tick with a valid beam. Bonus progress
+        // never repeats the completion transaction or issues a second reward.
+        int advance=1;
+        if(resonating&&++scanCredit==4){scanCredit=0;advance++;}
+        d.progress+=advance;
+        d.setChanged();
+        if(d.progress<duration())return;
         if(k.equals("anneal")&&!HollowGate.consume(w,d.getItem(1),UUID.randomUUID(),HollowGate.Use.ORBIT_HEART)){
             clear();d.status="凭证已使用";return;
         }
@@ -180,23 +206,60 @@ final class Production {
         }
         return false;
     }
+    static final int SHIELD_RADIUS=64;
+    static final int SHIELD_COST=2000;
+    private long nextTicket;
     void maintain(){
         if(!protect){d.status="保护已关";return;}
-        if(d.energy<2000){d.status="保护中断 · 需要 2 LE/t";return;}
-        d.energy-=2000;d.rate=-2000;d.status=d.energy>=1200000?"可入场 · 保护维持":"保护中 · 储备不足 30 秒";d.setChanged();
+        if(d.getLevel().dimension()!=HollowGate.KEY){d.status="仅折光空腔内提供保护 · 未扣维护费";return;}
+        if(d.energy<SHIELD_COST){d.status="保护中断 · 需要 2 LE/t";return;}
+        d.energy-=SHIELD_COST;d.rate=-SHIELD_COST;
+        d.status="共享保护 · 半径 "+SHIELD_RADIUS+" 格"+(d.energy<SHIELD_COST*600?" · 不足 30 秒":"");
+        d.setChanged();
     }
     // Renew a short-lived vanilla ticket only while someone needs the active field.
     private static final TicketType<BlockPos> FIELD=TicketType.create("void_aperture:field",BlockPos::compareTo,60);
     static void sustain(R2Device source){
-        if(source.getLevel() instanceof ServerLevel level){
+        if(source.getLevel() instanceof ServerLevel level&&level.dimension()==HollowGate.KEY
+                &&!source.isRemoved()&&source.line.ignited&&source.line.protect&&!source.line.paused
+                &&level.getGameTime()>=source.line.nextTicket){
+            // Multiple players sharing the same sphere should renew one ticket per second.
+            source.line.nextTicket=level.getGameTime()+20;
             level.resetEmptyTime();
             var pos=source.getBlockPos();
             level.getChunkSource().addRegionTicket(FIELD,new net.minecraft.world.level.ChunkPos(pos),2,pos);
         }
     }
     static R2Device protection(ServerLevel w){
-        return R2Device.ACTIVE.stream().filter(d->!d.isRemoved()&&d.formed&&d.line.protect&&!d.line.paused&&d.getLevel() instanceof ServerLevel l
-            &&l.getServer()==w.getServer()&&l.isLoaded(d.getBlockPos())&&l.isPositionEntityTicking(d.getBlockPos()))
-            .max(Comparator.comparingInt(d->d.energy)).orElse(null);
+        // Legacy machine-status query, never used to protect an individual player.
+        return R2Device.ACTIVE.stream().filter(d->d.getLevel() instanceof ServerLevel l
+            &&l.getServer()==w.getServer()&&eligible(l,d)).max(Comparator.comparingInt(d->d.energy)).orElse(null);
+    }
+    static R2Device protection(ServerLevel w,ServerPlayer player){
+        return player==null?protection(w):player.serverLevel()==w?nearestShield(player,0):null;
+    }
+    private static boolean eligible(ServerLevel level,R2Device d){
+        var pos=d.getBlockPos();
+        // A successful maintenance tick pays for the current interval even if it spent the last 2 LE.
+        return level.dimension()==HollowGate.KEY&&d.getLevel()==level&&!d.isRemoved()
+            &&d.shielding&&d.formed&&d.line.ignited&&d.line.protect&&!d.line.paused
+            &&level.isLoaded(pos)&&level.isPositionEntityTicking(pos)&&level.getBlockEntity(pos)==d
+            &&d.structure(level)&&d.line.redstoneOK(level);
+    }
+    // Positive margins are for boundary previews only. A query never adds a chunk ticket.
+    static R2Device nearestShield(ServerPlayer p,int margin){
+        var level=p.serverLevel();
+        if(level.dimension()!=HollowGate.KEY)return null;
+        double radius=SHIELD_RADIUS+(double)Math.max(0,margin),best=radius*radius;
+        R2Device selected=null;
+        for(var d:R2Device.ACTIVE){
+            if(d.getLevel()!=level)continue;
+            double distance=d.getBlockPos().distToCenterSqr(p.position());
+            if(distance>best||!eligible(level,d))continue;
+            if(distance==best&&selected!=null&&d.getBlockPos().compareTo(selected.getBlockPos())>=0)continue;
+            selected=d;
+            best=distance;
+        }
+        return selected;
     }
 }

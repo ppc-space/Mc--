@@ -50,6 +50,18 @@ final class PrismPlan {
         }
         return -1;
     }
+    static int looseRepair(PrismPlan plan,BitSet manual){
+        if(plan!=TRIO)return -1;
+        int slot=manual.nextSetBit(0);
+        return slot<plan.count()?slot:-1;
+    }
+    static int bindRepairs(PrismPlan plan,BitSet manual,java.util.function.IntPredicate install){
+        for(int slot=looseRepair(plan,manual);slot>=0;slot=looseRepair(plan,manual)){
+            if(!install.test(slot))return slot;
+            manual.clear(slot);
+        }
+        return -1;
+    }
     int count(){return slots.size();}
     Voxel get(int slot){return slots.get(slot);}
     private void put(int x,int y,int z,int skin){blocks.put(new Point(x,y,z),skin);}

@@ -136,7 +136,7 @@ public final class JadeMachines implements IWailaPlugin {
                 tip.add(Component.literal(state.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.LIT)
                     ?"已激活 · 右击进入折光空腔":"未激活 · 持研究笔记右击"));
             }else if(state.is(R2.BROKEN.get()))tip.add(Component.literal("右击返程 · 成功后消耗"));
-            else if(state.is(R2.CACHE.get()))tip.add(Component.literal("采集获得物质蓝图"));
+            else if(state.is(R2.CACHE.get()))tip.add(Component.literal("采集获得物质蓝图 · 手持右击查看图鉴"));
             else if(state.getBlock().getDescriptionId().equals("block.void_aperture.hollow_relic"))
                 tip.add(Component.literal("右击领奖 · 每人可领一次"));
             else if(state.getBlock().getDescriptionId().equals("block.void_aperture.hollow_exit"))
