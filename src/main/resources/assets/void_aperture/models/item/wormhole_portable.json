@@ -1,6 +1,4 @@
 {
-  "parent": "minecraft:item/generated",
-  "textures": {
-    "layer0": "void_aperture:item/wormhole_portable"
-  }
+  "parent":"void_aperture:item/aperture_frame",
+  "textures":{"face":"void_aperture:item/wormhole_portable"}
 }

@@ -27,7 +27,7 @@ final class FieldCrystal extends Device {
     }
     static final EnumProperty<Mode> MODE=EnumProperty.create("mode",Mode.class);
     FieldCrystal(){
-        super(2);
+        super(1);
         registerDefaultState(defaultBlockState().setValue(MODE,Mode.UNLINKED));
     }
     @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b){b.add(MODE);}
@@ -51,17 +51,17 @@ final class FieldCrystal extends Device {
     }
     static List<BlockPos> ranges(Node station){
         if(station.crystals.isEmpty()||!online(station))return List.of();
-        return station.crystals.stream().filter(pos->station.valid(pos,2)).toList();
+        return station.crystals.stream().filter(pos->station.valid(pos,1)).toList();
     }
     // Rebuild the reverse index for legacy saves. A crystal may serve several stations.
     static void remember(Node station,BlockPos at){
-        if(station.valid(at,2)){
+        if(station.valid(at,1)){
             var crystal=(Node)station.getLevel().getBlockEntity(at);
             if(crystal.parents.add(station.getBlockPos())){crystal.setChanged();refresh(crystal);}
         }
     }
     static void forget(Node station,BlockPos at){
-        if(station.valid(at,2)){
+        if(station.valid(at,1)){
             var crystal=(Node)station.getLevel().getBlockEntity(at);
             if(crystal.parents.remove(station.getBlockPos())){crystal.setChanged();refresh(crystal);}
         }
@@ -79,7 +79,7 @@ final class FieldCrystal extends Device {
         }
         Mode mode=Mode.of(!crystal.parents.isEmpty(),powered);
         var state=crystal.getBlockState();
-        if(state.is(DEVICES[2])&&state.getValue(MODE)!=mode)
+        if(state.is(DEVICES[1])&&state.getValue(MODE)!=mode)
             w.setBlock(here,state.setValue(MODE,mode),Block.UPDATE_CLIENTS);
         return mode;
     }
@@ -111,7 +111,7 @@ final class FieldCrystal extends Device {
         DeviceOptions.open(p,at,"能量水晶",info,id->{
             if(w.hasChunkAt(pos)&&w.getBlockEntity(pos)==station&&w.getBlockEntity(at)==crystal
                 &&crystal.allowed(p)&&station.allowed(p)&&station.crystals.contains(at)==bound)
-                station.bind(p,at,2);
+                station.bindCrystal(p,at);
         },bound?"解除与所选站的链接":"链接所选折跃站");
     }
 }

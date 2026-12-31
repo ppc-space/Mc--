@@ -1,5 +1,7 @@
 package dev.voidaperture.orbitprint;
 
+import dev.voidaperture.FoldEnergy;
+import net.minecraft.server.level.ServerLevel;
 import java.util.*;
 import net.minecraft.core.*;
 import net.minecraft.nbt.*;
@@ -23,11 +25,15 @@ import net.minecraftforge.registries.*;
 /** Shared selection and projection. Survival commits are handled by WarpSurvival. */
 @Mod.EventBusSubscriber(modid=OrbitPrint.ID,bus=Mod.EventBusSubscriber.Bus.MOD)
 public final class WarpPreview {
-    static final String[] IDS={"warp_station_prism","link_station","field_crystal"};
-    static final String[] NAMES={"折跃站 · 虚空棱镜","链接站","能量水晶"};
+    static final String[] IDS={"warp_station_prism","field_crystal"};
+    static final String[] NAMES={"折跃站 · 虚空棱镜","能量水晶"};
     static final Device[] DEVICES=new Device[IDS.length];
     static BlockEntityType<Node> type;
     static final String SELECT="void_aperture:warp_preview";
+    public static FoldEnergy.StationBuffer powerAt(ServerLevel w,BlockPos pos){
+        if(!w.getServer().isSameThread()||!w.hasChunkAt(pos)||!w.getBlockState(pos).is(DEVICES[0]))return null;
+        return w.getBlockEntity(pos) instanceof Node n&&!n.isRemoved()?n.power:null;
+    }
     @SubscribeEvent public static void register(RegisterEvent event){
         WarpPart.register(event);
         event.register(ForgeRegistries.Keys.MENU_TYPES,OrbitPrint.id("warp_prism_supply"),
@@ -35,13 +41,14 @@ public final class WarpPreview {
         for(int i=0;i<IDS.length;i++){
             final int id=i;
             var key=OrbitPrint.id(IDS[i]);
-            event.register(ForgeRegistries.Keys.BLOCKS,key,()->DEVICES[id]=id==2?new FieldCrystal():new Device(id));
+            event.register(ForgeRegistries.Keys.BLOCKS,key,()->DEVICES[id]=id==1?new FieldCrystal():new Device(id));
             event.register(ForgeRegistries.Keys.ITEMS,key,()->new BlockItem(DEVICES[id],new Item.Properties()){
                 @Override public void appendHoverText(ItemStack stack,Level world,List<Component> lines,TooltipFlag flag){
                     lines.add(Component.literal(switch(id){
                         case 0->"虚空棱镜 · 5×6×5 · 潜行空手右击升阶";
-                        case 1->"右击选择机型和交料 · 潜行空手右击绑定";
                         default->"底座灯带表示链接 · 晶体升起表示激活";}));
+                    if(id==0)lines.add(Component.literal("箱子 → 经洞 → 折跃站核心 · 按当前工单取料"));
+                    if(id==0)lines.add(Component.literal("发电机 → 经洞 → 折跃站核心 · 可存 4800 折能"));
                 }
             });
         }
@@ -57,7 +64,7 @@ public final class WarpPreview {
     static void say(Player p,String msg){p.displayClientMessage(Component.literal("折跃 · "+msg),false);}
     static class Device extends Block implements EntityBlock {
         final int id;
-        Device(int id){super(Properties.of().strength(2,1200).noOcclusion().lightLevel(s->id==2?s.getValue(FieldCrystal.MODE).light:10)
+        Device(int id){super(Properties.of().strength(2,1200).noOcclusion().lightLevel(s->id==1?s.getValue(FieldCrystal.MODE).light:10)
                 .pushReaction(PushReaction.BLOCK));this.id=id;}
         @Override public BlockEntity newBlockEntity(BlockPos pos,BlockState state){return new Node(pos,state);}
         @Override public void setPlacedBy(Level w,BlockPos at,BlockState s,LivingEntity who,ItemStack item){
@@ -70,30 +77,24 @@ public final class WarpPreview {
             }
         }
         @Override public InteractionResult use(BlockState s,Level w,BlockPos at,Player who,InteractionHand hand,BlockHitResult hit){
-            if(hand!=InteractionHand.MAIN_HAND||!who.getMainHandItem().isEmpty()&&(who.isShiftKeyDown()||id==2))return InteractionResult.PASS;
+            if(hand!=InteractionHand.MAIN_HAND||!who.getMainHandItem().isEmpty()&&(who.isShiftKeyDown()||id==1))return InteractionResult.PASS;
             if(who instanceof ServerPlayer p&&w.getBlockEntity(at) instanceof Node n){
                 if(!n.allowed(p)||!p.isCreative()&&!WarpSurvival.survival(p)){say(p,"当前无法操作此设备。");return InteractionResult.FAIL;}
-                if(id==1&&!p.isShiftKeyDown()){
-                    WarpMenu.open(p,n);return InteractionResult.CONSUME;
-                }
                 if(id==0){
                     var key=new CompoundTag();key.putString("Dim",w.dimension().location().toString());key.putLong("Pos",at.asLong());
                     p.getPersistentData().put(SELECT,key);
                     WarpPart.align(p.serverLevel(),n,p);
                     if(n.stage==Stage.AIM&&p.getUUID().equals(n.operator))n.clearTarget();
-                    if(!n.busy()&&n.stage!=Stage.AIM&&n.stage!=Stage.STILL&&n.follow())n.clearTarget();
                     n.sync();WarpMenu.open(p,n);
                 }else{
                     var key=p.getPersistentData().getCompound(SELECT);BlockPos pos=BlockPos.of(key.getLong("Pos"));
                     if(!key.getString("Dim").equals(w.dimension().location().toString())||!pos.closerThan(at,257)
                             ||!w.hasChunkAt(pos)||!(w.getBlockEntity(pos) instanceof Node master)
                             ||!master.station()||!master.allowed(p)){
-                        if(id==2)FieldCrystal.panel(p,n,null);
-                        else say(p,"请先空手右击附近的折跃站。");
+                        FieldCrystal.panel(p,n,null);
                         return InteractionResult.CONSUME;
                     }
-                    if(id==1)master.bind(p,at,id);
-                    else FieldCrystal.panel(p,n,master);
+                    FieldCrystal.panel(p,n,master);
                 }
             }
             return InteractionResult.sidedSuccess(w.isClientSide);
@@ -102,20 +103,22 @@ public final class WarpPreview {
             if(!w.isClientSide&&!next.is(this)&&w.getBlockEntity(at) instanceof Node node){
                 if(id==0)StationLift.removed(node);
                 if(id==0)for(var pos:node.crystals)FieldCrystal.forget(node,pos);
-                if(id==2)FieldCrystal.removed(node);
+                if(id==1)FieldCrystal.removed(node);
             }
             super.onRemove(state,w,at,next,moving);
         }
         @Override public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level l,BlockState s,BlockEntityType<T> t){
-            if(id==1||l.isClientSide||t!=type)return null;
-            if(id==2)return (w,pos,state,be)->{
+            if(l.isClientSide||t!=type)return null;
+            if(id==1)return (w,pos,state,be)->{
                 if((w.getGameTime()+pos.asLong())%10==0)FieldCrystal.refresh((Node)be);
             };
             return (w,pos,state,be)->((Node)be).step();
         }
     }
+    enum OrderFeed { NONE, AUTO, PAUSED }
     enum Stage { OFF, PLAN, IN, STILL, OUT, AIM, PROJECT }
     static final class Node extends BlockEntity {
+        final FoldEnergy.StationBuffer power=new FoldEnergy.StationBuffer(this);
         UUID owner,operator;
         boolean rangeVisible;
         StationLift.Job lift;
@@ -130,15 +133,9 @@ public final class WarpPreview {
         BlockPos target;
         void clearTarget(){operator=null;stage=Stage.OFF;target=null;outside.clear();}
         WarpKind kind=WarpKind.WAREHOUSE;
-        boolean follow(){
-            if(level.dimension()==dev.voidaperture.hollow.HollowGate.KEY)return false;
-            if(!valid(link,1)||!(level.getBlockEntity(link) instanceof Node store)
-                ||kind==store.kind&&slot==store.slot)return false;
-            kind=store.kind;slot=store.slot;return true;
-        }
+        OrderFeed feed=OrderFeed.NONE;
         long started;
         Stage stage=Stage.OFF;
-        BlockPos link;
         WarpBook.Entry pending;
         // A creative build has no ledger entry. Never restore creative authority from NBT.
         UUID creativeBuilder;
@@ -167,23 +164,16 @@ public final class WarpPreview {
             return pos!=null&&level.hasChunkAt(pos)&&level.getBlockState(pos).is(DEVICES[id])
                 &&level.getBlockEntity(pos) instanceof Node;
         }
-        void bind(Player p,BlockPos at,int id){
+        void bindCrystal(Player p,BlockPos at){
             if(busy()||stage==Stage.AIM){say(p,"正在选址或施工，请稍后再试。");return;}
-            if(id==1){
-                if(at.distSqr(worldPosition)>256*256){say(p,"链接站超过 256 格。");return;}
-                link=at.equals(link)?null:at;
-                if(link!=null&&stage==Stage.PLAN&&target!=null&&level.getBlockEntity(link) instanceof Node store){
-                    store.kind=kind;store.slot=slot;store.sync();
-                }else if(follow())clearTarget();
-                say(p,link==null?"已解除链接。":p.isCreative()?"链接站已配对，创造模式可直接建造。":"已配对 · 普通右击链接站交料，折能由相邻蓄能设备提供。");
-            }else if(crystals.remove(at)){
+            if(crystals.remove(at)){
                 FieldCrystal.forget(this,at);say(p,"已解除水晶链接。");
             }
             else{
                 if(!WarpField.socket(at.getX()-worldPosition.getX(),at.getY()-worldPosition.getY(),at.getZ()-worldPosition.getZ())){
                     say(p,"水晶需在水平距离 24 至 32 格、高差 8 格以内。");return;
                 }
-                crystals.removeIf(pos->level.hasChunkAt(pos)&&!valid(pos,2));
+                crystals.removeIf(pos->level.hasChunkAt(pos)&&!valid(pos,1));
                 if(crystals.size()>=4){say(p,"最多四颗，再次右击一颗已绑定水晶可解绑。");return;}
                 crystals.add(at);FieldCrystal.remember(this,at);
                 say(p,FieldCrystal.online(this)?"水晶已链接并激活，扩展半径 24 格。":"水晶已链接，组装或补齐当前等级后自动激活。");
@@ -222,7 +212,6 @@ public final class WarpPreview {
                 else clearTarget();
                 sync();
             }else if(stage==Stage.PLAN&&now%20==0){
-                if(follow()){clearTarget();sync();return;}
                 if(crystals.isEmpty())return;
                 var old=(BitSet)outside.clone();coverage();if(!outside.equals(old))sync();
             }
@@ -249,12 +238,15 @@ public final class WarpPreview {
             // Never resume an unpaid animation or turn it into a creative display on reload.
             if(stage==Stage.AIM)t.putInt("Stage",Stage.OFF.ordinal());
             if(stage==Stage.IN)t.putInt("Stage",Stage.PLAN.ordinal());
+            if(station())power.save(t);
             if(owner!=null)t.putUUID("Owner",owner);
             if(!parents.isEmpty())t.putLongArray("CrystalStations",parents.stream().mapToLong(BlockPos::asLong).toArray());
-            if(link!=null)t.putLong("Link",link.asLong());t.putLongArray("Crystals",crystals.stream().mapToLong(BlockPos::asLong).toArray());
+            if(station())t.putString("OrderFeed",feed.name());
+            t.putLongArray("Crystals",crystals.stream().mapToLong(BlockPos::asLong).toArray());
         }
         @Override public void load(CompoundTag t){
             super.load(t);
+            if(station())power.load(t);
             kind=WarpKind.read(t.getString("WarpKind"));
             slot=Math.max(0,Math.min(WarpBook.MAX_SLOT,t.getInt("Slot")));
             rank=Math.max(0,Math.min(5,t.getInt("Rank")));
@@ -266,7 +258,8 @@ public final class WarpPreview {
             visualTier=-1;lift=StationLift.read(t,plan());
             rangeVisible=t.getBoolean("ShowRange");
             operator=t.hasUUID("AimOwner")&&stage==Stage.AIM?t.getUUID("AimOwner"):null;
-            owner=t.hasUUID("Owner")?t.getUUID("Owner"):null;link=t.contains("Link")?BlockPos.of(t.getLong("Link")):null;
+            owner=t.hasUUID("Owner")?t.getUUID("Owner"):null;
+            feed=switch(t.getString("OrderFeed")){case "AUTO"->OrderFeed.AUTO;case "PAUSED"->OrderFeed.PAUSED;default->OrderFeed.NONE;};
             parents.clear();
             for(long packed:t.getLongArray("CrystalStations")){
                 var at=BlockPos.of(packed);

@@ -56,7 +56,7 @@ final class WarpUpgrade {
         for(int i=0;i<plan.size();i++){
             var c=plan.get(i);BlockPos pos=n.getBlockPos().offset(c.x,c.y,c.z);
             if(w.hasChunkAt(pos)&&w.getWorldBorder().isWithinBounds(pos)&&w.mayInteract(p,pos)
-                &&!ProjectionClaims.blocked(w,pos)&&c.matches(w.getBlockState(pos)))mask|=1L<<i;
+                &&!ProjectionClaims.blockedForStationPart(w,pos,n.getBlockPos())&&c.matches(w.getBlockState(pos)))mask|=1L<<i;
         }
         return mask;
     }

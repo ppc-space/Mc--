@@ -225,9 +225,20 @@ tasks.withType(JavaCompile).configureEach {
 // V0: offline checks, no client, world, external test framework or game server.
 sourceSets {
     checks {
+        java.srcDir 'qa/aperture'
         compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
     }
 }
+tasks.register('verifyApertureModels', JavaExec) {
+    dependsOn checksClasses
+    classpath = sourceSets.checks.output + sourceSets.checks.compileClasspath
+    mainClass = 'dev.voidaperture.ApertureProof'
+    args '--check'
+    systemProperty 'java.awt.headless', 'true'
+    javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(17) }
+}
+tasks.named('check') { dependsOn 'verifyApertureModels' }
+
 tasks.register('verifyV0', JavaExec) {
     dependsOn checksClasses
     classpath = sourceSets.checks.output + sourceSets.checks.compileClasspath

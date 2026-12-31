@@ -3,8 +3,6 @@ package dev.voidaperture;
 import com.mojang.blaze3d.vertex.*;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.*;
-import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.*;
 import net.minecraftforge.api.distmarker.Dist;
@@ -15,10 +13,7 @@ import net.minecraftforge.fml.common.Mod;
 
 @Mod.EventBusSubscriber(modid = VoidAperture.ID, value = Dist.CLIENT)
 public final class Overlay {
-    private static final String[] MAP = {"anchor_idle", "anchor_linked", "anchor_paused", "anchor_broken"};
     private static final double[] SAMPLES = {0, -.92, .92};
-    private static final ResourceLocation POWER_ICON=ResourceLocation.fromNamespaceAndPath(VoidAperture.ID,"textures/item/fold_energy_cell.png");
-    private static final ResourceLocation FEED_ICON=ResourceLocation.fromNamespaceAndPath("minecraft","textures/item/hopper.png");
     private static final MultiBufferSource.BufferSource BUFFERS = MultiBufferSource.immediate(new BufferBuilder(2048));
     private static Visuals.Snapshot current;
     static void receive(Visuals.Snapshot packet) { current = packet; }
@@ -63,30 +58,13 @@ public final class Overlay {
             Vec3 up = n.y == 0 ? new Vec3(0, 1, 0) : new Vec3(0, 0, -n.y);
             Vec3 right = up.cross(n).scale(chest?.4375:.5);
             up = up.scale(natural ? 1 : chest?.4375:.5);
-            AABB bounds = new AABB(center.subtract(right).subtract(up), center.add(right).add(up)).inflate(.005);
+            AABB bounds = new AABB(center.subtract(right).subtract(up), center.add(right).add(up)).expandTowards(n.scale(natural?0:.16)).inflate(.005);
             if (!e.getFrustum().isVisible(natural ? bounds.inflate(.65) : bounds) || !visible(mc, camera, center, right, up)) continue;
             if (natural) {
                 PixelFxRenderer.drawNatural(mc,e,s,center.subtract(camera),back);
                 continue;
             }
-            var texture = ResourceLocation.fromNamespaceAndPath(VoidAperture.ID, "textures/aperture/" + MAP[d.base()-1] + ".png");
-            var buf = BUFFERS.getBuffer(RenderType.entityTranslucentCull(texture));
-            var pose = e.getPoseStack().last();
-            Vec3 c = center.subtract(camera);
-            vertex(buf, pose, c.subtract(right).subtract(up), n, 0, 1);
-            vertex(buf, pose, c.add(right).subtract(up), n, 1, 1);
-            vertex(buf, pose, c.add(right).add(up), n, 1, 0);
-            vertex(buf, pose, c.subtract(right).add(up), n, 0, 0);
-            if(d.style()>=9){
-                var icon=BUFFERS.getBuffer(RenderType.entityCutoutNoCull(d.style()>12?POWER_ICON:FEED_ICON));
-                var mark=c.add(n.scale(.005));
-                var dx=right.scale(.36);
-                var dy=up.scale(.36);
-                vertex(icon,pose,mark.subtract(dx).subtract(dy),n,0,1);
-                vertex(icon,pose,mark.add(dx).subtract(dy),n,1,1);
-                vertex(icon,pose,mark.add(dx).add(dy),n,1,0);
-                vertex(icon,pose,mark.subtract(dx).add(dy),n,0,0);
-            }
+            ApertureRenderer.draw(BUFFERS,e.getPoseStack().last(),d,center.subtract(camera),right,up,n);
         }
         BUFFERS.endBatch();
         if(!current.gates().isEmpty())PixelFxRenderer.draw(mc.level,e,current.gates());
@@ -99,12 +77,5 @@ public final class Overlay {
             if (mc.level.clip(ray).getType() == HitResult.Type.MISS) return true;
         }
         return false;
-    }
-
-    private static void vertex(VertexConsumer v, PoseStack.Pose pose, Vec3 pos, Vec3 normal, float u, float t) {
-        v.vertex(pose.pose(), (float) pos.x, (float) pos.y, (float) pos.z)
-                .color(255, 255, 255, 255).uv(u, t).overlayCoords(OverlayTexture.NO_OVERLAY)
-                .uv2(LightTexture.FULL_BRIGHT)
-                .normal(pose.normal(), (float) normal.x, (float) normal.y, (float) normal.z).endVertex();
     }
 }

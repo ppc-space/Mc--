@@ -46,6 +46,23 @@ final class AnchorMenu extends AbstractContainerMenu {
     boolean source() { return (actions.get() & 8) != 0; }
     SupplyMode mode() { return SupplyMode.values()[(actions.get()>>4)&3]; }
     int recent() { return flow.get(); }
+    boolean powerFlow(){return (actions.get()&64)!=0;}
+    int stationPower(){return route.get(3)-1;}
+    boolean stationSupply(){return route.get(3)==-1;}
+    private int stationReading(){
+        if(!anchor.mode.freight()||anchor.channel>2||anchor.natural()||anchor.worm())return 0;
+        var peer=FactoryLink.lookup(level,anchor);
+        if(peer==null||!peer.anchor().wall.loaded(peer.world()))return 0;
+        var local=new FactoryLink.End(level,anchor);
+        var station=(anchor.source?peer:local).station();
+        if(station==null)return 0;
+        var from=anchor.source?local:peer;
+        var block=from.world().getBlockEntity(from.anchor().wall.pos());
+        if(block instanceof net.minecraft.world.level.block.entity.ChestBlockEntity
+            ||block instanceof net.minecraft.world.level.block.entity.BarrelBlockEntity
+            ||block instanceof R2Device d&&FactoryIO.storage(d))return -1;
+        return anchor.mode==SupplyMode.BUFFER&&FactoryLink.stationSource(from,false)?station.amount()+1:0;
+    }
     boolean acceptsItems(){return linked()&&(mode().freight()||mode()==SupplyMode.FEED&&source());}
     MachineLink.Status detail(){return MachineLink.Status.values()[detail.get()];}
     MachineLink.Status blocked(SupplyMode mode){
@@ -55,10 +72,10 @@ final class AnchorMenu extends AbstractContainerMenu {
         if (level == null) return;
         var data = ApertureManager.get(level);
         route.set(0,anchor.channel);route.set(1,anchor.source?1:0);
-        route.set(2,anchor.paused?1:0);route.set(3,anchor.lastTransfer);
-        state.set(Controls.state(level, data, anchor));
+        route.set(2,anchor.paused?1:0);route.set(3,stationReading());
+        state.set(Visuals.visualState(level, data, anchor));
         actions.set(1 | (anchor.paused ? 2 : 0) | (data.peer(anchor) != null ? 4 : 0)
-                | (anchor.source?8:0) | anchor.mode.ordinal()<<4);
+                | (anchor.source?8:0) | anchor.mode.ordinal()<<4 | (anchor.powerFlow?64:0));
         flow.set(MachineLink.recent(anchor,level.getGameTime()));
         var other=data.peer(anchor);
         var status=MachineLink.Status.OK;

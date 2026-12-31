@@ -127,6 +127,32 @@ public final class FoldEnergy {
         var bank = source(level,target,owner,1);
         return bank == null ? 0 : bank.balance.amount();
     }
+
+    /** Station-local fold units. A deployment may draw its shortfall from one adjacent bank. */
+    public static final class StationBuffer {
+        public static final int CAPACITY=4800;
+        private final FoldEnergyBalance balance=new FoldEnergyBalance(CAPACITY);
+        private final BlockEntity station;
+        public StationBuffer(BlockEntity station){this.station=station;}
+        public int amount(){return balance.amount();}
+        public void load(CompoundTag tag){
+            int stored=tag.getInt("StationFold");
+            balance.restore(stored>=0&&stored<=CAPACITY?stored:0);
+        }
+        public void save(CompoundTag tag){tag.putInt("StationFold",amount());}
+        int accept(int offered){
+            if(station.isRemoved())return 0;
+            int accepted=balance.accept(offered);
+            if(accepted>0)station.setChanged();
+            return accepted;
+        }
+        public boolean pay(ServerLevel w,UUID actor,int cost,BooleanSupplier build){
+            if(station.isRemoved()||station.getLevel()!=w||cost<=0||!w.getServer().isSameThread())return false;
+            boolean paid=commit(()->balance.payWithBackup(cost,(rest,work)->payBank(w,station.getBlockPos(),actor,rest,work),build));
+            if(paid)station.setChanged();
+            return paid;
+        }
+    }
     static int deposit(ServerLevel world,BlockPos generator,UUID owner,int offered,int faces){
         if(faces==0||offered<=0||!FoldWorldProfile.industry(world)||!validConsumer(world,generator,owner))return 0;
         int sent=0;
@@ -151,14 +177,19 @@ public final class FoldEnergy {
         return sent;
     }
     public static boolean tryWork(ServerLevel level, BlockPos target, UUID owner, int cost, BooleanSupplier work) {
-        if (cost <= 0 || COMMITTING.get() != null) return false;
+        return cost>0&&commit(()->payBank(level,target,owner,cost,work));
+    }
+    private static boolean payBank(ServerLevel level,BlockPos target,UUID owner,int cost,BooleanSupplier work){
         var bank = source(level,target,owner,cost);
-        if (bank == null) return false;
+        if(bank==null||!bank.balance.payFor(cost,work))return false;
+        bank.setChanged();
+        return true;
+    }
+    private static boolean commit(BooleanSupplier payment){
+        if(COMMITTING.get()!=null)return false;
         COMMITTING.set(true);
         try {
-            if (!bank.balance.payFor(cost,work)) return false;
-            bank.setChanged();
-            return true;
+            return payment.getAsBoolean();
         } finally {
             COMMITTING.remove();
         }

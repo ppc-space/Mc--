@@ -29,6 +29,7 @@ final class Anchor {
     int lastTransfer; // Live HUD sample, resets on reload/relink.
     SupplyMode mode = SupplyMode.BUFFER;
     long lastDelivery = Long.MIN_VALUE;
+    boolean powerFlow;
     int delivered;
 
     private Anchor(UUID id, UUID owner, Surface wall, String host, String upper, Rules.Roll roll) {

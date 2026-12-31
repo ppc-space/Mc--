@@ -6,7 +6,6 @@ import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.inventory.ClickType;
@@ -20,8 +19,6 @@ final class WormScreen extends AbstractContainerScreen<WormMenu> {
     private static final int EDGE = ConsolePalette.EDGE, PANEL = ConsolePalette.CARD, METAL = ConsolePalette.HEADER,
             STEEL = ConsolePalette.MUTED, BEVEL = ConsolePalette.LINE, TEXT = ConsolePalette.TEXT, ACCENT = ConsolePalette.ACCENT,
             MILD = ConsolePalette.MUTED, MINT = ConsolePalette.CYAN, BLUE = ConsolePalette.BLUE, ALERT = ConsolePalette.ALERT;
-    private static final ResourceLocation ICON = ResourceLocation.fromNamespaceAndPath(
-            VoidAperture.ID, "textures/aperture/anchor_idle.png");
     private static final int[] BX = {9,184,184,242,242,92,184,242,184,9,35,9,92,184};
     private static final int[] BY = {191,67,139,67,139,191,164,164,191,89,89,211,211,211};
     private static final int[] BW = {79,54,54,54,54,79,54,54,112,22,22,79,79,112};
@@ -138,7 +135,8 @@ final class WormScreen extends AbstractContainerScreen<WormMenu> {
         g.fill(x + 4, y + 4, x + WIDTH - 4, y + HEIGHT - 4, METAL);
         g.fill(x + 1, y + 19, x + 4, y + 25, ACCENT);
         g.fill(x + WIDTH - 4, y + 19, x + WIDTH - 1, y + 25, ACCENT);
-        g.blit(ICON, x + 9, y + 6, 0, 0, 16, 16, 16, 16);
+        ApertureRenderer.endpointIcon(g, x + 9, y + 6, true, menu.has(CONNECTED),
+                menu.has(INTENT) || menu.has(CONNECTED) && (!menu.has(READY) || menu.has(ITEM_STOP | FLUID_STOP)));
         inset(g, x + 8, y + 22, 292, 16);
         inset(g, x + 179, y + 40, 122, 49);
         inset(g, x + 179, y + 94, 122, 67);

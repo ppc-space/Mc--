@@ -76,6 +76,7 @@ final class MachineLink {
     }
     static int record(ServerLevel level,Anchor a,Anchor b,int amount){
         if(amount>0){
+            a.powerFlow=b.powerFlow=a.mode==SupplyMode.POWER;
             a.lastDelivery=b.lastDelivery=level.getGameTime();
             a.delivered=b.delivered=amount;
         }
@@ -87,7 +88,13 @@ final class MachineLink {
     // Called inside the generator's one shared emission budget, only for enabled output faces.
     static int emit(ServerLevel level,ApertureManager data,BlockPos pos,Direction face,UUID owner,int offered){
         var a=data.at(new Surface(pos,face));
-        if(a==null||a.mode!=SupplyMode.POWER||a.owner==null)return 0;
+        if(a==null||a.owner==null)return 0;
+        if(a.mode==SupplyMode.BUFFER){
+            if(a.worm()||!a.source||a.paused||!a.owner.equals(owner)||!data.ready(level,a))return 0;
+            var target=FactoryLink.other(level,a);
+            return target==null?0:FactoryLink.charge(level,a,target,offered);
+        }
+        if(a.mode!=SupplyMode.POWER)return 0;
         var b=destination(level,data,a);
         return b==null?0:deliver(level,a,b,null,offered);
     }

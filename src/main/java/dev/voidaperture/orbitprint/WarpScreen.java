@@ -21,7 +21,7 @@ public final class WarpScreen extends AbstractContainerScreen<WarpMenu> {
         EDGE=0xff2e3350,CYAN=0xff22d3ee,VIOLET=0xffa78bfa,PINK=0xfff472b6,TEXT=0xffedeaff,MUTE=0xffa29fbd;
     private static final String[] STATES={"备料中","可折跃","已部署","已封存","折跃中","已冻结"};
     private static final String[] PHASES={"待机","已锁定","建造中","驻留","退出","瞄准","投影中"};
-    private static final String[] NOTICES={"普通材料可分批提交","已提交","无可交材料","背包已满","需工业模式","已撤回"};
+    private static final String[] NOTICES={"按缺口取料","已提交","无可交材料","背包已满","需工业模式","已退料并暂停"};
     private static final String[] FACES={"北","东","南","西"};
     private record Hit(int x,int y,int w,int h,Runnable action){
         boolean has(double a,double b){return a>=x&&b>=y&&a<x+w&&b<y+h;}
@@ -29,7 +29,7 @@ public final class WarpScreen extends AbstractContainerScreen<WarpMenu> {
     private final ArrayList<Hit> hits=new ArrayList<>();
     private int mx,my,page,selection=-1,rank;
     private long mask;
-    private boolean station,creative,busy,catalog;
+    private boolean creative,busy,catalog;
     private String tip;
     private WarpDiagram diagram;
     WarpScreen(WarpMenu menu,Inventory inv,Component title){super(menu,inv,title);imageWidth=320;imageHeight=236;}
@@ -109,7 +109,7 @@ public final class WarpScreen extends AbstractContainerScreen<WarpMenu> {
     @Override protected void renderLabels(GuiGraphics g,int x,int y){}
     @Override protected void renderBg(GuiGraphics g,float t,int x,int y){
         hits.clear();tip=null;mx=x-leftPos;my=y-topPos;
-        page=v(PAGE);station=v(UPGRADE)!=0;creative=v(PREVIEW)!=0;
+        page=v(PAGE);creative=v(PREVIEW)!=0;
         if(page!=0){selection=-1;catalog=false;}
         mask=v(LOW)|((long)v(HIGH)<<12);
         for(int i=0;i<3;i++)mask|=(long)v(EXT+i)<<(24+i*12);
@@ -119,24 +119,25 @@ public final class WarpScreen extends AbstractContainerScreen<WarpMenu> {
         g.pose().pushPose();g.pose().translate(leftPos,topPos,0);
         panel(g,0,0,320,236,LINE,BG);
         g.fill(7,0,59,2,CYAN);g.fill(61,0,76,2,VIOLET);
-        text(g,station?"折跃站":"链接站",8,7,38,TEXT);
+        text(g,"折跃站",8,7,38,TEXT);
         panel(g,48,4,46,15,0xff704ec3,0xff291d44);
-        text(g,"RANK "+(station?v(RANK):"-"),52,7,38,VIOLET);
+        text(g,"RANK "+v(RANK),52,7,38,VIOLET);
         text(g,"STATE  "+STATES[v(STATE)],101,7,78,TEXT);
         text(g,"PHASE  "+PHASES[v(PHASE)],181,7,75,MUTE);
-        boolean linked=station?v(LINK)>0:v(PAIR)==2;
-        text(g,linked?"LINK  ON":"LINK  OFF",260,7,54,linked?CYAN:PINK);
-        text(g,"折能  "+v(POWER)+" / 4800",8,22,121,MUTE);
+        text(g,"工单 #"+(v(SLOT)+1),260,7,54,CYAN);
+        text(g,"可用折能 "+v(POWER)+" / 4800",8,22,121,MUTE);
+        if(mx>=8&&mx<314&&my>=20&&my<33)
+            tip="站内 "+v(STORED)+" / 4800 · 发电机经洞直充，差额由折跃站旁蓄能设备补足";
         g.fill(134,24,313,29,SLOT_BG);
         int power=179*v(POWER)/4800;
         for(int i=0;i<power;i++){
             float p=i/178f;
             g.fill(134+i,24,135+i,29,0xff000000|((int)(139-105*p)<<16)|((int)(92+119*p)<<8)|(int)(246-8*p));
         }
-        String[] labels={station?"选址与瞄准":"机型选择","工单与部署","站点升阶施工"};
+        String[] labels={"选址与瞄准","工单与部署","站点升阶施工"};
         for(int i=0;i<3;i++){
             int yy=36+i*39;
-            Runnable act=switch(i){case 0->()->send(10);case 1->busy?null:this::order;default->station?()->send(11):null;};
+            Runnable act=switch(i){case 0->()->send(10);case 1->busy?null:this::order;default->()->send(11);};
             Hit hit=new Hit(6,yy,60,36,page==i?null:act);hits.add(hit);
             boolean hot=act!=null&&hit.has(mx,my);
             panel(g,6,yy,60,36,hot?CYAN:page==i?VIOLET:LINE,page==i?0xff2b2050:CARD);
@@ -181,30 +182,23 @@ public final class WarpScreen extends AbstractContainerScreen<WarpMenu> {
         button(g,88,115,84,"目录 "+k.title,VIOLET,busy?null:()->catalog=true);
         button(g,173,115,17,">",VIOLET,busy?null:()->selection=(k.ordinal()+1)%count);
         if(mx>=70&&mx<190&&my>=115&&my<132)tip="机型 "+(k.ordinal()+1)+" / "+count+" · 滚轮切换，点击展开目录";
-        button(g,70,134,120,"朝向  "+FACES[v(HEADING)],CYAN,station&&!busy?()->send(8):null);
+        button(g,70,134,120,"朝向  "+FACES[v(HEADING)],CYAN,!busy?()->send(8):null);
         panel(g,194,36,120,76,LINE,CARD);
-        if(station){
-            text(g,"TX   目标坐标",200,42,108,CYAN);
-            text(g,v(PHASE)==0?"尚未锁定":coords(TX),200,55,109,TEXT);
-            text(g,"SX   站点坐标",200,73,108,VIOLET);
-            text(g,coords(SX),200,86,109,TEXT);
-            text(g,local(k)?"本地施工 · 临时信标":k.hollowOnly()?"仅限折光空腔":"需 "+k.tier()+" 阶  /  "+k.cost+" 折能",200,99,108,MUTE);
-            button(g,194,115,120,"自由选址",VIOLET,!busy&&(local(k)||!k.hollowOnly()&&(creative||rank>0))?()->{order();send(17);}:null);
-        }else{
-            text(g,"LINK   配对",200,43,106,CYAN);
-            text(g,switch(v(PAIR)){case 1->"可绑定";case 2->"已绑定";case 3->"站点忙碌";default->"请先右击折跃站";},200,61,108,TEXT);
-            text(g,local(k)?"折跃站本地施工":k.hollowOnly()?"仅限折光空腔":k.blocks+" 格  /  "+k.cost+" 折能",200,88,108,MUTE);
-            button(g,194,115,120,"绑定折跃站",VIOLET,v(PAIR)==1?()->send(19):null);
-        }
+        text(g,"TX   目标坐标",200,42,108,CYAN);
+        text(g,v(PHASE)==0?"尚未锁定":coords(TX),200,55,109,TEXT);
+        text(g,"SX   站点坐标",200,73,108,VIOLET);
+        text(g,coords(SX),200,86,109,TEXT);
+        text(g,local(k)?"本地施工 · 临时信标":k.hollowOnly()?"仅限折光空腔":"需 "+k.tier()+" 阶  /  "+k.cost+" 折能",200,99,108,MUTE);
+        button(g,194,115,120,"自由选址",VIOLET,!busy&&(local(k)||!k.hollowOnly()&&(creative||rank>0))?()->{order();send(17);}:null);
         button(g,194,134,120,"进入工单  >",CYAN,busy?null:this::order);
     }
     private void bill(GuiGraphics g,WarpKind k){
         if(k.hollowOnly()||local(k)){
             text(g,k.title+" · 折光空腔施工",74,42,219,TEXT);
-            text(g,!local(k)?"请在折光空腔放置折跃站。":!station?"请在折跃站本地建造，无需链接站交料。":
+            text(g,!local(k)?"请在折光空腔放置折跃站。":
                 creative?"创造模式免材料":"背包材料 · 对应核心 ×1   隙铁块 ×4   临时信标 ×1",74,67,236,CYAN);
             text(g,"核心上方留空 · 本地施工不消耗折能，建成后手动拆卸",74,90,236,MUTE);
-            if(station&&local(k)){
+            if(local(k)){
                 button(g,70,133,58,"选址",VIOLET,!busy?()->send(17):null);
                 button(g,131,133,58,"转向 "+FACES[v(HEADING)],VIOLET,!busy?()->send(8):null);
                 button(g,192,133,58,"收起投影",PINK,!busy&&v(PHASE)!=0?()->send(9):null);
@@ -218,10 +212,8 @@ public final class WarpScreen extends AbstractContainerScreen<WarpMenu> {
         button(g,201,35,20,"-",VIOLET,!busy&&v(SLOT)>0?()->send(4):null);
         text(g,"#"+(v(SLOT)+1),228,40,55,CYAN);
         button(g,294,35,20,"+",VIOLET,!busy&&v(SLOT)<WarpBook.MAX_SLOT?()->send(5):null);
-        boolean any=false;
         for(int i=0;i<WarpOrder.BILL.size();i++){
             int x=70+i%4*61,y=53+i/4*19,need=k.required(i),held=v(i);
-            any|=held>0;
             boolean hover=mx>=x&&mx<x+60&&my>=y&&my<y+18;
             panel(g,x,y,60,18,hover?CYAN:LINE,need==0?BG:CARD);
             if(need==0)continue;
@@ -230,17 +222,12 @@ public final class WarpScreen extends AbstractContainerScreen<WarpMenu> {
             text(g,held+"/"+need,x+18,y+5,40,held>=need?CYAN:held+v(FOUND+i)>=need?VIOLET:TEXT);
             if(hover)tip=k.ingredient(i).name()+"   背包 "+v(FOUND+i)+"   已交 "+held+" / "+need;
         }
-        if(station){
-            boolean ready=v(PHASE)==WarpPreview.Stage.PLAN.ordinal()&&v(OUTSIDE)==0&&!busy&&
-                (creative||v(INDUSTRY)!=0&&rank>=k.tier()&&v(LINK)!=0&&(state==1||state==3)&&v(POWER)>=cost);
-            button(g,70,133,58,"选址",VIOLET,!busy&&(creative||rank>0)?()->send(17):null);
-            button(g,131,133,58,"转向 "+FACES[v(HEADING)],VIOLET,!busy?()->send(8):null);
-            button(g,192,133,58,"收起投影",PINK,!busy&&v(PHASE)!=0?()->send(9):null);
-            button(g,253,133,61,creative?"折跃建造":"确认部署",CYAN,ready?()->send(18):null);
-        }else{
-            button(g,70,133,120,"提交所需材料",CYAN,!creative&&state==0&&v(INDUSTRY)!=0?()->send(0):null);
-            button(g,194,133,120,"撤回全部材料",PINK,!creative&&state<2&&any?()->send(1):null);
-        }
+        boolean ready=v(PHASE)==WarpPreview.Stage.PLAN.ordinal()&&v(OUTSIDE)==0&&!busy&&
+            (creative||v(INDUSTRY)!=0&&rank>=k.tier()&&(state==1||state==3)&&v(POWER)>=cost);
+        button(g,70,133,58,"选址",VIOLET,!busy&&(creative||rank>0)?()->send(17):null);
+        button(g,131,133,58,"转向 "+FACES[v(HEADING)],VIOLET,!busy?()->send(8):null);
+        button(g,192,133,58,"收起投影",PINK,!busy&&v(PHASE)!=0?()->send(9):null);
+        button(g,253,133,61,creative?"折跃建造":"确认部署",CYAN,ready?()->send(18):null);
     }
     private void lift(GuiGraphics g){
         int[] need=new int[6],total=new int[6],installed=new int[6];
@@ -274,22 +261,32 @@ public final class WarpScreen extends AbstractContainerScreen<WarpMenu> {
             boolean hover=mx>=x-1&&mx<x+17&&my>=y-1&&my<y+17;
             g.fill(x-1,y-1,x+17,y+17,hover?CYAN:EDGE);g.fill(x,y,x+16,y+16,SLOT_BG);
         }
-        text(g,"INVENTORY",8,162,64,VIOLET);
-        text(g,creative?"创造模式":"生存模式",8,177,63,MUTE);
-        text(g,"HOTBAR",8,218,63,CYAN);
-        if(station){
-            int out=v(OUTSIDE);
-            text(g,"OUTSIDE "+out,246,160,68,out>0?PINK:CYAN);
-            text(g,out>0?"超出覆盖范围":"范围内",246,174,68,out>0?PINK:MUTE);
-            text(g,"生效 "+rank+" 阶",246,188,68,TEXT);
-            text(g,local(k)?"本地施工":k.hollowOnly()?"仅限空腔":(v(STATE)==3?k.move:k.cost)+" 折能",246,201,68,VIOLET);
-            boolean shown=WarpRangeOverlay.showing(new BlockPos(number(SX),number(SX+2),number(SX+4)));
-            button(g,245,214,69,shown?"隐藏范围":"显示范围",CYAN,()->send(7));
-            if(page==1&&!local(k)&&!k.hollowOnly())text(g,creative?"免交材料":v(LINK)==0?"尚未绑定":"链接站交料",8,192,66,PINK);
+        if(page==1&&!creative&&!local(k)&&!k.hollowOnly()){
+            boolean open=!busy&&v(STATE)<=1;
+            boolean taking=v(FEED)!=0;
+            boolean any=false;
+            for(int i=0;i<WarpOrder.BILL.size();i++)any|=v(i)>0;
+            button(g,6,156,67,taking?"暂停取料":"开启取料",taking?CYAN:MUTE,open?()->send(2):null);
+            button(g,6,175,67,"背包补料",VIOLET,open&&v(STATE)==0&&v(INDUSTRY)!=0?()->send(0):null);
+            button(g,6,194,67,"撤回材料",PINK,open&&any?()->send(1):null);
+            String hint=v(NOTICE)!=0?NOTICES[v(NOTICE)]:v(INDUSTRY)==0?"需工业模式":
+                v(STATE)!=0?STATES[v(STATE)]:taking?"自动取料中":"取料已暂停";
+            text(g,hint,8,216,65,MUTE);
+            if(mx>=6&&mx<73&&my>=156&&my<173)
+                tip="单箱或木桶 → 经洞 → 折跃站 · 只抽取当前工单缺料";
+            if(mx>=6&&mx<73&&my>=194&&my<211)
+                tip="全部退回背包，同时暂停取料";
         }else{
-            text(g,"SUPPLY",246,161,65,CYAN);
-            text(g,NOTICES[v(NOTICE)],246,179,68,PINK);
-            text(g,v(INDUSTRY)==0?"工业模式关闭":"工业模式开启",246,200,68,MUTE);
+            text(g,"INVENTORY",8,162,64,VIOLET);
+            text(g,creative?"创造模式":"生存模式",8,177,63,MUTE);
+            text(g,"HOTBAR",8,218,63,CYAN);
         }
+        int out=v(OUTSIDE);
+        text(g,"OUTSIDE "+out,246,160,68,out>0?PINK:CYAN);
+        text(g,out>0?"超出覆盖范围":"范围内",246,174,68,out>0?PINK:MUTE);
+        text(g,"生效 "+rank+" 阶",246,188,68,TEXT);
+        text(g,local(k)?"本地施工":k.hollowOnly()?"仅限空腔":(v(STATE)==3?k.move:k.cost)+" 折能",246,201,68,VIOLET);
+        boolean shown=WarpRangeOverlay.showing(new BlockPos(number(SX),number(SX+2),number(SX+4)));
+        button(g,245,214,69,shown?"隐藏范围":"显示范围",CYAN,()->send(7));
     }
 }

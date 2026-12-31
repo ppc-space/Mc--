@@ -5,7 +5,6 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Inventory;
 
 import static dev.voidaperture.RelayMenu.*;
@@ -15,8 +14,6 @@ final class RelayScreen extends AbstractContainerScreen<RelayMenu> {
     private static final int EDGE = ConsolePalette.EDGE, PANEL = ConsolePalette.CARD, METAL = ConsolePalette.HEADER,
             BEVEL = ConsolePalette.LINE, TEXT = ConsolePalette.TEXT, STEEL = ConsolePalette.MUTED, SOFT = ConsolePalette.MUTED,
             ACCENT = ConsolePalette.ACCENT, MINT = ConsolePalette.CYAN, BLUE = ConsolePalette.BLUE, ALERT = ConsolePalette.ALERT;
-    private static final ResourceLocation ICON = ResourceLocation.fromNamespaceAndPath(
-            VoidAperture.ID, "textures/aperture/anchor_idle.png");
     private static final int[] BX = {9, 68, 127, 13, 160, 186, 80, 227, 13, 160};
     private static final int[] BY = {200, 200, 200, 123, 123, 200, 123, 123, 144, 144};
     private static final int[] BW = {56, 56, 56, 63, 63, 56, 65, 65, 132, 132};
@@ -156,7 +153,8 @@ final class RelayScreen extends AbstractContainerScreen<RelayMenu> {
         g.fill(x + 4, y + 4, x + W - 4, y + H - 4, METAL);
         g.fill(x + 1, y + 17, x + 4, y + 23, ACCENT);
         g.fill(x + W - 4, y + 17, x + W - 1, y + 23, ACCENT);
-        g.blit(ICON, x + 9, y + 6, 0, 0, 16, 16, 16, 16);
+        ApertureRenderer.endpointIcon(g, x + 9, y + 6, true, menu.has(PAIRED),
+                menu.has(PAIRED) && (!menu.has(REMOTE_LOADED) || menu.has(ITEM_STOP | FLUID_STOP)));
         inset(g, x + 8, y + 24, 292, 17);
         if (printing.showing()) { inset(g, x+8,y+65,290,106); return; }
         inset(g, x + 8, y + 46, 143, 121);

@@ -6,7 +6,6 @@ import net.minecraft.client.gui.screens.MenuScreens;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.SmithingScreen;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -82,21 +81,25 @@ public final class Client {
                 g.fill(sx-1,sy-1,sx+17,sy+17,ConsolePalette.LINE);
                 g.fill(sx,sy,sx+16,sy+16,ConsolePalette.HEADER);
             }
+            int state=menu.state();
+            ApertureRenderer.icon(g,leftPos+6,topPos+38,12,Visuals.style(false,menu.mode(),state));
             if(menu.route.get(0)>0){
-                g.drawString(font,"工业线路 · "+FactoryLink.LABEL[menu.route.get(0)]+(menu.route.get(1)>0?" → 发送":" ← 接收"),leftPos+8,topPos+40,ConsolePalette.CYAN,false);
-                g.drawString(font,menu.route.get(2)>0?"已暂停 · 可换向或解绑":"已配对 · 下方管理线路",leftPos+8,topPos+53,ConsolePalette.TEXT,false);
+                g.drawString(font,"工业线路 · "+FactoryLink.LABEL[menu.route.get(0)]+(menu.route.get(1)>0?" → 发送":" ← 接收"),leftPos+20,topPos+40,ConsolePalette.CYAN,false);
+                String hint=menu.stationPower()>=0?"折跃站 "+menu.stationPower()+" / 4800 折能":
+                    menu.recent()>0?"上次传输 "+menu.recent()+(menu.powerFlow()?" 折能":" 件"):
+                    menu.stationSupply()?"折跃站 · 按当前工单取料":menu.route.get(0)==2?"挂洞面设为出料 → 进料":"已配对 · 下方管理线路";
+                g.drawString(font,menu.route.get(2)>0?"已暂停 · 可换向或解绑":hint,leftPos+8,topPos+53,ConsolePalette.TEXT,false);
                 return;
             }
-            int state=menu.state();
-            sprite(g,Controls.TEXTURES[state],leftPos+8,topPos+40,8,8);
             String status=!menu.synced()?"同步中":!menu.linked()?"先配发送端，再配接收端":
-                (menu.source()?"发送":"接收")+" · "+menu.mode().label+" · "+Controls.LABELS[state];
+                (menu.source()?"发送":"接收")+" · "+(menu.stationPower()>=0?"直充":menu.stationSupply()?"工单取料":menu.mode().label)+" · "+Controls.LABELS[state];
             g.drawString(font,status,leftPos+20,topPos+40,ConsolePalette.TEXT,false);
             String line=!menu.linked()?"两端需同维，距离不超过 256 格":
                 state==5?"等待对端区块加载":menu.paused()?"恢复后继续传输":
+                menu.stationPower()>=0?"折跃站 "+menu.stationPower()+" / 4800 折能":
                 state==6?"接收仓无可用空间":menu.recent()>0?
-                "上次传输 "+menu.recent()+(menu.mode()==SupplyMode.POWER?" 折跃能":" 件"):
-                menu.detail()!=MachineLink.Status.OK?menu.detail().text:switch(menu.mode()){
+                "上次传输 "+menu.recent()+(menu.powerFlow()?" 折能":" 件"):
+                menu.detail()!=MachineLink.Status.OK?menu.detail().text:menu.stationSupply()?"折跃站 · 按当前工单取料":switch(menu.mode()){
                     case BUFFER->"普通传物 · 每秒最多 8 件";
                     case EXPRESS->"每批 4 折跃能 · 最多 32 件";
                     case POWER->"等待发送端供能";
@@ -114,10 +117,6 @@ public final class Client {
             int used=0;
             for(int i=0;i<9;i++)if(menu.getSlot(i).hasItem())used++;
             g.drawString(font,used+" / 9",leftPos+140,topPos+88,ConsolePalette.TEXT,false);
-        }
-        private void sprite(GuiGraphics g, String name, int x, int y, int width, int height) {
-            var texture = ResourceLocation.fromNamespaceAndPath(VoidAperture.ID, "textures/gui/sprites/anchor_" + name + ".png");
-            g.blit(texture, x, y, 0, 0, width, height, width, height);
         }
         @Override public void render(GuiGraphics g, int x, int y, float partial) {
             boolean routed=menu.route.get(0)>0;
@@ -150,7 +149,7 @@ public final class Client {
             renderTooltip(g,x,y);
             for(var mode:SupplyMode.values())if(mode.freight()&&menu.mode().freight()&&actions[3+mode.ordinal()].visible&&actions[3+mode.ordinal()].isHovered()){
                 String hint=mode==SupplyMode.BUFFER?"每秒传送最多 8 件，不耗能":"每秒最多 32 件，成功一批扣 4 折跃能";
-                String help=mode==SupplyMode.BUFFER?"发送端放入物品，到接收端取出":"从发送端储能设备扣能，空仓或满仓不扣";
+                String help=mode==SupplyMode.BUFFER?"九格仓互传，机器挂洞面出料 → 进料自动传输":"从发送端储能设备扣能，空仓或满仓不扣";
                 String extra=!menu.linked()?"先配对发送端，再配对接收端":
                     menu.state()==5?"等待对端加载":!menu.getCarried().isEmpty()?"先放下鼠标上的物品":
                     menu.blocked(mode).blocksSelection()?"§c"+menu.blocked(mode).text:

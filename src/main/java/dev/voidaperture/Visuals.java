@@ -63,6 +63,28 @@ final class Visuals {
                 .add();
     }
 
+    // Industrial routes keep their peer in remote, outside the ordinary pairing table.
+    static int visualState(ServerLevel level,ApertureManager data,Anchor a) {
+        if(a.channel==0)return Controls.state(level,data,a);
+        if(a.broken)return 4;
+        if(a.paused)return 3;
+        var other=FactoryLink.lookup(level,a);
+        if(other==null)return 4;
+        if(other.anchor().paused || !other.anchor().wall.loaded(other.world()))return 5;
+        return a.source?1:2;
+    }
+
+    // Rows of shell.png hold the four families. Zero is reserved for natural openings.
+    static int style(boolean worm, SupplyMode mode, int state) {
+        int family=worm?4:mode==SupplyMode.FEED?8:mode==SupplyMode.POWER?12:0;
+        return family + switch (state) {
+            case 0 -> 1;
+            case 1, 2 -> 2;
+            case 4 -> 4;
+            default -> 3;
+        };
+    }
+
     private final Map<ServerPlayer, Snapshot> last = new WeakHashMap<>();
     void sync(ServerLevel level, ApertureManager data) {
         var players = level.players();
@@ -82,14 +104,8 @@ final class Visuals {
                 if (p.distanceToSqr(net.minecraft.world.phys.Vec3.atCenterOf(a.wall.pos())) > 48 * 48 || !a.wall.loaded(level)) return;
                 if (!watching.computeIfAbsent(a.wall.chunk(), k ->
                         level.getChunkSource().chunkMap.getPlayers(new ChunkPos(k), false)).contains(p)) return;
-                int style = a.natural() ? 0 : switch (Controls.state(level, data, a)) {
-                    case 0 -> 1;
-                    case 1, 2 -> 2;
-                    case 4 -> 4;
-                    default -> 3;
-                };
-                int family=a.worm()?4:a.mode==SupplyMode.FEED?8:a.mode==SupplyMode.POWER?12:0;
-                faces.add(new Decal(a.wall,style+family));
+                int style=a.natural()?0:style(a.worm(),a.mode,visualState(level,data,a));
+                faces.add(new Decal(a.wall,style));
             });
             faces.sort(Comparator.comparingDouble(a -> p.distanceToSqr(net.minecraft.world.phys.Vec3.atCenterOf(a.wall.pos()))));
             var gates=new ArrayList<BlockPos>();

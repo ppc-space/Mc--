@@ -5,7 +5,6 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Inventory;
 
 import static dev.voidaperture.WarehouseMenu.*;
@@ -27,8 +26,6 @@ final class WarehouseScreen extends AbstractContainerScreen<WarehouseMenu> {
         "材料齐全才启动；逐格消耗背包物品。遇到困难暂停，不覆盖。",
         "只停止本次施工。已建方块留下，已用材料不自动退回。"
     };
-    private static final ResourceLocation ICON = ResourceLocation.fromNamespaceAndPath(
-            VoidAperture.ID, "textures/aperture/anchor_idle.png");
     private final Button[] controls = new Button[8];
 
     WarehouseScreen(WarehouseMenu menu, Inventory inventory, Component title) {
@@ -122,7 +119,7 @@ final class WarehouseScreen extends AbstractContainerScreen<WarehouseMenu> {
         g.fill(x + 4, y + 4, x + 292, y + 228, METAL);
         g.fill(x + 1, y + 17, x + 4, y + 23, ACCENT);
         g.fill(x + 292, y + 17, x + 295, y + 23, ACCENT);
-        g.blit(ICON, x + 9, y + 6, 0, 0, 16, 16, 16, 16);
+        ApertureRenderer.endpointIcon(g, x + 9, y + 6, false, menu.has(PAIRED), menu.has(PAUSED));
         inset(g, x + 9, y + 26, 278, 48);
         inset(g, x + 9, y + 109, 278, 52);
     }

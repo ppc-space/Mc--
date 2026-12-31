@@ -22,7 +22,6 @@ import static net.minecraft.commands.Commands.*;
 
 final class Controls {
     static final String[] LABELS = {"未配对", "发送中", "接收中", "已暂停", "连接失效", "对端未加载", "对端满仓"};
-    static final String[] TEXTURES = {"idle", "linked", "linked", "paused", "broken", "paused", "paused"};
 
     static int state(ServerLevel l, ApertureManager data, Anchor a) {
         if (a.broken || !data.live(a)) return 4;

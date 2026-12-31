@@ -36,7 +36,7 @@ public final class WarpConstruction {
         return true;
     }
     static boolean place(ServerLevel w,ServerPlayer p,Node n,WarpBook.Entry e){
-        var origin=core(n);var link=n.link;var book=WarpBook.get(w);
+        var origin=core(n);var stationPos=n.getBlockPos();var book=WarpBook.get(w);
         var pieces=WarpPattern.of(n.kind).pieces(origin,n.turns);
         boolean local=HollowAssembly.local(w,n.kind);
         if(local&&e!=null||n.kind.hollowOnly()&&!local)return false;
@@ -44,7 +44,7 @@ public final class WarpConstruction {
         var installed=new ArrayList<Target>();
         var next=e==null?null:e.order.deploy(p.getUUID());
         boolean committed=false;
-        if(e!=null)book.begin(w,link,e);
+        if(e!=null)book.begin(w,stationPos,e);
         try{
             for(var piece:pieces){
                 if(piece.state()==null)continue;
@@ -55,7 +55,7 @@ public final class WarpConstruction {
                 before.add(snap);installed.add(new Target(pos,piece.state(),w.getBlockEntity(pos)));
             }
             if(ForgeEventFactory.onMultiBlockPlace(p,before,Direction.UP)||(e==null?!directValid(w,n,p):
-                    !station(w,n,p)||n.pending!=e||e.pending!=n||!link.equals(n.link))||e!=null&&!WarpUpgrade.permits(w,n,p)
+                    !station(w,n,p)||n.pending!=e||e.pending!=n||!stationPos.equals(e.stationPos))||e!=null&&!WarpUpgrade.permits(w,n,p)
                 ||!WarpMachines.vacant(w,origin)||installed.stream().anyMatch(c->!c.same(w)))return false;
             n.coverage();if(!n.outside.isEmpty())return false;
             for(var cell:pieces){
@@ -81,7 +81,7 @@ public final class WarpConstruction {
                         ||!before.get(i).restore(true,false))clean=false;
                 }
             }
-            if(clean&&e!=null)book.finish(link,e);
+            if(clean&&e!=null)book.finish(stationPos,e);
         }
     }
 
@@ -107,7 +107,7 @@ public final class WarpConstruction {
             if(kind==WarpKind.SINGULARITY)return false;
             say(p,kind.device!=null?"请清空设备库存，结束批次并解除校准。":kind==WarpKind.RING?"请先清空投影仪、领取结算并解除隔离。":"请先停机并解除绑定。");return true;
         }
-        if(!linked(w,p,e.link)){say(p,"请加载原链接站："+e.link.toShortString());return true;}
+        if(!stationLoaded(w,p,e.stationPos)){say(p,"请加载原折跃站："+e.stationPos.toShortString());return true;}
         long now=w.getGameTime();
         if(!p.getUUID().equals(e.confirming)||e.confirmUntil<=now||e.confirmUntil>now+100){
             e.confirming=p.getUUID();e.confirmUntil=now+100;
@@ -136,7 +136,7 @@ public final class WarpConstruction {
             if(!mayRemove(w,p,c))return false;
             cells.add(c);
         }
-        if(cells.size()!=kind.blocks||!validPlayer(w,p,core)||!linked(w,p,e.link)||book.at(core)!=e||e.locked()
+        if(cells.size()!=kind.blocks||!validPlayer(w,p,core)||!stationLoaded(w,p,e.stationPos)||book.at(core)!=e||e.locked()
             ||!WarpMachines.idle(w,core,e.order.owner,kind)||cells.stream().anyMatch(c->!c.same(w)))return false;
         var next=e==null?null:e.order.recover();
         var center=Printer.offset(core,e.turns,0,0,-pattern.shift);
@@ -145,14 +145,14 @@ public final class WarpConstruction {
         var snapshots=cells.stream().map(c->BlockSnapshot.create(w.dimension(),w,c.pos())).toList();
         boolean committed=false;
         int removed=0;
-        book.begin(w,e.link,e);
+        book.begin(w,e.stationPos,e);
         try{
             for(var c:cells){
                 if(!w.hasChunkAt(c.pos())||!w.getBlockState(c.pos()).is(c.state().getBlock())
                     ||w.getBlockEntity(c.pos())!=c.be()||!w.setBlock(c.pos(),Blocks.AIR.defaultBlockState(),FLAGS))return false;
                 removed++;
             }
-            if(!linked(w,p,e.link))return false;
+            if(!stationLoaded(w,p,e.stationPos))return false;
             e.order=next;e.core=null;e.printer=null;e.positions=new long[0];committed=true;
         }finally{
             boolean restored=true;
@@ -163,7 +163,7 @@ public final class WarpConstruction {
                 }
                 if(restored)restored=WarpMachines.form(w,core,p,kind);
             }
-            if(restored)book.finish(e.link,e);
+            if(restored)book.finish(e.stationPos,e);
         }
         WarpReturn.send(w,center,e.turns,kind);
         say(p,kind.title+" #"+(e.slot+1)+" 已封存。再次部署需 "+kind.move+" 折能。");return true;

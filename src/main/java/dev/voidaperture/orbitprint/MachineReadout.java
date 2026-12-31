@@ -12,10 +12,9 @@ public final class MachineReadout {
     public static Class<? extends BlockEntity> stationType(){return WarpPreview.Node.class;}
     public static BlockPos read(ServerLevel w,BlockEntity be,CompoundTag out){
         if(be instanceof WarpPreview.Node n){
-            boolean link=n.getBlockState().is(WarpPreview.DEVICES[1]);
-            if(!link&&!n.station())return null;
-            var at=link?n.getBlockPos():n.link;
-            if(at!=null&&n.valid(at,1))out.putInt("Supply",FoldEnergy.availableAt(w,at,n.owner));
+            if(!n.station())return null;
+            out.putInt("Supply",Math.min(FoldEnergy.StationBuffer.CAPACITY,
+                n.power.amount()+FoldEnergy.availableAt(w,n.getBlockPos(),n.owner)));
             if(n.busy()){
                 out.putInt("Done",(int)Math.max(0,Math.min(44,w.getGameTime()-n.started)));
                 out.putInt("Total",44);

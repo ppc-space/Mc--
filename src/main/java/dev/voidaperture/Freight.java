@@ -1,8 +1,10 @@
 package dev.voidaperture;
 
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.Container;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Blocks;
 
 final class Freight {
     static int quantity(SimpleContainer c) {
@@ -42,6 +44,54 @@ final class Freight {
         return sent;
     }
 
+    // Never treat an inaccessible chest or an incomplete frame as a free buffer outlet.
+    private static Container endpoint(ServerLevel level,Anchor a,R2Device machine){
+        if(machine!=null)return machine.line.owner==null||machine.line.owner.equals(a.owner)?machine:null;
+        var state=level.getBlockState(a.wall.pos());
+        if(state.is(R2.IRON.get()))return null;
+        if(state.is(Blocks.CHEST)||state.is(Blocks.BARREL))return FactoryIO.node(level,a.wall.pos());
+        return a.buffer;
+    }
+    private static boolean input(R2Device d,Anchor a){
+        return d!=null&&!FactoryIO.storage(d)&&d.line.mode(a.wall.face())==1;
+    }
+    static int automatic(ServerLevel level,Anchor a,Anchor b,boolean test){
+        if(a.wall.pos().equals(b.wall.pos()))return 0;
+        var src=FactoryIO.core(level,a.wall.pos());
+        var dst=FactoryIO.core(level,b.wall.pos());
+        boolean output=src!=null&&!FactoryIO.storage(src);
+        boolean inlet=dst!=null&&!FactoryIO.storage(dst);
+        if(!output&&!inlet)return 0;
+        int mode=output?src.line.mode(a.wall.face()):2;
+        if(mode!=2&&mode!=3||inlet&&!input(dst,b))return 0;
+        var from=endpoint(level,a,src);
+        var to=endpoint(level,b,dst);
+        if(from==null||to==null)return 0;
+        boolean express=a.mode==SupplyMode.EXPRESS;
+        return FactoryIO.moveItems(from,to,mode,express?SupplyMode.EXPRESS_BATCH:Rules.BATCH,
+            express?null:FactoryIO.boost(level,a.wall.pos()),test);
+    }
+    private static boolean send(ServerLevel level,Anchor a,Anchor b){
+        int sent;
+        if(a.buffer.isEmpty()){
+            var destination=new FactoryLink.End(level,b);
+            sent=destination.station()!=null?FactoryLink.supply(new FactoryLink.End(level,a),destination,
+                a.mode==SupplyMode.EXPRESS?SupplyMode.EXPRESS_BATCH:Rules.BATCH):automatic(level,a,b,false);
+        }else{
+            int limit=Rules.BATCH;
+            if(a.mode==SupplyMode.EXPRESS)limit=SupplyMode.EXPRESS_BATCH;
+            else{
+                var merge=FactoryIO.boost(level,a.wall.pos());
+                if(merge!=null&&merge.boost())limit*=4;
+            }
+            sent=move(a.buffer,b.buffer,v->true,limit);
+        }
+        if(sent==0)return false;
+        MachineLink.record(level,a,b,sent);
+        a.lastTransfer=b.lastTransfer=sent;
+        VoidAperture.LOG.info("transfer job={}:{} sent={}",a.link,level.getGameTime(),sent);
+        return true;
+    }
     static void tick(ServerLevel level, ApertureManager data, Anchor a) {
         if (a.natural() || a.worm() || !a.source || a.paused) return;
         if(a.channel!=0){FactoryLink.transfer(level,a);return;}
@@ -49,31 +99,17 @@ final class Freight {
             MachineLink.tick(level,data,a);
             return;
         }
-        if (a.buffer.isEmpty()) return;
         Anchor b = data.peer(a);
         if (!data.ready(level, b) || b.paused || a.wall.pos().distSqr(b.wall.pos()) > Rules.RANGE * Rules.RANGE) return;
-        int beforeA = quantity(a.buffer), beforeB = quantity(b.buffer);
-        int sent;
         if(a.mode==SupplyMode.EXPRESS){
             var bank=FoldEnergy.routeBank(level,a);
-            if(bank==null)return;
-            // Charge once only when the receiving inventory actually accepted cargo.
-            if(!bank.balance.payFor(SupplyMode.EXPRESS_COST,
-                    ()->move(a.buffer,b.buffer,item->true,SupplyMode.EXPRESS_BATCH)>0))return;
-            bank.setChanged();
-            sent=beforeA-quantity(a.buffer);
-        }else {
-            int limit=Rules.BATCH;
-            for(var side:net.minecraft.core.Direction.values()){
-                var q=a.wall.pos().relative(side);
-                if(level.isLoaded(q)&&level.getBlockEntity(q) instanceof R2Device d&&d.boost()){limit*=4;break;}
-            }
-            sent=move(a.buffer,b.buffer,v->true,limit);
+            if(bank!=null&&bank.balance.payFor(SupplyMode.EXPRESS_COST,()->send(level,a,b)))bank.setChanged();
+        }else send(level,a,b);
+        // Cargo already at the destination has paid its fare.
+        if(!b.buffer.isEmpty()){
+            var dst=FactoryIO.core(level,b.wall.pos());
+            if(input(dst,b)&&endpoint(level,b,dst)!=null)
+                FactoryIO.moveItems(b.buffer,dst,2,b.mode==SupplyMode.EXPRESS?SupplyMode.EXPRESS_BATCH:Rules.BATCH,null,false);
         }
-        MachineLink.record(level,a,b,sent);
-        if (sent > 0) a.lastTransfer = b.lastTransfer = sent;
-        if (sent > 0)
-            VoidAperture.LOG.info("transfer job={}:{} sent={} source={}->{} dest={}->{}", a.link, level.getGameTime(),
-                    sent, beforeA, quantity(a.buffer), beforeB, quantity(b.buffer));
     }
 }

@@ -6,23 +6,23 @@ import net.minecraft.nbt.*;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.saveddata.SavedData;
 
-/** Server-only escrow. One link can hold independent jobs and multiple copies of each model. */
+/** Server-only escrow. One station can hold independent jobs and multiple copies of each model. */
 final class WarpBook extends SavedData {
     private static final String KEY="void_aperture_warp_orders";
     static final int MAX_SLOT=99;
-    record Key(BlockPos link,WarpKind kind,int slot){
+    record Key(BlockPos stationPos,WarpKind kind,int slot){
         Key{
-            link=link.immutable();
+            stationPos=stationPos.immutable();
             if(slot<0||slot>MAX_SLOT)throw new IllegalArgumentException("warp slot");
         }
     }
     private final Map<Key,Entry> entries=new HashMap<>();
     private final Map<BlockPos,Entry> cores=new HashMap<>(),members=new HashMap<>();
-    private final Set<BlockPos> occupiedLinks=new HashSet<>();
+    private final Set<BlockPos> occupiedStations=new HashSet<>();
     private CompoundTag invalid;
     static final class Entry {
         WarpOrder order;
-        BlockPos core,link;
+        BlockPos core,stationPos;
         UUID printer;
         int slot,turns;
         long[] positions=new long[0];
@@ -41,40 +41,40 @@ final class WarpBook extends SavedData {
     static WarpBook get(ServerLevel w){
         return w.getDataStorage().computeIfAbsent(WarpBook::load,WarpBook::new,KEY);
     }
-    Entry find(BlockPos link){return find(link,WarpKind.ORBIT,0);}
-    Entry find(BlockPos link,WarpKind kind,int slot){return entries.get(new Key(link,kind,slot));}
+    Entry find(BlockPos stationPos){return find(stationPos,WarpKind.ORBIT,0);}
+    Entry find(BlockPos stationPos,WarpKind kind,int slot){return entries.get(new Key(stationPos,kind,slot));}
     Entry at(BlockPos core){return cores.get(core);}
     Entry member(BlockPos pos){return members.get(pos);}
-    boolean blocked(BlockPos link){return invalid!=null||occupiedLinks.contains(link);}
-    Entry account(BlockPos link,UUID owner){return account(link,owner,WarpKind.ORBIT,0);}
-    Entry account(BlockPos link,UUID owner,WarpKind kind,int slot){
+    boolean blocked(BlockPos stationPos){return invalid!=null||occupiedStations.contains(stationPos);}
+    Entry account(BlockPos stationPos,UUID owner){return account(stationPos,owner,WarpKind.ORBIT,0);}
+    Entry account(BlockPos stationPos,UUID owner,WarpKind kind,int slot){
         if(invalid!=null||owner==null)return null;
-        var entry=find(link,kind,slot);
+        var entry=find(stationPos,kind,slot);
         if(entry!=null)return entry;
-        entry=new Entry(WarpOrder.fresh(owner,kind));entry.slot=slot;entry.link=link.immutable();
+        entry=new Entry(WarpOrder.fresh(owner,kind));entry.slot=slot;entry.stationPos=stationPos.immutable();
         return entry;
     }
     private void index(Key key,Entry e){
-        e.link=key.link;e.slot=key.slot;
-        occupiedLinks.add(key.link);
+        e.stationPos=key.stationPos;e.slot=key.slot;
+        occupiedStations.add(key.stationPos);
         if(e.core!=null&&cores.putIfAbsent(e.core,e)!=null)throw new IllegalArgumentException("duplicate controller");
         for(long pos:e.positions)if(members.putIfAbsent(BlockPos.of(pos),e)!=null)
             throw new IllegalArgumentException("overlapping warp orders");
     }
-    void record(BlockPos link,Entry entry){
-        var key=new Key(link,entry.order.kind,entry.slot);
+    void record(BlockPos stationPos,Entry entry){
+        var key=new Key(stationPos,entry.order.kind,entry.slot);
         if(entry.order.empty())entries.remove(key);else entries.put(key,entry);
         // Rebuild on transitions only. Mining and capability lookups remain constant time.
-        occupiedLinks.clear();cores.clear();members.clear();entries.forEach(this::index);
+        occupiedStations.clear();cores.clear();members.clear();entries.forEach(this::index);
         setDirty();
     }
-    void begin(ServerLevel w,BlockPos link,Entry entry){
-        var key=new Key(link,entry.order.kind,entry.slot);
+    void begin(ServerLevel w,BlockPos stationPos,Entry entry){
+        var key=new Key(stationPos,entry.order.kind,entry.slot);
         if(invalid!=null||entry.interrupted||entries.getOrDefault(key,entry)!=entry)throw new IllegalStateException();
-        entry.interrupted=true;entries.put(key,entry);occupiedLinks.add(link.immutable());
+        entry.interrupted=true;entries.put(key,entry);occupiedStations.add(stationPos.immutable());
         setDirty();w.getDataStorage().save();
     }
-    void finish(BlockPos link,Entry entry){entry.interrupted=false;record(link,entry);}
+    void finish(BlockPos stationPos,Entry entry){entry.interrupted=false;record(stationPos,entry);}
     static WarpBook load(CompoundTag tag){
         var book=new WarpBook();
         try{
@@ -115,7 +115,7 @@ final class WarpBook extends SavedData {
         if(invalid!=null)return invalid.copy();
         ListTag list=new ListTag();
         entries.forEach((key,e)->{
-            var t=new CompoundTag();t.putLong("Link",key.link.asLong());t.putUUID("Owner",e.order.owner);
+            var t=new CompoundTag();t.putLong("Link",key.stationPos.asLong());t.putUUID("Owner",e.order.owner);
             t.putString("Kind",key.kind.name());t.putInt("Slot",key.slot);
             t.putUUID("Id",e.order.identity);t.putString("State",e.order.stage.name());
             t.putIntArray("Held",e.order.amounts());t.putBoolean("Pending",e.interrupted);

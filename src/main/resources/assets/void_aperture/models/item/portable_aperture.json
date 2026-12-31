@@ -1,1 +1,4 @@
-{"parent":"minecraft:item/generated","textures":{"layer0":"void_aperture:item/portable_aperture"}}
+{
+  "parent":"void_aperture:item/aperture_frame",
+  "textures":{"face":"void_aperture:item/portable_aperture"}
+}

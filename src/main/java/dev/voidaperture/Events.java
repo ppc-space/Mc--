@@ -62,7 +62,12 @@ public final class Events {
             e.getToolTip().add(Component.literal("§c第二格放下界之星，预览确认后才吸收"));
             e.getToolTip().add(Component.literal("§c每秒吸收周围 5×5 区块内部分低级机器的原料与能量"));
         }
-        if(stack.is(VoidAperture.PORTABLE.get()))e.getToolTip().add(Component.literal("§b未配对时持纬图右击转化 · 可传输折光能"));
+        if(stack.is(VoidAperture.PORTABLE.get())){
+            e.getToolTip().add(Component.literal("§b未配对时持纬图右击转化 · 可传输折光能"));
+            e.getToolTip().add(Component.literal("§b挂洞面出料或副产 → 进料，配对后自动传物"));
+            e.getToolTip().add(Component.literal("§b发电机供能面 → 折跃站核心，普通配对即可充能"));
+            e.getToolTip().add(Component.literal("§b单箱或木桶 → 折跃站核心，自动补齐当前工单"));
+        }
         var mode=Anchor.portableMode(stack);
         if(mode!=null){
             e.getToolTip().add(Component.literal(switch(mode){

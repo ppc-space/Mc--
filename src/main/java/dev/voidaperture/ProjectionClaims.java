@@ -10,6 +10,10 @@ public final class ProjectionClaims {
     public static boolean blocked(ServerLevel level, BlockPos pos){
         return OrbitMachine.claimed(level,pos) || blockedWithoutOrbit(level,pos);
     }
+    /** The recessed base of a warp station shares a face with its own mounted apertures. */
+    public static boolean blockedForStationPart(ServerLevel level,BlockPos pos,BlockPos station){
+        return OrbitMachine.claimed(level,pos)||blockedWithoutOrbit(level,pos,false,station);
+    }
     /** For Orbit's audit only: the caller separately rejects foreign Orbit claims, retaining its own hub. */
     public static boolean blockedWithoutOrbit(ServerLevel level,BlockPos pos){
         return blockedWithoutOrbit(level,pos,false);
@@ -19,12 +23,20 @@ public final class ProjectionClaims {
         return OrbitMachine.claimed(level,pos)||blockedWithoutOrbit(level,pos,ownClaim);
     }
     private static boolean blockedWithoutOrbit(ServerLevel level,BlockPos pos,boolean ownSingularity){
+        return blockedWithoutOrbit(level,pos,ownSingularity,null);
+    }
+    private static boolean blockedWithoutOrbit(ServerLevel level,BlockPos pos,boolean ownSingularity,BlockPos station){
         var manager=ApertureManager.get(level);
         if(manager.locked() || MachineBoundary.logisticsClaim(level,pos)
                 || !ownSingularity&&Singularity.claimed(level,pos) || CriticalRing.claimed(level,pos))return true;
-        for(Direction face:Direction.values())
-            if(manager.at(new Surface(pos,face))!=null || manager.at(new Surface(pos.relative(face),face.getOpposite()))!=null)
-                return true;
+        for(Direction face:Direction.values()){
+            if(manager.at(new Surface(pos,face))!=null)return true;
+            var neighbor=pos.relative(face);
+            var a=manager.at(new Surface(neighbor,face.getOpposite()));
+            if(a==null)continue;
+            if(neighbor.equals(station)&&face.getAxis().isHorizontal()&&!a.natural()&&!a.worm()&&a.mode.freight())continue;
+            return true;
+        }
         return false;
     }
 }

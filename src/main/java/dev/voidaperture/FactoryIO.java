@@ -52,6 +52,15 @@ final class FactoryIO {
             if(a.channel!=0&&a.channel!=1)continue;
             var b=FactoryLink.other(w,a);
             if(b==null)continue;
+            if(from.energy>=1000&&!from.line.paused&&(from.line.owner==null||from.line.owner.equals(a.owner))){
+                int moved=FactoryLink.charge(w,a,b,from.energy/1000);
+                if(moved>0){
+                    from.energy-=moved*1000;
+                    from.setChanged();
+                    mark(from,"→ 折跃站 "+moved+" 折能");
+                    continue;
+                }
+            }
             var target=core(b.world(),b.anchor().wall.pos());
             if(pair(from,target)&&target.line.powerFace(b.anchor().wall.face())&&!targets.contains(target))targets.add(target);
         }
@@ -110,11 +119,19 @@ final class FactoryIO {
     }
     // Both endpoints are vanilla single inventories or our own direct slots. No capability callback or in-flight stack.
     static int move(ServerLevel w,BaseContainerBlockEntity from,BaseContainerBlockEntity to,int mode,boolean test){
-        if(from==null||to==null||from==to||from.isRemoved()||to.isRemoved()||storage(from)&&storage(to))return 0;
+        if(from==null||to==null)return 0;
+        return moveItems(from,to,mode,4,boost(w,from.getBlockPos()),test);
+    }
+    private static String address(Container c){
+        return c instanceof BlockEntity be?be.getBlockPos().toShortString():"经洞仓";
+    }
+    // Local transfers and ordinary apertures share slot, filter and reserve checks.
+    static int moveItems(Container from,Container to,int mode,int limit,R2Device merge,boolean test){
+        if(from==to||storage(from)&&storage(to)||from instanceof BlockEntity a&&a.isRemoved()
+                ||to instanceof BlockEntity b&&b.isRemoved())return 0;
         var src=from instanceof R2Device r?r:null;var dst=to instanceof R2Device r?r:null;
         if(src!=null&&src.line.paused||dst!=null&&dst.line.paused)return 0;
         if(src!=null&&!storage(src)&&!src.formed||dst!=null&&!storage(dst)&&!dst.formed)return 0;
-        R2Device merge=boost(w,from.getBlockPos());
         for(int index=0;index<from.getContainerSize();index++){
             int i=storage(from)?index:8-index;
             if(!storage(from)&&(!src.line.output(i)||mode==3&&i!=7||src.line.filter==1&&i!=8||src.line.filter==2&&i!=7))continue;
@@ -126,14 +143,14 @@ final class FactoryIO {
                 if(!storage(to)&&!dst.line.accept(j,v))continue;
                 var t=to.getItem(j);
                 if(!t.isEmpty()&&!ItemStack.isSameItemSameTags(v,t))continue;
-                int count=Math.min(Math.min(available,merge==null?4:16),Math.min(v.getMaxStackSize(),to.getMaxStackSize())-t.getCount());
+                int count=Math.min(Math.min(available,merge==null?limit:limit*4),Math.min(v.getMaxStackSize(),to.getMaxStackSize())-t.getCount());
                 if(count<=0)continue;
                 if(test)return count;
-                if(count>4&&!merge.boost())count=4;
+                if(count>limit&&!merge.boost())count=limit;
                 var accepted=v.copyWithCount(t.getCount()+count);
                 from.removeItem(i,count);to.setItem(j,accepted);from.setChanged();to.setChanged();
-                if(src!=null)mark(src,"出库 ×"+count+" → "+to.getBlockPos().toShortString());
-                if(dst!=null)mark(dst,"入库 ×"+count+" ← "+from.getBlockPos().toShortString());
+                if(src!=null)mark(src,"出库 ×"+count+" → "+address(to));
+                if(dst!=null)mark(dst,"入库 ×"+count+" ← "+address(from));
                 return count;
             }
         }
@@ -146,16 +163,24 @@ final class FactoryIO {
             var n=node(w,q);int mode=d.line.mode(side);
             var endpoint=ApertureManager.get(w).at(new Surface(at,side));
             String info=endpoint!=null?"经洞 "+FactoryLink.LABEL[endpoint.channel]:n==null?"空":n.getDisplayName().getString();
-            if(endpoint!=null&&endpoint.channel>0){
+            if(endpoint!=null&&(endpoint.channel>0||endpoint.peer!=null&&endpoint.mode.freight()&&!endpoint.natural()&&!endpoint.worm())){
                 var peer=FactoryLink.other(w,endpoint);
                 if(peer==null)info+=endpoint.paused?" 已暂停":" 未加载或断开";
                 else{
                     info+=" "+peer.address();
-                    if(endpoint.channel==2){
+                    if(endpoint.source&&peer.station()!=null&&endpoint.mode==SupplyMode.BUFFER){
+                        info+=d.line.powerFace(side)?" · 站内 "+peer.station().amount()+" 折能":" · 请开启供能";
+                    }else if(endpoint.channel==2||endpoint.channel==0){
                         var local=new FactoryLink.End(w,endpoint);
                         var from=endpoint.source?local:peer;
                         var to=endpoint.source?peer:local;
-                        info+=" ×"+move(from.world(),from.node(),to.node(),from.machine()==null?2:from.machine().line.mode(from.anchor().wall.face()),true);
+                        if(endpoint.channel==0){
+                            if(!from.anchor().buffer.isEmpty())info+=" · 优先发送洞仓";
+                            else if(from.anchor().mode==SupplyMode.EXPRESS&&MachineLink.status(w,local.data(),from.anchor(),to.anchor(),SupplyMode.EXPRESS)!=MachineLink.Status.OK)
+                                info+=" · 等待快运供能";
+                            else info+=" ×"+Freight.automatic(w,from.anchor(),to.anchor(),true);
+                        }else info+=" ×"+(FactoryLink.compatible(from,to,2)?
+                            move(from.world(),from.node(),to.node(),from.machine()==null?2:from.machine().line.mode(from.anchor().wall.face()),true):0);
                     }
                 }
             }else if(n!=null&&(mode==1||mode==2||mode==3))info+=" ×"+(mode==1?move(w,n,d,2,true):move(w,d,n,mode,true));

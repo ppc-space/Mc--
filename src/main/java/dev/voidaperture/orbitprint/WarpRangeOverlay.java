@@ -39,7 +39,7 @@ public final class WarpRangeOverlay {
         var g=event.getGuiGraphics();var f=mc.font;
         String base="折跃站 32 格",extra="水晶 "+n.crystals.size()+" / 4  ·  扩展 24 格";
         String hint=null;int color=0xfff5f7f8;
-        if(mc.player.getMainHandItem().is(DEVICES[2].asItem())||mc.player.getOffhandItem().is(DEVICES[2].asItem())){
+        if(mc.player.getMainHandItem().is(DEVICES[1].asItem())||mc.player.getOffhandItem().is(DEVICES[1].asItem())){
             hint="水晶安装带  24 至 32 格  ·  高差 ≤ 8";
             if(mc.hitResult instanceof BlockHitResult hit&&hit.getType()==HitResult.Type.BLOCK){
                 var target=hit.getBlockPos();

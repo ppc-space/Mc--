@@ -64,7 +64,7 @@ final class StationLift {
         }
         for(int i=0;i<plan.size();i++)if((mask&(1L<<i))!=0){
             var pos=at(n,plan.get(i));
-            if(!MachineBoundary.permits(w,pos)||!WarpSurvival.clear(w,pos,p)||!WarpMachines.available(w,pos,n.getBlockPos()))
+            if(!MachineBoundary.permits(w,pos)||!WarpSurvival.clear(w,pos,p,n.getBlockPos())||!WarpMachines.available(w,pos,n.getBlockPos()))
                 return new Clearance(pos,0);
             for(var local:plan.get(i).state().getCollisionShape(w,pos).toAabbs()){
                 var box=local.move(pos);
@@ -152,7 +152,7 @@ final class StationLift {
             for(int i=0;i<plan.size();i++)if((job.mask&(1L<<i))!=0){
                 var c=plan.get(i);var pos=at(n,c);
                 var snap=BlockSnapshot.create(w.dimension(),w,pos);
-                if(!WarpSurvival.clear(w,pos,p)||!w.setBlock(pos,c.state(),WarpSurvival.FLAGS))return;
+                if(!WarpSurvival.clear(w,pos,p,n.getBlockPos())||!w.setBlock(pos,c.state(),WarpSurvival.FLAGS))return;
                 before.add(snap);indices.add(i);
             }
             if(!before.isEmpty()&&ForgeEventFactory.onMultiBlockPlace(p,before,Direction.UP))return;
