@@ -51,10 +51,10 @@ public final class R2 {
         for(String id:("scope virtual latitude notes chart guide plan anti real matrix anchor gap_shard blank prism slice carrier base guidebase freq tab mode signal startup fluid").split(" ")){
             VoidAperture.ITEMS.register(id,()->new Item(new Item.Properties().stacksTo(Set.of("scope","guide","mode","tab","signal","startup").contains(id)?1:64)){
                 @Override public void appendHoverText(ItemStack stack,Level level,List<Component> out,TooltipFlag flag){
-                    if(id.equals("scope"))out.add(Component.literal("§d空腔内追踪未领宝库 · 对空右击切换类型"));
+                    if(id.equals("scope"))out.add(Component.literal("§d空腔内对空右击选区域 · 潜行右击切换主遗迹、新式遗迹、分站、六景补全"));
                     if(id.equals("scope"))out.add(Component.literal("§b右击已点亮的空间锚查看工业基地总览"));
-                    if(id.equals("plan"))out.add(Component.literal("§d右击三项设施齐全的空间锚预览重建"));
-                    if(id.equals("guide"))out.add(Component.literal("§d右击本人穹轨选定 · 右击接收塔所在的空间锚联动"));
+                    if(id.equals("plan"))out.add(Component.literal("§d右击三项设施齐全的锚预览工业城 · 30 秒内潜行右击施工"));
+                    if(id.equals("guide"))out.add(Component.literal("§d右击本人穹轨选定 · 右击四期基地锚联动"));
                     if(id.equals("plan"))out.add(Component.literal("§b空腔内手持追踪首区图纸 · 对空右击查看图鉴"));
                     if(id.equals("guide"))out.add(Component.literal("§b已修复导航阵列 32 格内 · 潜行右击空气回到盆地"));
                 }
@@ -65,6 +65,7 @@ public final class R2 {
                         if(p instanceof ServerPlayer sp&&!sp.getCooldowns().isOnCooldown(this)){
                             sp.getCooldowns().addCooldown(this,10);
                             sp.sendSystemMessage(Component.literal(dev.voidaperture.hollow.Frontier77.cycle(sp)));
+                            sp.sendSystemMessage(Component.literal(Survey78.progress(sp)));
                         }
                         return InteractionResultHolder.sidedSuccess(stack,w.isClientSide);
                     }
@@ -92,7 +93,9 @@ public final class R2 {
         tools("alloy",Tiers.NETHERITE,ArmorMaterials.NETHERITE);
         ArchiveTerminal.register();
         FrontierVault.register();
+        Survey78.register();
         EyeCore.register();
+        Panels79.register();
         Base77.register();
         BLOCKS.register(bus);TYPES.register(bus);
     }

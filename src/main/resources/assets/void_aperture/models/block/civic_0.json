@@ -1,0 +1,11 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "#side",
+    "side": "void_aperture:block/warp_vp_armor",
+    "cap": "void_aperture:block/warp_vp_rim"
+  },
+  "elements": [
+    {"from":[0,0,0],"to":[16,16,16],"faces":{"west":{"texture":"#side","cullface":"west"},"down":{"texture":"#cap","cullface":"down"},"north":{"texture":"#side","cullface":"north"},"east":{"texture":"#side","cullface":"east"},"up":{"texture":"#cap","cullface":"up"},"south":{"texture":"#side","cullface":"south"}}}
+  ]
+}

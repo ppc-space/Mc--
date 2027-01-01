@@ -21,7 +21,7 @@ final class Production {
     int[] ports=new int[6];
     ItemStack rule=ItemStack.EMPTY;
     int batch,red,keep,filter,round;
-    private int scanCredit;
+    private int scanCredit,manufactureCredit;
     boolean paused,continuous,done,legacy,beam=true,scan,donate,absorbing,ignited,protect=true,reserveFuel,force;
     long deliveries,revision;
     String flow="暂无传输";
@@ -35,6 +35,7 @@ final class Production {
         t.putInt("Front",front.ordinal());t.putIntArray("Faces",ports);
         t.putInt("Batch",batch);t.putInt("Red",red);t.putInt("Keep",keep);t.putInt("Filter",filter);
         t.putLong("Runs",deliveries);
+        if(manufactureCredit!=0)t.putInt("ManufactureCredit",manufactureCredit);
         if(scanCredit!=0)t.putInt("ResonanceCredit",scanCredit);
         t.putBoolean("Pause",paused);t.putBoolean("Repeat",continuous);t.putBoolean("Done",done);
         t.putBoolean("Beam",beam);t.putBoolean("Scan",scan);t.putBoolean("Offer",donate);
@@ -54,6 +55,7 @@ final class Production {
         keep=Math.max(0,Math.min(64,t.getInt("Keep")));filter=Math.floorMod(t.getInt("Filter"),3);
         deliveries=t.getLong("Runs");paused=t.getBoolean("Pause");continuous=t.getBoolean("Repeat");done=t.getBoolean("Done");
         beam=t.getBoolean("Beam");scan=t.getBoolean("Scan");donate=t.getBoolean("Offer");
+        manufactureCredit=!scan&&batch>0?Math.max(0,Math.min(9,t.getInt("ManufactureCredit"))):0;
         scanCredit=scan&&batch>0?Math.max(0,Math.min(3,t.getInt("ResonanceCredit"))):0;
         ignited=t.getBoolean("Ignited");protect=t.getBoolean("Protect");reserveFuel=t.getBoolean("Reserve");
         legacy=t.getBoolean("Legacy");absorbing=t.getBoolean("Absorb");
@@ -103,7 +105,7 @@ final class Production {
         if(!(d.getLevel() instanceof ServerLevel w)||w.dimension()!=HollowGate.KEY)return 0;
         long now=w.getGameTime();
         if(now>=nextBaseCheck||now<nextBaseCheck-20){
-            baseLevel=Math.max(0,Math.min(4,Base77.level(w,d.getBlockPos())));
+            baseLevel=Math.max(0,Math.min(7,Base77.level(w,d.getBlockPos())));
             nextBaseCheck=now+20;
         }
         return baseLevel;
@@ -114,15 +116,22 @@ final class Production {
         if(r==null)return 0;
         if(d.id().startsWith("energy"))return R2Device.COST[d.tier()];
         if(INDUSTRIAL.contains(d.id())){
-            int saving=5*industrialLevel();
+            int saving=Industry79.saving(industrialLevel());
             if(d.id().equals("anneal")&&restored(1))saving+=25;
             return r.price()-r.price()*saving/100;
         }
         return r.price();
     }
+    private static int manufactureStep(int rank){
+        // 6 = linked phase IV; 7 = linked phase V.
+        return rank==5||rank==7?2:rank>=3?1:0;
+    }
     int estimatedTicks(){
         int left=Math.max(0,duration()-d.progress);
-        return scan&&d.id().equals("spectrum")&&restored(0)?(left*4-scanCredit+4)/5:left;
+        if(scan&&d.id().equals("spectrum"))return restored(0)?(left*4-scanCredit+4)/5:left;
+        if(!INDUSTRIAL.contains(d.id()))return left;
+        int step=manufactureStep(industrialLevel());
+        return step==0?left:(left*10-manufactureCredit+9+step)/(10+step);
     }
     int count(){return batch>0?batch:legacy||!d.id().startsWith("energy")?1:Math.max(1,Math.min(SIZE[d.tier()],d.getItem(0).getCount()));}
     int duration(){
@@ -133,7 +142,7 @@ final class Production {
         int n=SIZE[d.tier()];return (TIME[d.tier()]*count()+n-1)/n;
     }
     void clear(){
-        Arrays.fill(locks,ItemStack.EMPTY);d.progress=0;scanCredit=0;batch=0;legacy=false;force=false;d.setChanged();
+        Arrays.fill(locks,ItemStack.EMPTY);d.progress=0;scanCredit=0;manufactureCredit=0;batch=0;legacy=false;force=false;d.setChanged();
     }
     void finish(){
         deliveries++;done=!continuous;clear();d.status="本批已完成";
@@ -173,7 +182,10 @@ final class Production {
         boolean resonating=surveying&&restored(0);
         if(baseLevel>0&&debit<r.price()&&INDUSTRIAL.contains(k)){
             int saving=(r.price()-debit)*100/r.price();
-            d.status="基地"+baseLevel+" · 节能"+saving+"%"+(resonating?" 扫描+25%":surveying?" 扫描中":"");
+            int phase=baseLevel>=6?baseLevel-2:baseLevel;
+            String speed=surveying?(resonating?" 扫描+25%":" 扫描中"):
+                phase>=3?" 制造+"+(manufactureStep(baseLevel)*10)+"%":"";
+            d.status="基地"+phase+(baseLevel>=6?" 联动":"")+" · 节能"+saving+"%"+speed;
         }else d.status=resonating?"谐振塔 · 扫描提速 25%":
             k.equals("anneal")&&debit<r.price()?"退火工坊 · 节能 25%":surveying?"扫描中":"运行";
         d.rate=-debit;d.energy-=debit;
@@ -181,6 +193,10 @@ final class Production {
         // never repeats the completion transaction or issues a second reward.
         int advance=1;
         if(resonating&&++scanCredit==4){scanCredit=0;advance++;}
+        if(!surveying&&INDUSTRIAL.contains(k)){
+            manufactureCredit+=manufactureStep(baseLevel);
+            if(manufactureCredit>=10){manufactureCredit-=10;advance++;}
+        }
         d.progress+=advance;
         d.setChanged();
         if(d.progress<duration())return;

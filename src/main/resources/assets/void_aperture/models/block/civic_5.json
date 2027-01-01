@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "#side",
+    "side": "minecraft:block/glass",
+    "cap": "minecraft:block/glass"
+  },
+  "render_type": "minecraft:cutout",
+  "elements": [
+    {"from":[0,0,0],"to":[16,16,16],"faces":{"west":{"texture":"#side","cullface":"west"},"down":{"texture":"#cap","cullface":"down"},"north":{"texture":"#side","cullface":"north"},"east":{"texture":"#side","cullface":"east"},"up":{"texture":"#cap","cullface":"up"},"south":{"texture":"#side","cullface":"south"}}}
+  ]
+}

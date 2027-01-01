@@ -44,7 +44,7 @@ public final class ErosionOverlay {
         if(s==null)return;
 
         int stage=Mth.clamp(s.stage(),0,4);
-        boolean area=(s.kind()==1||s.kind()==2||s.kind()==5)&&s.center()!=null&&s.radius()>0;
+        boolean area=(s.kind()==1||s.kind()==2||s.kind()==5||s.kind()==6)&&s.center()!=null&&s.radius()>0;
         double margin=area?s.radius()-Math.sqrt(s.center().distToCenterSqr(p.position())):0;
         boolean personal=s.kind()==3&&s.reserve()>0;
         boolean safe=s.kind()==4||personal||(area&&margin>=0);
@@ -56,15 +56,15 @@ public final class ErosionOverlay {
         if(s.kind()==4)source="深层折光潮  "+clock(s.reserve());
         else if(personal)source="个人稳定器  "+clock(s.reserve());
         else if(area){
-            String name=s.kind()==1?"空间锚":s.kind()==5?"空腔之眼":"空腔黑洞";
+            String name=s.kind()==1?"空间锚":s.kind()==5?"空腔之眼":s.kind()==6?"工业基地":"空腔黑洞";
             source=name+" "+s.radius()+" 格  "+(safe?"距边界 ":"圈外 ")+distance(margin)+" 格";
         }
         String supply=area&&s.kind()==2?"设备储备  "+clock(s.reserve()):null;
         String target=s.seconds()<=90?home(p):null;
         int mask=s.modules()&7;
         int base=s.modules()>>3;
-        String sector=base==0?null:"工业基地 "+Math.min(base,3)+"/3  "+(base==4?"轨道在线  ":"")+"节能 "+(base*5)+"%";
-        String services=mask==0?null:"设施 32 格"+((mask&1)!=0?"  谐振":"")+((mask&2)!=0?"  退火":"")+((mask&4)!=0?"  导航":"");
+        String sector=base==0?null:"工业节能 "+(base*5)+"%"+(base>=6?"  轨道在线":"");
+        String services=mask==0?null:"区域设施"+((mask&1)!=0?"  谐振":"")+((mask&2)!=0?"  退火":"")+((mask&4)!=0?"  导航":"");
         var eye=EyeSync.current();
         String ritual=eye==null?null:switch(eye.phase()){
             case 0->"空腔之眼 · 右击核心查看条件";

@@ -1,0 +1,14 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "#side",
+    "side": "minecraft:block/cut_copper",
+    "cap": "minecraft:block/polished_basalt_top",
+    "band": "minecraft:block/polished_blackstone"
+  },
+  "elements": [
+    {"from":[0,0,0],"to":[16,10,16],"faces":{"west":{"texture":"#side","cullface":"west"},"down":{"texture":"#cap","cullface":"down"},"north":{"texture":"#side","cullface":"north"},"east":{"texture":"#side","cullface":"east"},"south":{"texture":"#side","cullface":"south"}}},
+    {"from":[0,10,0],"to":[16,14,16],"faces":{"west":{"texture":"#band","cullface":"west"},"north":{"texture":"#band","cullface":"north"},"east":{"texture":"#band","cullface":"east"},"south":{"texture":"#band","cullface":"south"}}},
+    {"from":[0,14,0],"to":[16,16,16],"faces":{"west":{"texture":"#side","cullface":"west"},"north":{"texture":"#side","cullface":"north"},"east":{"texture":"#side","cullface":"east"},"up":{"texture":"#cap","cullface":"up"},"south":{"texture":"#side","cullface":"south"}}}
+  ]
+}

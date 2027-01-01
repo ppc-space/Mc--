@@ -459,7 +459,7 @@ public final class ShardGenerator extends ChunkGenerator {
         }
         if(Math.hypot(x-8,z+16)>500){
             if(Hinterland.wilderness(seed,x,z)<-.52)return "寂静空域";
-            return Frontier77.region(seed,x,z);
+            return Frontier77.region(level,seed,x,z);
         }
         double zone=field(seed+513,x,z,176);
         if(p.getY()<39||zone<-.33&&p.getY()<92)return "空腔深层";

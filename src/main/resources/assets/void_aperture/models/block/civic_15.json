@@ -1,0 +1,14 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "#side",
+    "side": "minecraft:block/crying_obsidian",
+    "cap": "void_aperture:block/warp_vp_obsidian",
+    "rim": "void_aperture:block/warp_vp_obsidian"
+  },
+  "elements": [
+    {"from":[0,0,0],"to":[16,4,16],"faces":{"west":{"texture":"#rim","cullface":"west"},"down":{"texture":"#cap","cullface":"down"},"north":{"texture":"#rim","cullface":"north"},"east":{"texture":"#rim","cullface":"east"},"south":{"texture":"#rim","cullface":"south"}}},
+    {"from":[0,4,0],"to":[16,12,16],"faces":{"west":{"texture":"#side","cullface":"west"},"north":{"texture":"#side","cullface":"north"},"east":{"texture":"#side","cullface":"east"},"south":{"texture":"#side","cullface":"south"}}},
+    {"from":[0,12,0],"to":[16,16,16],"faces":{"west":{"texture":"#rim","cullface":"west"},"north":{"texture":"#rim","cullface":"north"},"east":{"texture":"#rim","cullface":"east"},"up":{"texture":"#cap","cullface":"up"},"south":{"texture":"#rim","cullface":"south"}}}
+  ]
+}

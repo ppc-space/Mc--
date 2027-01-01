@@ -71,7 +71,7 @@ public final class Archive74 extends SavedData {
     }
     public static void journal(ServerPlayer p){
         if(EyeCore.qualified(p))p.sendSystemMessage(Component.literal("§d手持蓝图追踪空腔之眼 · 天衡遗城北侧阶梯通往深层。三镜各需一枚折光晶体，超时不退。"));
-        if(EyeCore.qualified(p))p.sendSystemMessage(Component.literal("§b工业基地 · 在同一座锚修复三项设施。物质蓝图右击锚预览重建，示波器查看总览。建成接收塔后用光导器连接穹轨。"));
+        if(EyeCore.qualified(p))p.sendSystemMessage(Component.literal("§b工业基地 · 在同一座锚修复三项设施。物质蓝图右击锚预览重建，示波器查看总览。建成四期轨道接驳港后用光导器连接穹轨。"));
         int mask=get(p).pages.getOrDefault(p.getUUID(),0)&((1<<PAGES.length)-1);
         p.sendSystemMessage(Component.literal("§b遗迹图鉴  "+Integer.bitCount(mask)+" / "+PAGES.length+"  §7共享半径 32 格"));
         for(int i=0;i<PAGES.length;i++){

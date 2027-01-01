@@ -70,7 +70,7 @@ public final class RuinNodes {
             var stack=e.getItemStack();
             if(!stack.is(R2.item("raw_refraction"))&&!stack.is(R2.item("plan"))&&!stack.is(R2.item("guide")))return;
             var state=e.getLevel().getBlockState(e.getPos());
-            if(state.is(NODE.get())&&state.getValue(LIT))e.setUseBlock(Event.Result.ALLOW);
+            if(state.is(NODE.get())&&state.getValue(LIT)||stack.is(R2.item("plan"))&&state.is(Panels79.get(0,8)))e.setUseBlock(Event.Result.ALLOW);
         }
     }
 

@@ -87,6 +87,7 @@ final class Rebuild77 {
             return root;
         }
     }
+    static boolean exists(ServerLevel w,BlockPos anchor){return Index.get(w).sites.containsKey(anchor);}
     static void remove(ServerLevel w,BlockPos anchor){
         var data=Index.get(w);
         if(data.sites.remove(anchor)!=null)data.setDirty();

@@ -1,0 +1,14 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "#side",
+    "side": "void_aperture:block/warp_vp_armor",
+    "cap": "minecraft:block/sea_lantern",
+    "glow": "minecraft:block/sea_lantern"
+  },
+  "elements": [
+    {"from":[0,0,0],"to":[16,5,16],"faces":{"west":{"texture":"#side","cullface":"west"},"down":{"texture":"#cap","cullface":"down"},"north":{"texture":"#side","cullface":"north"},"east":{"texture":"#side","cullface":"east"},"south":{"texture":"#side","cullface":"south"}}},
+    {"from":[0,5,0],"to":[16,11,16],"faces":{"west":{"texture":"#glow","cullface":"west"},"north":{"texture":"#glow","cullface":"north"},"east":{"texture":"#glow","cullface":"east"},"south":{"texture":"#glow","cullface":"south"}}},
+    {"from":[0,11,0],"to":[16,16,16],"faces":{"west":{"texture":"#side","cullface":"west"},"north":{"texture":"#side","cullface":"north"},"east":{"texture":"#side","cullface":"east"},"up":{"texture":"#cap","cullface":"up"},"south":{"texture":"#side","cullface":"south"}}}
+  ]
+}

@@ -96,6 +96,7 @@ public final class Events {
     @SubscribeEvent public static void levelTick(TickEvent.LevelTickEvent e) {
         if (e.phase != TickEvent.Phase.END || !(e.level instanceof ServerLevel level)) return;
         Workshop.finishTick(level);
+        City79.tick(level);
         for(var p:level.players())R2Player.tick(p);
         ApertureManager manager = ApertureManager.get(level);
         if (level.dimension() == Level.OVERWORLD) {

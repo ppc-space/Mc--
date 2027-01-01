@@ -63,6 +63,7 @@ public final class Restoration {
     static void remove(ServerLevel w,BlockPos pos){
         if(w.dimension()!=HollowGate.KEY)return;
         var index=Index.get(w);
+        City79.remove(w,pos);
         Rebuild77.remove(w,pos);
         Relay77.remove(w,pos);
         long key=ChunkPos.asLong(pos);
@@ -73,10 +74,10 @@ public final class Restoration {
     }
 
     public static boolean canNavigate(ServerPlayer p){
-        return (coverage(p)&4)!=0;
+        return (industrial(p.serverLevel(),p.position())&4)!=0;
     }
     static boolean active(ServerLevel w,BlockPos pos,int kind){
-        return kind>=0&&kind<3&&(coverage(w,pos.getCenter(),1<<kind)&(1<<kind))!=0;
+        return kind>=0&&kind<3&&((coverage(w,pos.getCenter(),1<<kind)&(1<<kind))!=0||City79.rank(w,pos.getCenter())>0);
     }
     static int coverage(ServerPlayer p){return coverage(p.serverLevel(),p.position(),7);}
     static int flags(ServerLevel w,BlockPos pos){
@@ -85,7 +86,9 @@ public final class Restoration {
     }
     // Bits 0..2 combine area services. Higher bits encode the best single base.
     static int industrial(ServerLevel w,net.minecraft.world.phys.Vec3 point){
-        return coverage(w,point,15);
+        int old=coverage(w,point,15);
+        int city=City79.rank(w,point);
+        return city==0?old:7|(Math.max(old>>3,city)<<3);
     }
     private static int coverage(ServerLevel w,net.minecraft.world.phys.Vec3 point,int wanted){
         var pos=BlockPos.containing(point);
@@ -167,7 +170,7 @@ public final class Restoration {
             index.setDirty();
             if(!p.isCreative())stack.shrink(COST[kind]);
             RuinNodes.markRestored(w,pos,kind);
-            if((flags|(1<<kind))==7)p.sendSystemMessage(Component.literal("§d三项设施已就绪 · 持物质蓝图右击空间锚预览工业基座。"));
+            if((flags|(1<<kind))==7)p.sendSystemMessage(Component.literal("§d三项设施已就绪 · 持物质蓝图右击空间锚预览前哨指挥站。"));
             w.playSound(null,pos,SoundEvents.BEACON_ACTIVATE,SoundSource.BLOCKS,1f,1f+.2f*kind);
             w.sendParticles(ParticleTypes.END_ROD,pos.getX()+.5,pos.getY()+1.2,pos.getZ()+.5,30,.5,.6,.5,.065);
             p.sendSystemMessage(Component.literal("§a"+name+"修复完成 · 空间锚周围 "+RADIUS+" 格内共享生效"));

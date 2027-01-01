@@ -132,7 +132,7 @@ public final class Relay77 extends SavedData {
         }
         selected.put(p,new Selection(src,now,true));
         var at=data.receivers.get(s.id);
-        note(p,at==null?"已选定，30 分钟内持光导器右击三级基地空间锚绑定。":"已绑定空间锚 "+at.toShortString()+"，持光导器在该锚确认解绑。");
+        note(p,at==null?"已选定，30 分钟内持光导器右击四期基地空间锚绑定。":"已绑定空间锚 "+at.toShortString()+"，持光导器在该锚确认解绑。");
         note(p,"双端加载时自动从终端相邻的本人储能设备扣 2 折能/秒，已启动四臂免扣。备用 "+left+" 秒。"
             +(left==BUFFER?"":"30 秒内潜行右击本终端，消耗 "+((BUFFER-left)*RATE)+" 折能补至 120 秒。"));
     }
@@ -162,7 +162,7 @@ public final class Relay77 extends SavedData {
             release.remove(p);remove(w,at);note(p,"已解除轨道联动。");return;
         }
         if(p.isShiftKeyDown()){note(p,"请普通右击空间锚绑定。");return;}
-        if(!Base77.complete(w,at)){note(p,"请先用物质蓝图完成三级重建。");return;}
+        if(!Base77.complete(w,at)){note(p,"请先用物质蓝图完成四期轨道接驳港。");return;}
         var pick=selected.get(p);
         if(pick==null||now<pick.time||now-pick.time>36000||!p.getUUID().equals(pick.source.owner)){
             note(p,"请先持光导器右击自己的穹轨控制器或整机终端。");return;
@@ -207,7 +207,7 @@ public final class Relay77 extends SavedData {
         data.links.forEach((at,link)->{
             link.paidUntil=-1;
             if(!OrbitMachine.loaded(w,at)){link.message="基地未加载";return;}
-            if(!Base77.complete(w,at)){link.message="接收塔待修复";return;}
+            if(!Base77.complete(w,at)){link.message="接驳港或原接收塔待修复";return;}
 
             var src=link.source;
             var from=w.getServer().getLevel(src.dimension);

@@ -1,0 +1,14 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "#side",
+    "side": "minecraft:block/light_blue_concrete",
+    "cap": "minecraft:block/amethyst_block",
+    "rail": "void_aperture:block/warp_sapphire"
+  },
+  "elements": [
+    {"from":[0,0,0],"to":[16,2,16],"faces":{"west":{"texture":"#rail","cullface":"west"},"down":{"texture":"#cap","cullface":"down"},"north":{"texture":"#rail","cullface":"north"},"east":{"texture":"#rail","cullface":"east"},"south":{"texture":"#rail","cullface":"south"}}},
+    {"from":[0,2,0],"to":[16,14,16],"faces":{"west":{"texture":"#side","cullface":"west"},"north":{"texture":"#side","cullface":"north"},"east":{"texture":"#side","cullface":"east"},"south":{"texture":"#side","cullface":"south"}}},
+    {"from":[0,14,0],"to":[16,16,16],"faces":{"west":{"texture":"#rail","cullface":"west"},"north":{"texture":"#rail","cullface":"north"},"east":{"texture":"#rail","cullface":"east"},"up":{"texture":"#cap","cullface":"up"},"south":{"texture":"#rail","cullface":"south"}}}
+  ]
+}

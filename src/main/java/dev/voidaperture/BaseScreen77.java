@@ -5,15 +5,15 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
-/** Read-only local survey captured at the instant the oscilloscope touches a node. */
+/** One server snapshot, opened from the anchor or any operational console. */
 final class BaseScreen77 extends Screen {
-    private static final int W=332,H=218,WHITE=0xffeef6ff,CYAN=0xff72ede0,SOFT=0xffacbfd6,
+    private static final int W=400,H=286,WHITE=0xffeef6ff,CYAN=0xff72ede0,SOFT=0xffacbfd6,
         GOLD=0xffffcd83,VIOLET=0xffc8afff;
-    private static final String[] SECTIONS={"工业基座","供能桁架","轨道接收塔","轨道联动"};
-    private static final String[] MACHINES={"相位推演阵列","光谐振星轨","空间应力退火炉"};
+    private static final String[] LEGACY={"工业基座","供能桁架","轨道接收塔"};
+    private static final String[] MACHINES={"相位推演阵列","光谐振星轨","空间应力退火炉","锁光井"};
     private final Base77.Report data;
     private BaseScreen77(Base77.Report d){
-        super(Component.literal("折光空腔 · 工业基地"));
+        super(Component.literal("折光空腔 · "+(d.theme()==-2?"原接收塔":d.theme()<0?"工业基地":City79.THEME[d.theme()])));
         data=d;
     }
     static void show(Base77.Report d){
@@ -25,6 +25,11 @@ final class BaseScreen77 extends Screen {
     private void right(GuiGraphics g,String text,int x,int y,int color){
         g.drawString(font,text,x-font.width(text),y,color,false);
     }
+    private void readout(GuiGraphics g,String name,String text,int y,int color){
+        g.drawString(font,name,12,y,SOFT,false);
+        var lines=font.split(Component.literal(text),W-85);
+        for(int i=0;i<Math.min(2,lines.size());i++)g.drawString(font,lines.get(i),71,y+11*i,color,false);
+    }
     @Override public void render(GuiGraphics g,int mx,int my,float partial){
         renderBackground(g);
         float scale=Math.min(1f,Math.min((width-6f)/W,(height-6f)/H));
@@ -34,45 +39,55 @@ final class BaseScreen77 extends Screen {
         try{
             pose.translate((width-W*scale)/2,(height-H*scale)/2,0);
             pose.scale(scale,scale,1);
+            boolean city=data.theme()>=0,old=data.theme()==-2;
             g.fill(0,0,W,H,0xff0d1728);
             g.fill(0,0,W,2,CYAN);
             g.fill(0,2,W,27,0xff182b41);
-            g.drawString(font,title,10,10,WHITE,false);
-            right(g,data.at().toShortString(),W-10,10,CYAN);
-            int rank=data.rank();
-            g.drawString(font,"侵蚀保护 "+data.radius()+" 格   工业服务 32 格",10,34,SOFT,false);
-            right(g,"本锚节能 "+rank*5+"%",W-10,34,CYAN);
-            for(int i=0;i<4;i++){
-                int x=10+i*79;
-                boolean done=i<rank;
-                g.fill(x,50,x+75,71,done?0xff16424a:0xff202d43);
-                g.fill(x,69,x+75,71,done?CYAN:0xff53667f);
-                g.drawCenteredString(font,SECTIONS[i],x+37,55,done?CYAN:SOFT);
+            g.drawString(font,title,12,10,WHITE,false);
+            right(g,(city?"城心 ":"锚点 ")+data.center().toShortString(),W-12,10,CYAN);
+            String area="锚点保护 "+data.radius()+" 格   "+(city?"城防与工业 ":"设施范围 ")+data.reach()+" 格";
+            g.drawString(font,area,12,34,SOFT,false);
+            right(g,"基地节能 "+Industry79.saving(data.rank())+"%",W-12,34,CYAN);
+            var phases=old?LEGACY:City79.NAME;
+            int width=(W-20)/phases.length;
+            for(int i=0;i<phases.length;i++){
+                int x=10+i*width;
+                boolean done=i<data.active();
+                boolean partialBuild=i<data.completed()||data.printing()&&i==data.active();
+                int accent=done?CYAN:partialBuild?GOLD:SOFT;
+                g.fill(x+1,50,x+width-2,71,done?0xff16424a:partialBuild?0xff382c26:0xff202d43);
+                g.fill(x+1,69,x+width-2,71,done||partialBuild?accent:0xff53667f);
+                g.drawCenteredString(font,phases[i],x+width/2,55,accent);
             }
-            String hint=data.flags()!=7?"设施 "+Integer.bitCount(data.flags())+"/3 · 空手右击锚查看修复材料":
-                rank<3?"物质蓝图右击锚预览"+SECTIONS[rank]+"，潜行右击施工":"轨道 · "+data.relay();
-            var lines=font.split(Component.literal(hint),W-20);
-            for(int i=0;i<Math.min(2,lines.size());i++)g.drawString(font,lines.get(i),10,78+i*11,rank==4?CYAN:GOLD,false);
-            g.drawString(font,"已加载的设备",10,105,VIOLET,false);
-            right(g,"运行 / 总数",195,105,SOFT);
-            right(g,"当前消耗",W-10,105,SOFT);
+            readout(g,"运行 "+data.active()+"/"+phases.length,data.state(),78,
+                data.printing()||data.completed()>data.active()?GOLD:WHITE);
+            readout(g,"能源调度",data.enabled()?"开启 · "+data.energy():data.energy(),101,
+                data.enabled()&&data.active()>=2?CYAN:SOFT);
+            readout(g,"轨道联动",data.relay(),124,data.online()?CYAN:SOFT);
+            g.fill(10,147,W-10,148,0xff33475d);
+            g.drawString(font,"已加载的设备",12,153,VIOLET,false);
+            right(g,"运行 / 总数",229,153,SOFT);
+            right(g,"当前加工消耗",W-12,153,SOFT);
             int total=0;
             int[] values=data.counts();
-            for(int i=0;i<3;i++){
-                int y=119+17*i;
-                g.fill(8,y,324,y+16,i%2==0?0xff19283e:0xff122136);
-                g.drawString(font,MACHINES[i],12,y+4,WHITE,false);
+            for(int i=0;i<MACHINES.length;i++){
+                int y=166+15*i;
+                g.fill(10,y,W-10,y+14,i%2==0?0xff19283e:0xff122136);
+                g.drawString(font,MACHINES[i],13,y+3,WHITE,false);
                 int active=values[i*3+1];
-                right(g,active+" / "+values[i*3],195,y+4,active>0?CYAN:SOFT);
+                right(g,active+" / "+values[i*3],229,y+3,active>0?CYAN:SOFT);
                 int use=values[i*3+2];
                 total+=use;
-                right(g,R2Device.le(use)+" LE/t",W-12,y+4,WHITE);
+                right(g,R2Device.le(use)+" LE/t",W-13,y+3,WHITE);
             }
-            g.drawString(font,"同类基地取最高等级",10,177,SOFT,false);
-            right(g,"合计 "+R2Device.le(total)+" LE/t",W-10,177,CYAN);
-            g.fill(10,192,W-10,193,0xff33475d);
-            g.drawString(font,"本次读数 · 再次使用示波器刷新",10,200,SOFT,false);
-            right(g,"ESC  关闭",W-10,200,WHITE);
+            String info=city&&data.active()>=3?"非扫描制造 +"+(data.active()>=5?20:10)+"%":"同类基地取最高等级";
+            g.drawString(font,info,12,232,SOFT,false);
+            right(g,"合计 "+R2Device.le(total)+" LE/t",W-12,232,CYAN);
+            g.fill(10,247,W-10,248,0xff33475d);
+            g.drawString(font,city?"红石粉右击主控台切换调度 · 空手潜行右击主控台返锚":
+                "使用物质蓝图右击空间锚预览施工",12,254,WHITE,false);
+            g.drawString(font,"本次读数 · 重新打开总览刷新",12,270,SOFT,false);
+            right(g,"ESC  关闭",W-12,270,WHITE);
         }finally{pose.popPose();}
     }
 }

@@ -42,6 +42,13 @@ final class R2Player {
                 Production.SHIELD_RADIUS-Math.sqrt(machine.getBlockPos().distToCenterSqr(p.position()));
             // Prefer the deepest field. Overlap never grants extra time.
             int kind=node==null?0:1,reserve=0;
+            var city=City79.nearest(w,p.position(),6);
+            if(city!=null){
+                double local=city.reach()-Math.sqrt(city.center.distToCenterSqr(p.position()));
+                if(local>depth){
+                    depth=local;kind=6;node=city.center;radius=city.reach();
+                }
+            }
             if(machineDepth>depth){
                 depth=machineDepth;kind=2;radius=Production.SHIELD_RADIUS;
                 node=machine.getBlockPos();
@@ -55,6 +62,9 @@ final class R2Player {
                 }else if(event.phase()==4){
                     safe=true;kind=4;node=null;radius=0;reserve=event.seconds();
                 }
+            }
+            if(safe&&kind==2&&city!=null&&city.center.distToCenterSqr(p.position())<=city.reach()*city.reach()){
+                kind=6;node=city.center;radius=city.reach();reserve=0;
             }
             if(safe&&kind==2)Production.sustain(machine);
             int personal=tag.getInt(FieldStabilizer.KEY);

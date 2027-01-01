@@ -1,0 +1,14 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "#side",
+    "side": "void_aperture:block/r61/base",
+    "cap": "void_aperture:block/orbit_silver_cap",
+    "rim": "void_aperture:block/orbit_silver_frame"
+  },
+  "elements": [
+    {"from":[0,0,0],"to":[16,2,16],"faces":{"west":{"texture":"#rim","cullface":"west"},"down":{"texture":"#cap","cullface":"down"},"north":{"texture":"#rim","cullface":"north"},"east":{"texture":"#rim","cullface":"east"},"south":{"texture":"#rim","cullface":"south"}}},
+    {"from":[0,2,0],"to":[16,14,16],"faces":{"west":{"texture":"#side","cullface":"west"},"north":{"texture":"#side","cullface":"north"},"east":{"texture":"#side","cullface":"east"},"south":{"texture":"#side","cullface":"south"}}},
+    {"from":[0,14,0],"to":[16,16,16],"faces":{"west":{"texture":"#rim","cullface":"west"},"north":{"texture":"#rim","cullface":"north"},"east":{"texture":"#rim","cullface":"east"},"up":{"texture":"#cap","cullface":"up"},"south":{"texture":"#rim","cullface":"south"}}}
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "#side",
+    "side": "minecraft:block/white_concrete",
+    "cap": "void_aperture:block/orbit_silver_frame",
+    "rim": "void_aperture:block/warp_vp_rim",
+    "trim": "void_aperture:block/warp_sapphire"
+  },
+  "elements": [
+    {"from":[0,0,0],"to":[16,2,16],"faces":{"west":{"texture":"#rim","cullface":"west"},"down":{"texture":"#cap","cullface":"down"},"north":{"texture":"#rim","cullface":"north"},"east":{"texture":"#rim","cullface":"east"},"south":{"texture":"#rim","cullface":"south"}}},
+    {"from":[0,2,0],"to":[16,4,16],"faces":{"west":{"texture":"#trim","cullface":"west"},"north":{"texture":"#trim","cullface":"north"},"east":{"texture":"#trim","cullface":"east"},"south":{"texture":"#trim","cullface":"south"}}},
+    {"from":[0,4,0],"to":[16,16,16],"faces":{"west":{"texture":"#side","cullface":"west"},"north":{"texture":"#side","cullface":"north"},"east":{"texture":"#side","cullface":"east"},"up":{"texture":"#cap","cullface":"up"},"south":{"texture":"#side","cullface":"south"}}}
+  ]
+}
