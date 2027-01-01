@@ -176,6 +176,22 @@ public final class FoldEnergy {
         }
         return sent;
     }
+    /** Automatic long-distance service may draw only from the station owner's own bank. */
+    static boolean tryRelay(ServerLevel level,BlockPos target,UUID owner,int cost){
+        if(cost<=0||!validConsumer(level,target,owner))return false;
+        return commit(()->{
+            for(var side:Direction.values()){
+                var at=target.relative(side);
+                var bank=bankAt(level,at);
+                if(!validSupply(level,at,bank,owner)||!owner.equals(bank.owner))continue;
+                if(bank.balance.payFor(cost,()->true)){
+                    bank.setChanged();
+                    return true;
+                }
+            }
+            return false;
+        });
+    }
     public static boolean tryWork(ServerLevel level, BlockPos target, UUID owner, int cost, BooleanSupplier work) {
         return cost>0&&commit(()->payBank(level,target,owner,cost,work));
     }

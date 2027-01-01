@@ -66,7 +66,9 @@ public final class RuinNodes {
         public static void expand(PlayerInteractEvent.RightClickBlock e){
             if(e.getHand()!=InteractionHand.MAIN_HAND||e.getUseBlock()==Event.Result.DENY
                     ||e.getLevel().dimension()!=HollowGate.KEY||!e.getEntity().isShiftKeyDown()
-                    ||!e.getItemStack().is(R2.item("raw_refraction"))||!e.getLevel().isLoaded(e.getPos()))return;
+                    ||e.getUseItem()==Event.Result.DENY||!e.getLevel().isLoaded(e.getPos()))return;
+            var stack=e.getItemStack();
+            if(!stack.is(R2.item("raw_refraction"))&&!stack.is(R2.item("plan"))&&!stack.is(R2.item("guide")))return;
             var state=e.getLevel().getBlockState(e.getPos());
             if(state.is(NODE.get())&&state.getValue(LIT))e.setUseBlock(Event.Result.ALLOW);
         }

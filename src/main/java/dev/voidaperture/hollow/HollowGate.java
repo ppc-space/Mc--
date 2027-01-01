@@ -188,7 +188,7 @@ public final class HollowGate {
         if(!atSite(p,pos,false))return Result.DENIED;
         ServerLevel w=p.serverLevel();
         if(!(w.getChunkSource().getGenerator() instanceof ShardGenerator)
-           ||!pos.equals(ShardGenerator.siteAt(pos.getX(),pos.getZ(),w.getChunkSource().randomState())))return Result.DENIED;
+           ||!ShardGenerator.validSite(pos,w.getChunkSource().randomState()))return Result.DENIED;
         var ledger=HollowLedger.get(w);
         if(!ledger.origins.containsKey(p.getUUID()))return Result.DENIED;
         boolean first=ledger.basin()&&ShardGenerator.FIRST.equals(pos);
@@ -206,6 +206,14 @@ public final class HollowGate {
         return r;
     }
     /** In-dimension only. Do not erase the overworld return address or exposure clock. */
+    public static String eyeReturn(ServerPlayer p){
+        var w=p.serverLevel();
+        if(!traveller(p)||w.dimension()!=KEY||!p.isShiftKeyDown()||!dev.voidaperture.EyeCore.sanctuary(p)
+            ||!HollowLedger.get(w).origins.containsKey(p.getUUID()))return "未找到有效的空腔往返记录";
+        var dest=landing(w);
+        if(dest==null)return "盆地入口受阻，未传送";
+        return travel(p,w,dest,180)?"已回到盆地入口 · 右击身后的暗淡碑返程":"折跃取消";
+    }
     public static String navigate(ServerPlayer p){
         var w=p.serverLevel();
         if(!traveller(p)||w.dimension()!=KEY||!p.isShiftKeyDown()||!p.isHolding(R2.item("guide"))

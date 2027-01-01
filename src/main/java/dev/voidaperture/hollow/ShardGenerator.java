@@ -84,21 +84,43 @@ public final class ShardGenerator extends ChunkGenerator {
         }
         return true;
     }
+    private static long worldSeed(RandomState r){
+        return r.getOrCreateRandomFactory(HollowGate.KEY.location()).at(0,19,0).nextLong();
+    }
+    private static boolean initial(BlockPos site){
+        return Math.hypot(site.getX()-8,site.getZ()+16)<=246;
+    }
+    static boolean validSite(BlockPos p,RandomState r){
+        // Previously generated relics still work. The caller also checks the real block and line of sight.
+        if(p.equals(siteAt(p.getX(),p.getZ(),r)))return true;
+        for(var t:Hinterland.get(worldSeed(r)).nearby(p.getX(),p.getZ()))
+            for(var port:t.ports())if(port.relic()&&port.pos().equals(p))return true;
+        return false;
+    }
     public static BlockPos nearest(net.minecraft.server.level.ServerLevel w,BlockPos pos,java.util.UUID player){
-        var r=w.getChunkSource().randomState();BlockPos best=null;double dist=Double.MAX_VALUE;
-        for(var site:List.of(FIRST,WEST)){
-            if(relic(site,r)&&available(w,player,site)&&site.distSqr(pos)<dist){
-                best=site;dist=site.distSqr(pos);
+        var r=w.getChunkSource().randomState();
+        BlockPos best=null;double dist=Double.MAX_VALUE;
+        if(available(w,player,FIRST)){best=FIRST;dist=pos.distSqr(FIRST);}
+        for(int i=-3;i<=3;i++)for(int j=-3;j<=3;j++){
+            if(i==0&&j==0)continue;
+            var site=siteAt(8+i*CELL,8+j*CELL,r);
+            double d=pos.distSqr(site);
+            if(initial(site)&&d<dist&&present(site,r)&&relic(site,r)&&available(w,player,site)){
+                best=site;dist=d;
             }
         }
-        for(int n=0;n<=88;n++){
-            if(dist<Math.pow(Math.max(0,n-2)*CELL,2))break;
+        int size=Hinterland.TILE,cx=Math.floorDiv(pos.getX(),size),cz=Math.floorDiv(pos.getZ(),size);
+        var map=Hinterland.get(worldSeed(r));
+        for(int n=0;n<=16;n++){
+            double lower=Math.max(0,(n-1)*size-175);
+            if(dist<lower*lower)break;
             for(int i=-n;i<=n;i++)for(int j=-n;j<=n;j++){
                 if(Math.max(Math.abs(i),Math.abs(j))!=n)continue;
-                var site=siteAt(pos.getX()+i*CELL,pos.getZ()+j*CELL,r);
-                if(site.equals(FIRST)||site.equals(WEST)||site.distSqr(pos)>=dist)continue;
-                if(!present(site,r)||!relic(site,r)||!available(w,player,site))continue;
-                best=site;dist=site.distSqr(pos);
+                for(var t:map.towns(cx+i,cz+j))for(var port:t.ports()){
+                    if(!port.relic())continue;
+                    var site=port.pos();double d=pos.distSqr(site);
+                    if(d<dist&&available(w,player,site)){best=site;dist=d;}
+                }
             }
         }
         return best;
@@ -129,7 +151,7 @@ public final class ShardGenerator extends ChunkGenerator {
         h=(h^(h>>>27))*0x94d049bb133111ebL;
         return ((h^(h>>>31))>>>11)*0x1.0p-52-1;
     }
-    private static double field(long seed,int x,int z,int scale){
+    static double field(long seed,int x,int z,int scale){
         int a=Math.floorDiv(x,scale),b=Math.floorDiv(z,scale);
         double u=smooth(Math.floorMod(x,scale)/(double)scale);
         double v=smooth(Math.floorMod(z,scale)/(double)scale);
@@ -157,18 +179,56 @@ public final class ShardGenerator extends ChunkGenerator {
         double shore=mix((radius-14)/15+.14*rough,shelf+.19,blend);
         int rise=(int)Math.round(5*Math.sin(Math.PI*Math.min(1,Math.max(0,(Math.atan2(a,v)-.23)/1.31))));
         int road=64+(u<0?-rise:rise);
+        // Warped continental shelves and thin drifting bands share a regional void mask.
+        double outer=smooth((radius-265)/235);
+        double wild=outer>0?Hinterland.wilderness(seed,x,z):0;
+        int wx=x+(int)(field(seed+712,x,z,135)*67);
+        int wz=z+(int)(field(seed+713,x,z,181)*82);
+        double belt=field(seed+710,wx,wz,345);
+        double drift=Math.max(0,1-Math.abs(belt)*10);
+        double plate=field(seed+714,wx,wz,188)+.32*folds+.16*rough;
+        double density=smooth((wild+.52)/.68);
+        double loss=outer*(1-density);
+        shore=mix(shore,plate-.17+.39*wild+.43*drift+.14*shelf,outer)-loss*.72;
+        var towns=Hinterland.get(seed).nearby(x,z);
+        Hinterland.Port local=null;
+        double urban=0;
+        for(var town:towns){
+            int tx=x-town.x(),tz=z-town.z();
+            if(Math.abs(tx)>242||Math.abs(tz)>242)continue;
+            double d=Math.hypot(tx,tz);
+            // Follow a warped bedrock spine rather than carving a circular city pad.
+            double cliff=Math.hypot(tx+31*folds,tz+28*rough);
+            urban=Math.max(urban,smooth((192+folds*30+rough*12-cliff)/98));
+            if(d<73||d>215)continue;
+            for(var port:town.ports()){
+                if(Math.hypot(port.pos().getX()-x,port.pos().getZ()-z)<=35){
+                    local=port;break;
+                }
+            }
+        }
+        if(urban>0)shore=Math.max(shore,urban*1.3-.52+.19*rough);
+        if(outer==1&&wild<-.52&&urban==0)shore=-1;
+        double depth=6+Math.min(21,Math.max(0,shore*21))+rough*4;
         double top=mix(road,55+15*folds+7*rough+12*shore,smooth((edge-4)/10));
-        double depth=6+Math.min(17,Math.max(0,shore*21))+rough*4;
-        BlockPos site=siteAt(x,z,r);
+        top=mix(top,64+folds*4+rough*2,urban);
+        BlockPos site=local!=null?local.pos():radius<290?siteAt(x,z,r):FIRST;
         int dx=x-site.getX(),dz=z-site.getZ();
+        if(local!=null){
+            long coords=local.turn().local(dx,dz);
+            dx=(int)(coords>>32);dz=(int)coords;
+        }
         double dist=Math.hypot(dx,dz);
         boolean far=!site.equals(FIRST)&&!site.equals(WEST);
-        boolean ruin=far&&dist<22&&present(site,r);
-        boolean ship=far&&Math.abs(dx)<=18&&Math.abs(dz)<=26&&vessel(site,r);
+        boolean place=local!=null||far&&initial(site)&&present(site,r);
+        boolean ruin=place&&dist<22;
+        boolean ship=place&&Math.abs(dx)<=18&&Math.abs(dz)<=26&&
+            (local!=null?local.type()==Hinterland.SHIP:vessel(site,r));
         int type=-1;
-        if(far&&dist<25&&present(site,r)&&!ship){
-            type=neighbour(site)?(site.getX()<-40?0:site.getX()>55?1:2):
+        if(place&&dist<25&&!ship){
+            type=local!=null?local.type():neighbour(site)?(site.getX()<-40?0:site.getX()>55?1:2):
                  factory.at(site.getX(),-7,site.getZ()).nextInt(3);
+            if(type==Hinterland.SHIP)type=-1;
         }
         if(type>=0&&Expedition.reserveLower(site.getX(),site.getZ()))type=0;
         if(ruin){
@@ -180,8 +240,10 @@ public final class ShardGenerator extends ChunkGenerator {
         double zone=field(seed+513,x,z,176);
         if(radius>54&&zone<-.33&&!ruin)shore-=.28;
         if(!ruin&&radius>42){
-            continents(c,seed,x,z,radius,rough,zone);
-            optics(c,seed,x,z,zone);
+            if(outer<1)continents(c,seed,x,z,radius,rough,zone,outer);
+            trails(c,seed,x,z,drift,wild,rough,outer);
+            if(outer==0||wild>-.25&&field(seed+912,x,z,93)>.18)
+                optics(c,seed,x,z,zone);
         }
         boolean plaza=!far&&dist<=6;
         int y=dock||plaza?64:(int)Math.round(top);
@@ -218,33 +280,50 @@ public final class ShardGenerator extends ChunkGenerator {
 
             if(plaza)landmark(c,dx,dz,y,site.equals(WEST),site.equals(FIRST));
         }
-        layers(c,seed,x,z,radius,rough,dx,dz,dist,site.getY()-1,type);
+        layers(c,seed,x,z,radius,rough,dx,dz,dist,site.getY()-1,type,outer,loss,plate,drift,local==null);
+        if(type<0||dist>20)DeepReach.draw(c,seed,x,z,wild,outer);
+        if(local==null&&outer>0&&urban<1)Province77.draw(c,seed,x,z,wild,outer*(1-urban));
+        if(local!=null&&type>=0&&dist<=12){
+            // Cut upper terrain out of occupied shafts before laying the decks.
+            int mid=site.getY()-1;
+            if(Math.max(Math.abs(dx),Math.abs(dz))<=9)c.clear(type==1?mid:mid-40,type==0?mid+20:mid+103);
+            station(c,dx,dz,mid,type!=1,type!=0);
+        }
 
         if(type>=0&&dx==-2&&dz==1)c.put(site.getY(),dev.voidaperture.RuinNodes.dormant());
         // A mine has no upper deck, so the eastern ring can pass over its roof.
-        if(type<0||dist>13||type==0&&x>=90&&x<=156&&z>=-216&&z<=-103)
-            BrokenOrbit.draw(c,seed,x,z);
+        if(Math.abs(x-8)<=146&&Math.abs(z+158)<=146&&
+            (type<0||dist>13||type==0&&x>=90&&x<=156&&z>=-216&&z<=-103))
+            BrokenOrbit.draw(c,seed,x,z,BrokenOrbit.first(seed));
+        if(local==null||dist>(ship?34:14))
+            for(var t:towns)for(var ring:t.rings())BrokenOrbit.draw(c,t.key(),x,z,ring);
         // The crown is independent of the ground. Its centre hangs above the chasm.
         if(a<=29&&z>=-47&&z<=-30)crown(c,u,z);
         if(ship)ResearchShip.draw(c,dx,dz,site.getY()-1,seed^site.asLong());
-        Expedition.draw(c,x,z,seed);
+        if(radius<295)Expedition.draw(c,x,z,seed);
+        for(var t:towns)if(Math.abs(x-t.x())<=94&&Math.abs(z-t.z())<=94)
+            Expedition.outskirts(c,t,x,z);
         if(x>=38&&x<=124&&z>=-26&&z<=29)
             Expedition.dock(c,x,z,siteAt(104,8,r));
         if(x==114&&z==-157)c.put(160,dev.voidaperture.ArchiveTerminal.ring());
         if(x==114&&z==-159)c.put(160,dev.voidaperture.RuinNodes.dormant());
-        if(ruin&&dist==0&&relic(site,r))c.put(site.getY(),HollowContent.RELIC.get());
+        if(ruin&&dist==0&&(local!=null?local.relic():relic(site,r)))c.put(site.getY(),HollowContent.RELIC.get());
+        EyeSites.draw(c,x,z,seed,towns);
+        if(radius>530)Frontier77.draw(c,seed,x,z);
         return c;
     }
 
     // Continuous fields cross cell boundaries. Cells only anchor individual buildings.
     private static void layers(Strata c,long seed,int x,int z,double radius,double rough,
-                               int dx,int dz,double dist,int mid,int type){
+                               int dx,int dz,double dist,int mid,int type,double outer,double loss,double plate,double trail,boolean starter){
         if(radius<35)return;
         double fade=smooth((radius-35)/31);
         double fault=field(seed+17,x,z,51);
         double drift=field(seed+11,x,z,85);
         double low=.45-Math.abs(fault)+rough*.19-(1-fade);
         double high=drift+.26*field(seed+22,x,z,23)-.32-(1-fade);
+        low-=outer*(.38-.18*trail)+loss*1.1;
+        high=mix(high,drift*.52+plate*.52+.18*rough-.36,outer)-loss*1.2;
         boolean mine=type==0||type==2, sky=type==1||type==2;
         double w=type<0?0:smooth((24-dist)/12);
         if(mine)low=Math.max(low,(17-dist)/18);
@@ -270,7 +349,7 @@ public final class ShardGenerator extends ChunkGenerator {
             for(int k=keel;k<=roof;k++)c.put(k,k==roof?Blocks.CALCITE:
                     k==keel+1?Blocks.AMETHYST_BLOCK:k<roof-2?Blocks.PURPUR_BLOCK:Blocks.TUFF);
         }
-        if(type>=0&&dist<=12)station(c,dx,dz,mid,mine,sky);
+        if(starter&&type>=0&&dist<=12)station(c,dx,dz,mid,mine,sky);
     }
 
     // Square helix, forty treads per turn. Landings always open to the south.
@@ -360,14 +439,28 @@ public final class ShardGenerator extends ChunkGenerator {
     }
     public static String region(net.minecraft.server.level.ServerLevel level,BlockPos p){
         int x=p.getX(),z=p.getZ();
+        if(p.getY()<75&&EyeSites.near(level,p)!=null)return "空腔之眼";
         if(Expedition.inside(x,p.getY(),z))return "天衡遗城";
         if(p.getY()>=154&&x>=109&&x<=139&&Math.abs(z+158)<=8)return "天环东接驳站";
         var random=level.getChunkSource().randomState();
         var site=siteAt(x,z,random);
-        if(!site.equals(FIRST)&&!site.equals(WEST)&&Math.abs(x-site.getX())<=18&&
+        if(initial(site)&&!site.equals(FIRST)&&!site.equals(WEST)&&Math.abs(x-site.getX())<=18&&
            Math.abs(z-site.getZ())<=26&&Math.abs(p.getY()-site.getY())<=18&&vessel(site,random))return "漂浮研究船";
         if(Math.hypot(x-8,z+16)<45&&p.getY()>40&&p.getY()<110)return "初始折光区";
         long seed=level.getChunkSource().randomState().getOrCreateRandomFactory(HollowGate.KEY.location()).at(0,19,0).nextLong();
+        for(var t:Hinterland.get(seed).nearby(x,z)){
+            if(Math.hypot(x-t.x(),z-t.z())<=56&&p.getY()>=89&&p.getY()<=181)return "天衡遗城";
+            for(var port:t.ports()){
+                long uv=port.turn().local(x-port.pos().getX(),z-port.pos().getZ());
+                if(port.type()==Hinterland.SHIP&&Math.abs((int)(uv>>32))<=18&&Math.abs((int)uv)<=26
+                        &&Math.abs(p.getY()-port.pos().getY())<=18)return "漂浮研究船";
+            }
+            if(Math.hypot(x-t.x(),z-t.z())<=190)return "遗城聚落";
+        }
+        if(Math.hypot(x-8,z+16)>500){
+            if(Hinterland.wilderness(seed,x,z)<-.52)return "寂静空域";
+            return Frontier77.region(seed,x,z);
+        }
         double zone=field(seed+513,x,z,176);
         if(p.getY()<39||zone<-.33&&p.getY()<92)return "空腔深层";
         if(zone>.28)return "光谱结晶区";
@@ -377,7 +470,18 @@ public final class ShardGenerator extends ChunkGenerator {
 
     // Each seed point is evaluated from both sides of any chunk boundary.
     // The most distant omitted centre is at least 3*56-20=148 blocks away.
-    private static void continents(Strata c,long seed,int x,int z,double range,double grit,double zone){
+    // Long, oblique fragment trails replace regular repeated island seeds outside the basin.
+    private static void trails(Strata c,long seed,int x,int z,double drift,double wild,double grit,double outer){
+        if(outer<=0||drift<.28||wild<-.48)return;
+        double grains=field(seed+733,x,z,19)+.4*grit;
+        double strength=drift*.87+grains*.55-(1-outer);
+        if(strength<.65)return;
+        int y=89+(int)(field(seed+734,x,z,135)*14+grit*4);
+        int depth=1+(int)((strength-.65)*15);
+        for(int k=0;k<depth;k++)c.put(y-k,k==0?Blocks.TUFF:k==depth-1?Blocks.AMETHYST_BLOCK:Blocks.BASALT);
+    }
+
+    private static void continents(Strata c,long seed,int x,int z,double range,double grit,double zone,double fade){
         if(range<48)return;
         int gx=Math.floorDiv(x+56,112), gz=Math.floorDiv(z+56,112);
         for(int i=gx-1;i<=gx+1;i++)for(int j=gz-1;j<=gz+1;j++){
@@ -387,7 +491,7 @@ public final class ShardGenerator extends ChunkGenerator {
             double size=roll<.30?1+3*t:roll<.65?6+6*t:roll<.87?16+16*t:roll<.97?40+40*t:102+23*t;
             if(Math.abs(dx)>size*1.15||Math.abs(dz)>size*1.15)continue;
             double d=Math.hypot(dx,dz)/size;
-            double margin=1-d+grit*.12-Math.max(0,(76-range)/27);
+            double margin=1-d+grit*.12-fade*1.2-Math.max(0,(76-range)/27);
             if(margin<=0)continue;
             double ridge=field(seed+89,x,z,24);
             int surface=(int)Math.round(101+sample(seed+79,i,j)*10+ridge*4+grit*2);
@@ -419,7 +523,19 @@ public final class ShardGenerator extends ChunkGenerator {
     private static void optics(Strata c,long seed,int x,int z,double zone){
         if(zone<.28)return;
         int i=Math.floorDiv(x+16,32),j=Math.floorDiv(z+16,32);
+        if(Math.hypot(i*32-8,j*32+16)>270){
+            // Unrestricted positions in neighbouring buckets; no beam lines on a regular grid.
+            for(int a=i-1;a<=i+1;a++)for(int b=j-1;b<=j+1;b++){
+                if(sample(seed+209,a,b)<.31)continue;
+                int u=x-a*32-(int)(sample(seed+202,a,b)*16),v=z-b*32-(int)(sample(seed+203,a,b)*16);
+                crystal(c,seed,a,b,u,v);
+            }
+            return;
+        }
         int u=x-i*32-(int)(sample(seed+202,i,j)*6),v=z-j*32-(int)(sample(seed+203,i,j)*6);
+        crystal(c,seed,i,j,u,v);
+    }
+    private static void crystal(Strata c,long seed,int i,int j,int u,int v){
         if(Math.abs(u)>10||Math.abs(v)>8)return;
         boolean beam=sample(seed+204,i,j)>.67;
         int root=20+(int)(5*sample(seed+205,i,j));

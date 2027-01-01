@@ -1,4 +1,9 @@
 {
+  "block.void_aperture.frontier_vault_0": "断舰坞宝库",
+  "block.void_aperture.frontier_vault_1": "镜晶圣殿宝库",
+  "block.void_aperture.frontier_vault_2": "深层熔井宝库",
+  "block.void_aperture.abyss_eye": "空腔之眼核心",
+  "block.void_aperture.eye_lens": "共鸣透镜",
   "block.void_aperture.resonance_archive": "谐振塔档案终端",
   "block.void_aperture.annealing_archive": "退火工坊档案终端",
   "block.void_aperture.navigation_archive": "导航阵列档案终端",

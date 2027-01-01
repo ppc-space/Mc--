@@ -63,6 +63,8 @@ public final class Restoration {
     static void remove(ServerLevel w,BlockPos pos){
         if(w.dimension()!=HollowGate.KEY)return;
         var index=Index.get(w);
+        Rebuild77.remove(w,pos);
+        Relay77.remove(w,pos);
         long key=ChunkPos.asLong(pos);
         var bucket=index.buckets.get(key);
         if(bucket==null||bucket.remove(pos)==null)return;
@@ -77,6 +79,14 @@ public final class Restoration {
         return kind>=0&&kind<3&&(coverage(w,pos.getCenter(),1<<kind)&(1<<kind))!=0;
     }
     static int coverage(ServerPlayer p){return coverage(p.serverLevel(),p.position(),7);}
+    static int flags(ServerLevel w,BlockPos pos){
+        var bucket=Index.get(w).buckets.get(ChunkPos.asLong(pos));
+        return bucket==null?0:bucket.getOrDefault(pos,0);
+    }
+    // Bits 0..2 combine area services. Higher bits encode the best single base.
+    static int industrial(ServerLevel w,net.minecraft.world.phys.Vec3 point){
+        return coverage(w,point,15);
+    }
     private static int coverage(ServerLevel w,net.minecraft.world.phys.Vec3 point,int wanted){
         var pos=BlockPos.containing(point);
         if(w.dimension()!=HollowGate.KEY)return 0;
@@ -96,7 +106,13 @@ public final class Restoration {
                     var state=chunk.getBlockState(entry.getKey());
                     if(state.is(RuinNodes.dormant())&&state.getValue(LIT)){
                         mask|=entry.getValue();
-                        if((mask&wanted)==wanted)return mask;
+                        if(wanted==15){
+                            if(entry.getValue()==7){
+                                int rank=Base77.rank(w,entry.getKey());
+                                if(rank>(mask>>3))mask=7|(rank<<3);
+                                if(rank==4)return mask;
+                            }
+                        }else if((mask&wanted)==wanted)return mask;
                         continue;
                     }
                     it.remove();
@@ -112,6 +128,7 @@ public final class Restoration {
         var w=p.serverLevel();
         var stack=p.getMainHandItem();
         if(w.dimension()!=HollowGate.KEY||stack.is(R2.item("raw_refraction")))return false;
+        if(Base77.interact(p,pos))return true;
         int kind=-1;
         if(!stack.isEmpty()){
             for(int i=0;i<KEYS.length;i++)if(stack.is(material(i))){kind=i;break;}
@@ -131,6 +148,8 @@ public final class Restoration {
                     .append(" §7· ").append(PARTS[i]).append(" ×").append(COST[i]);
             }
             if(radius==16)text.append("\n§7潜行持 4 枚折光晶体右击可将侵蚀保护扩至 24 格");
+            text.append("\n§b示波器右击查看工业总览");
+            if(flags==7)text.append("\n§d").append(Base77.summary(w,pos));
             p.sendSystemMessage(Component.literal(text.toString()));
             return true;
         }
@@ -148,6 +167,7 @@ public final class Restoration {
             index.setDirty();
             if(!p.isCreative())stack.shrink(COST[kind]);
             RuinNodes.markRestored(w,pos,kind);
+            if((flags|(1<<kind))==7)p.sendSystemMessage(Component.literal("§d三项设施已就绪 · 持物质蓝图右击空间锚预览工业基座。"));
             w.playSound(null,pos,SoundEvents.BEACON_ACTIVATE,SoundSource.BLOCKS,1f,1f+.2f*kind);
             w.sendParticles(ParticleTypes.END_ROD,pos.getX()+.5,pos.getY()+1.2,pos.getZ()+.5,30,.5,.6,.5,.065);
             p.sendSystemMessage(Component.literal("§a"+name+"修复完成 · 空间锚周围 "+RADIUS+" 格内共享生效"));

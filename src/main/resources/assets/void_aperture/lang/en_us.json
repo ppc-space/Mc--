@@ -1,4 +1,9 @@
 {
+  "block.void_aperture.frontier_vault_0": "Broken Dock Vault",
+  "block.void_aperture.frontier_vault_1": "Prism Sanctum Vault",
+  "block.void_aperture.frontier_vault_2": "Deep Crucible Vault",
+  "block.void_aperture.abyss_eye": "Hollow Eye Core",
+  "block.void_aperture.eye_lens": "Resonance Lens",
   "block.void_aperture.resonance_archive": "Resonance Tower Archive",
   "block.void_aperture.annealing_archive": "Annealing Workshop Archive",
   "block.void_aperture.navigation_archive": "Navigation Array Archive",

@@ -45,7 +45,7 @@ public final class JadeMachines implements IWailaPlugin {
                 if(d.burn>0)t.putInt("Fuel",d.burn);
                 if(d.progress>0){
                     t.putInt("Progress",d.progress);t.putInt("Duration",line.duration());
-                    t.putBoolean("Advancing",d.rate<0&&"运行".equals(d.status)||"扫描中".equals(d.status)||"原矿复制".equals(d.status));
+                    t.putBoolean("Advancing",d.rate<0&&("运行".equals(d.status)||d.status.startsWith("基地")||d.status.startsWith("谐振塔")||d.status.startsWith("退火工坊"))||"扫描中".equals(d.status)||"原矿复制".equals(d.status));
                 }
                 if(line.recipe()!=null||d.id().equals("parallel")){
                     t.putString("Mode",line.paused?"暂停":line.continuous?"连续":"单批");

@@ -26,11 +26,13 @@ final class R2Player {
     }
     record Destination(BlockPos from,BlockPos to,long deadline){}
     private static final Map<ServerPlayer,Destination> cache=new WeakHashMap<>();
+    private static final Map<ServerPlayer,Destination> eyes=new WeakHashMap<>();
     static void tick(ServerPlayer p){
         if(!p.isAlive())return;
         var w=p.serverLevel();var tag=p.getPersistentData();
         boolean hollow=w.dimension()==HollowGate.KEY;
         boolean timed=hollow&&!p.isSpectator()&&!p.isCreative();
+        var event=EyeSync.tick(p);
         if(timed){
             var node=RuinNodes.nearest(p,6);
             int radius=node==null?0:RuinNodes.radius(w,node);
@@ -44,9 +46,17 @@ final class R2Player {
                 depth=machineDepth;kind=2;radius=Production.SHIELD_RADIUS;
                 node=machine.getBlockPos();
                 reserve=machine.energy/(20*Production.SHIELD_COST);
-                if(depth>=0)Production.sustain(machine);
+
             }
             boolean safe=depth>=0;
+            if(event!=null){
+                if(event.phase()==3&&event.center().distToCenterSqr(p.position())<=1600){
+                    safe=true;kind=5;node=event.center();radius=40;reserve=0;
+                }else if(event.phase()==4){
+                    safe=true;kind=4;node=null;radius=0;reserve=event.seconds();
+                }
+            }
+            if(safe&&kind==2)Production.sustain(machine);
             int personal=tag.getInt(FieldStabilizer.KEY);
             if(!safe&&personal>0){
                 safe=true;kind=3;radius=0;node=null;
@@ -89,14 +99,27 @@ final class R2Player {
                 if(tag.contains(AGE)||tag.contains(FieldStabilizer.KEY)||tag.contains(GLOW))clear(p);
             }else removeGlow(p);
         }
+        if(event!=null&&(event.phase()==1||event.phase()==2)){
+            if(w.getGameTime()%20==0)Gate.note(p,(event.phase()==1?"校准 "+Integer.bitCount(event.mask())+"/3":"三镜共鸣 · 右击核心")+" · "+event.seconds()+" 秒");
+            return;
+        }
         if(w.getGameTime()%5!=0)return;
-        if(hollow&&p.isHolding(R2.item("plan"))){
+        if(hollow&&p.isHolding(R2.item("plan"))&&!p.getMainHandItem().is(R2.item("scope"))){
             if(w.getGameTime()%10!=0)return;
+            if(event!=null&&event.phase()==3&&eyes.get(p)!=null&&event.center().equals(eyes.get(p).to()))eyes.remove(p);
             var sites=ShardGenerator.firstArchives(w);
             int next=-1;
             for(int i=0;i<sites.length;i++)if(!Archive74.knows(p,i)&&
                     (next<0||sites[i].distToCenterSqr(p.position())<sites[next].distToCenterSqr(p.position())))next=i;
-            if(next<0){Gate.note(p,"遗迹图鉴 3/3 · 对空右击查看修复材料");return;}
+            if(next<0){
+                var hint=eyes.get(p);
+                if(hint==null||hint.deadline()<w.getGameTime()||!hint.from().closerThan(p.blockPosition(),96)){
+                    hint=new Destination(p.blockPosition(),EyeSites.locate(w,p.blockPosition()),w.getGameTime()+160);
+                    eyes.put(p,hint);
+                }
+                Gate.note(p,hint.to()==null?"未发现空腔之眼 · 继续向外探索":"空腔之眼 · Y23 "+bearing(p,hint.to()));
+                return;
+            }
             String name=switch(next){case 0->"舰桥";case 1->"遗城档案室";default->"天环东站";};
             var to=sites[next];
             Gate.note(p,"§b首区档案 · "+name+" "+bearing(p,to)+" · Y "+to.getY()+" · 右击收录");
@@ -104,6 +127,11 @@ final class R2Player {
             if(p.pick(6,0,false) instanceof net.minecraft.world.phys.BlockHitResult hit&&hit.getType()==net.minecraft.world.phys.HitResult.Type.BLOCK){
                 var machine=FactoryIO.core(w,hit.getBlockPos());
                 if(machine!=null){Gate.note(p,machine.reading()+" · "+(w.getGameTime()-machine.line.flowTime<=20?machine.line.flow:"无流量"));return;}
+            }
+            if(hollow){
+                var hint=Frontier77.hint(p);
+                Gate.note(p,hint.label()+(hint.pos()==null?"":" · "+bearing(p,hint.pos())));
+                return;
             }
             double d=w.dimension()==Level.OVERWORLD?ApertureManager.get(w).nearestRift(p.position()):Double.POSITIVE_INFINITY;
             if(!Double.isFinite(d)){Gate.note(p,"示波器  ──────────  未找到裂隙");return;}

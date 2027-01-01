@@ -6,17 +6,17 @@ import net.minecraft.world.level.block.Blocks;
 
 /** The first expedition has a connected approach. Farther cities rotate as a unit. */
 final class Expedition {
-    private static final int STEP=576;
+
     private static final Block GOLD=Blocks.YELLOW_TERRACOTTA, CYAN=Blocks.CYAN_TERRACOTTA,
         VIOLET=Blocks.AMETHYST_BLOCK, LIGHT=Blocks.SEA_LANTERN;
     private Expedition(){}
-    private static int offset(int t){return Math.floorMod(t+STEP/2,STEP)-STEP/2;}
+
     static boolean reserveLower(int x,int z){
-        return Math.abs(offset(x-8))<=78&&Math.abs(offset(z+184))<=78
+        return Math.abs((x-8))<=78&&Math.abs((z+184))<=78
             || x>=-14&&x<=150&&z>=-215&&z<=-64;
     }
     static boolean inside(int x,int y,int z){
-        return y>=89&&y<=181&&Math.hypot(offset(x-8),offset(z+184))<=56;
+        return y>=89&&y<=181&&Math.hypot((x-8),(z+184))<=56;
     }
 
     // Keep the top five blocks empty even where a bridge passes through a cliff.
@@ -35,20 +35,10 @@ final class Expedition {
         }
     }
     static void draw(ShardGenerator.Strata c,int x,int z,long seed){
-        int u=offset(x-8),v=offset(z+184);
-        int cx=x-u,cz=z-v;
-        boolean first=cx==8&&cz==-184;
-        long city=seed^(cx*341873128712L+cz*132897987541L);
+        int u=x-8,v=z+184;
+        long city=seed^(8L*341873128712L-184L*132897987541L);
         city^=city>>>29;
-        if(!first){
-            int turns=(int)(city>>>17)&3;
-            for(int i=0;i<turns;i++){int t=u;u=-v;v=t;}
-        }
         if(Math.abs(u)<=60&&Math.abs(v)<=60)GrandRuin.draw(c,u,v,city);
-        if(!first){
-            if(v>50&&v<=90)way(c,u,v,100-Math.min(36,v-50),GOLD);
-            return;
-        }
         // A flat turn at every corner leaves the stair centreline unobstructed.
         if(x>=34&&x<=42&&Math.abs(z+24)<=2)way(c,z+24,x,64,GOLD);
         if(z<=-24&&z>=-122&&Math.abs(x-40)<=2)
@@ -63,6 +53,13 @@ final class Expedition {
             way(c,x-95,z,128+Math.min(22,Math.max(0,z+182)),VIOLET);
         if(x>=95&&x<=108&&Math.abs(z+158)<=2)
             way(c,z+158,x,150+Math.min(9,Math.max(0,x-97)),VIOLET);
+    }
+
+    static void outskirts(ShardGenerator.Strata c,Hinterland.Town city,int x,int z){
+        long uv=city.turn().local(x-city.x(),z-city.z());
+        int u=(int)(uv>>32),v=(int)uv;
+        if(Math.abs(u)<=60&&Math.abs(v)<=60)GrandRuin.draw(c,u,v,city.key());
+        if(v>50&&v<=90)way(c,u,v,100-Math.min(36,v-50),GOLD);
     }
 
     // Align with the seed-dependent port hatch, keeping the central relic free.

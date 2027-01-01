@@ -30,13 +30,17 @@ final class OrbitalHaze {
             double dx=a.x()-eye.x,dz=a.z()-eye.z,r=a.radius();
             if(dx*dx+dz*dz>(r+470)*(r+470))continue;
             boolean first=a.x()==8&&a.z()==-158;
-            double ct=39*Math.cos(a.phase()),st=39*Math.sin(a.phase());
+            double ct=a.tilt()*Math.cos(a.phase()),st=a.tilt()*Math.sin(a.phase());
             for(int i=0;i<N;i+=step){
                 int j=i+step;
-                int joint=(i/16+1)%12;
-                if((a.breaks()&(1<<joint))!=0&&Math.abs(i+.5*step-i/16*16-8)*Math.PI*2*r/N<10)continue;
+                double angle=(i+.5*step)*Math.PI*2/N;
+                if(!a.visible(angle)||a.debris()&&i%5<2)continue;
+                double sector=(angle-a.spin())*6/Math.PI;
+                int slot=(int)Math.floor(sector);
+                int joint=Math.floorMod(slot+1,12);
+                if((a.breaks()&(1<<joint))!=0&&Math.abs(sector-slot-.5)*Math.PI*r/6<10)continue;
                 double x=dx+X[i]*r,z=dz+Z[i]*r,xx=dx+X[j]*r,zz=dz+Z[j]*r;
-                double y=125+ct*X[i]-st*Z[i],yy=125+ct*X[j]-st*Z[j];
+                double y=a.base()+ct*X[i]-st*Z[i],yy=a.base()+ct*X[j]-st*Z[j];
                 if(first){
                     y=Math.max(y,123-Math.max(0,72-Z[i]*r));
                     yy=Math.max(yy,123-Math.max(0,72-Z[j]*r));

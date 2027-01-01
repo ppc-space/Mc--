@@ -16,8 +16,8 @@ final class ErosionSync {
     record State(int seconds,int stage,int kind,BlockPos center,int radius,int reserve,int modules){}
     private static final SimpleChannel NET=NetworkRegistry.ChannelBuilder
         .named(ResourceLocation.fromNamespaceAndPath(VoidAperture.ID,"erosion"))
-        .networkProtocolVersion(()->"2").clientAcceptedVersions("2"::equals)
-        .serverAcceptedVersions("2"::equals).simpleChannel();
+        .networkProtocolVersion(()->"4").clientAcceptedVersions("4"::equals)
+        .serverAcceptedVersions("4"::equals).simpleChannel();
     private static final WeakHashMap<ServerPlayer,State> sent=new WeakHashMap<>();
     private static State current;
     static State current(){return current;}
@@ -26,19 +26,19 @@ final class ErosionSync {
         NET.messageBuilder(State.class,0,NetworkDirection.PLAY_TO_CLIENT)
             .encoder((s,b)->{
                 b.writeVarInt(s.seconds).writeByte(s.stage).writeByte(s.kind);
-                if(s.kind==1||s.kind==2)b.writeBlockPos(s.center);
+                if(s.kind==1||s.kind==2||s.kind==5)b.writeBlockPos(s.center);
                 b.writeByte(s.radius);b.writeVarInt(s.reserve);b.writeByte(s.modules);
             }).decoder(ErosionSync::read)
             .consumerMainThread((s,ctx)->{current=s.seconds==0?null:s;ctx.get().setPacketHandled(true);}).add();
     }
     private static State read(FriendlyByteBuf b){
         int left=b.readVarInt(),stage=b.readUnsignedByte(),kind=b.readUnsignedByte();
-        BlockPos pos=kind==1||kind==2?b.readBlockPos():null;
-        return new State(left,stage,kind,pos,b.readUnsignedByte(),b.readVarInt(),b.readUnsignedByte()&7);
+        BlockPos pos=kind==1||kind==2||kind==5?b.readBlockPos():null;
+        return new State(left,stage,kind,pos,b.readUnsignedByte(),b.readVarInt(),b.readUnsignedByte()&63);
     }
     static int nearby(ServerPlayer p){
         var previous=sent.get(p);
-        return previous==null||p.tickCount%5==0?Restoration.coverage(p):previous.modules();
+        return previous==null||p.tickCount%5==0?Restoration.industrial(p.serverLevel(),p.position()):previous.modules();
     }
     static void send(ServerPlayer p,State s){
         State old=sent.get(p);

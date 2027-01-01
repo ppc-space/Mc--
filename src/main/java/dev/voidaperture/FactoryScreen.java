@@ -93,7 +93,7 @@ final class FactoryScreen extends AbstractContainerScreen<FactoryMenu>{
                 g.drawString(font,s,183,y0,TEXT,false);if((y0+=12)>188)break;
             }
         }else if(tab==0){
-            boolean regional=id().equals("anneal")||id().equals("spectrum")&&(v(29)&16)!=0;
+            boolean regional=id().equals("anneal")||id().equals("spectrum")||id().equals("logic");
             String info=menu.number(6)>0?"余燃 "+menu.number(6):regional?"预计还需 "+R2Device.le(v(28)*v(106))+" LE":
                 v(9)>0?"本批 "+R2Device.le(v(28)*v(9))+" LE":"点击接面配置";
             if(v(9)>0&&!id().equals("abyss")&&!id().equals("anneal")){

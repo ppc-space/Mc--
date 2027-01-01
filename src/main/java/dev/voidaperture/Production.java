@@ -95,12 +95,29 @@ final class Production {
         return d.getLevel() instanceof ServerLevel w&&w.dimension()==HollowGate.KEY
             &&Restoration.active(w,d.getBlockPos(),kind);
     }
+    private static final Set<String> INDUSTRIAL=Set.of("logic","spectrum","anneal");
+    // Ephemeral, per device. Input ports and open menus share the same sample as the job.
+    private long nextBaseCheck;
+    private int baseLevel;
+    private int industrialLevel(){
+        if(!(d.getLevel() instanceof ServerLevel w)||w.dimension()!=HollowGate.KEY)return 0;
+        long now=w.getGameTime();
+        if(now>=nextBaseCheck||now<nextBaseCheck-20){
+            baseLevel=Math.max(0,Math.min(4,Base77.level(w,d.getBlockPos())));
+            nextBaseCheck=now+20;
+        }
+        return baseLevel;
+    }
     // Factory IO, the machine panel and the server debit all use this same per-tick rate.
     int price(){
         var r=recipe();
         if(r==null)return 0;
         if(d.id().startsWith("energy"))return R2Device.COST[d.tier()];
-        if(d.id().equals("anneal")&&restored(1))return r.price()-r.price()/4;
+        if(INDUSTRIAL.contains(d.id())){
+            int saving=5*industrialLevel();
+            if(d.id().equals("anneal")&&restored(1))saving+=25;
+            return r.price()-r.price()*saving/100;
+        }
         return r.price();
     }
     int estimatedTicks(){
@@ -127,7 +144,7 @@ final class Production {
     void process(ServerLevel w){
         var r=recipe();String k=d.id();fault=null;
         if(r==null){d.status="在线";return;}
-        if(Set.of("logic","spectrum","anneal").contains(k)&&w.dimension()!=HollowGate.KEY){d.status="仅限折光空腔";return;}
+        if(INDUSTRIAL.contains(k)&&w.dimension()!=HollowGate.KEY){d.status="仅限折光空腔";return;}
         int qty=count();
         for(int i=0;i<r.inputs().size();i++){
             ItemStack v=d.getItem(i);
@@ -154,7 +171,10 @@ final class Production {
             for(int i=0;i<r.inputs().size();i++)locks[i]=d.getItem(i).copyWithCount(qty);
         }
         boolean resonating=surveying&&restored(0);
-        d.status=resonating?"谐振塔 · 扫描提速 25%":
+        if(baseLevel>0&&debit<r.price()&&INDUSTRIAL.contains(k)){
+            int saving=(r.price()-debit)*100/r.price();
+            d.status="基地"+baseLevel+" · 节能"+saving+"%"+(resonating?" 扫描+25%":surveying?" 扫描中":"");
+        }else d.status=resonating?"谐振塔 · 扫描提速 25%":
             k.equals("anneal")&&debit<r.price()?"退火工坊 · 节能 25%":surveying?"扫描中":"运行";
         d.rate=-debit;d.energy-=debit;
         // Credit only a running, paid scan tick with a valid beam. Bonus progress

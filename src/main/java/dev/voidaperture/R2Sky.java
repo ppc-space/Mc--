@@ -94,13 +94,13 @@ public final class R2Sky {
         }
     }
     @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut e){
-        ErosionSync.reset();HollowHorizon.reset();exposure=0;
+        EyeSync.reset();ErosionSync.reset();HollowHorizon.reset();exposure=0;
     }
     @SubscribeEvent public static void dust(TickEvent.ClientTickEvent e){
         if(e.phase!=TickEvent.Phase.END)return;
         var mc=Minecraft.getInstance();
         if(mc.level==null||mc.level.dimension()!=HollowGate.KEY){
-            exposure=0;ErosionSync.reset();HollowHorizon.reset();return;
+            exposure=0;EyeSync.reset();ErosionSync.reset();HollowHorizon.reset();return;
         }
         if(mc.isPaused()||mc.player==null)return;
         exposure+=(HollowHorizon.stage()*.25f-exposure)*.06f;

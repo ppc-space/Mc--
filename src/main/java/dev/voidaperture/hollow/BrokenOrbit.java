@@ -6,7 +6,7 @@ import net.minecraft.world.level.block.Blocks;
 /** Polar coordinates keep each deck, docking bay and torn end continuous across chunks. */
 final class BrokenOrbit {
     private BrokenOrbit() {}
-    private static final int SPACING=640;
+
     private static final double ARC=Math.PI/6;
     private static final Block FRAME=Blocks.DEEPSLATE_TILES, RIB=Blocks.POLISHED_BASALT,
         LIGHT=Blocks.SEA_LANTERN, LENS=Blocks.CYAN_STAINED_GLASS, TRIM=Blocks.SMOOTH_QUARTZ;
@@ -18,32 +18,52 @@ final class BrokenOrbit {
         return ((h^(h>>>31))>>>11)*0x1.0p-52-1;
     }
 
-    static HollowHorizon.Arc outline(long seed,int i,int j){
-        boolean first=i==0&&j==0;
+    static HollowHorizon.Arc first(long seed){
         int mask=0;
-        for(int n=0;n<12;n++)if(n==4||n==9||noise(seed+327+n,i,j)<-.32)mask|=1<<n;
-        return new HollowHorizon.Arc(8+i*SPACING,-158+j*SPACING,
-            first?123:(float)(174+68*noise(seed+95,i,j)),
-            first?-.50f:(float)(noise(seed+99,i,j)*Math.PI),mask);
+        for(int n=0;n<12;n++)if(n==4||n==9||noise(seed+327+n,0,0)<-.32)mask|=1<<n;
+        return new HollowHorizon.Arc(8,-158,123,-.50f,mask,4095,0,125,39);
     }
 
-    static void draw(ShardGenerator.Strata c,long seed,int x,int z){
-        int i=Math.floorDiv(x-8+320,SPACING), j=Math.floorDiv(z+158+320,SPACING);
-        int u=x-8-i*SPACING, v=z+158-j*SPACING;
-        boolean first=i==0&&j==0;
-        double radius=first?123:174+68*noise(seed+95,i,j);
+    static HollowHorizon.Arc variant(int x,int z,int form,float phase,java.util.SplittableRandom rng){
+        int mask=0;
+        for(int k=0;k<12;k++)if(rng.nextDouble()<.32)mask|=1<<k;
+        mask|=1<<rng.nextInt(12);
+        int sectors=switch(form){
+            case 2 -> 63;
+            case 4 -> 0b100010010001;
+            default -> 4095;
+        };
+        return new HollowHorizon.Arc(x,z,rng.nextInt(109,207),phase,mask,sectors,
+                (float)rng.nextDouble(2*Math.PI),form==4?34:form==3?103:118,
+                form==4?12:form==3?62:rng.nextInt(8,39));
+    }
+
+    static void draw(ShardGenerator.Strata c,long seed,int x,int z,HollowHorizon.Arc arc){
+        int u=x-arc.x(),v=z-arc.z();
+        boolean first=arc.x()==8&&arc.z()==-158;
+        double radius=arc.radius();
         double radial=Math.hypot(u,v)-radius, width=Math.abs(radial);
         if(width>23)return;
         double angle=Math.atan2(v,u), span=ARC*radius;
-        int local=(int)Math.floor(angle/ARC+.5), sector=Math.floorMod(local,12);
-        double along=(angle-local*ARC)*radius, distance=Math.abs(along);
+        if(!arc.visible(angle))return;
+        int local=(int)Math.floor((angle-arc.spin())/ARC+.5), sector=Math.floorMod(local,12);
+        double along=(angle-arc.spin()-local*ARC)*radius, distance=Math.abs(along);
         int joint=(sector+(along>0?1:0))%12;
-        // Both sides of a break use the same joint id, including the atan2 seam.
-        double damage=noise(seed+327+joint,i,j);
-        boolean broken=joint==4||joint==9||damage<-.32;
+        double damage=noise(seed+327+joint,first?0:arc.x(),first?0:arc.z());
+        boolean broken=(arc.breaks()&(1<<joint))!=0;
         double torn=span*.5-distance-(broken?9+damage*4:0);
-        double phase=first?-.50:noise(seed+99,i,j)*Math.PI;
-        int y=125+(int)Math.round(39*Math.cos(angle+phase));
+        int y=Math.round(arc.base()+(float)(arc.tilt()*Math.cos(angle+arc.phase())));
+        if(arc.debris()){
+            // Buried girders, severed rail and detached inspection plates.
+            double shear=radial+2*Math.sin(along*.22);
+            if(Math.abs(shear)>8||distance>span*.41||noise(seed+91,x,z)<-.63)return;
+            int deck=y+(int)(shear*.45+Math.sin(along*.23)*2);
+            if(Math.abs(shear)>4||Math.abs(along%13)<2){
+                c.put(deck-1,RIB);
+                c.put(deck,noise(seed+181,x,z)>.94?LIGHT:FRAME);
+            }else if(noise(seed+83,x,z)>.25)c.put(deck-2,Blocks.CRACKED_DEEPSLATE_TILES);
+            return;
+        }
         // Leave the original entry crown (top Y=108) visible under the southern span.
         if(first)y=Math.max(123-Math.max(0,72-v),y);
         // A fixed five-wide radial transfer corridor joins the eastern ruin bridge.

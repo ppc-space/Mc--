@@ -51,12 +51,23 @@ public final class R2 {
         for(String id:("scope virtual latitude notes chart guide plan anti real matrix anchor gap_shard blank prism slice carrier base guidebase freq tab mode signal startup fluid").split(" ")){
             VoidAperture.ITEMS.register(id,()->new Item(new Item.Properties().stacksTo(Set.of("scope","guide","mode","tab","signal","startup").contains(id)?1:64)){
                 @Override public void appendHoverText(ItemStack stack,Level level,List<Component> out,TooltipFlag flag){
+                    if(id.equals("scope"))out.add(Component.literal("§d空腔内追踪未领宝库 · 对空右击切换类型"));
+                    if(id.equals("scope"))out.add(Component.literal("§b右击已点亮的空间锚查看工业基地总览"));
+                    if(id.equals("plan"))out.add(Component.literal("§d右击三项设施齐全的空间锚预览重建"));
+                    if(id.equals("guide"))out.add(Component.literal("§d右击本人穹轨选定 · 右击接收塔所在的空间锚联动"));
                     if(id.equals("plan"))out.add(Component.literal("§b空腔内手持追踪首区图纸 · 对空右击查看图鉴"));
                     if(id.equals("guide"))out.add(Component.literal("§b已修复导航阵列 32 格内 · 潜行右击空气回到盆地"));
                 }
                 @Override public boolean isFoil(ItemStack s){return id.equals("virtual")||super.isFoil(s);}
                 @Override public InteractionResultHolder<ItemStack> use(Level w,Player p,InteractionHand hand){
                     var stack=p.getItemInHand(hand);
+                    if(id.equals("scope")&&w.dimension()==HollowGate.KEY){
+                        if(p instanceof ServerPlayer sp&&!sp.getCooldowns().isOnCooldown(this)){
+                            sp.getCooldowns().addCooldown(this,10);
+                            sp.sendSystemMessage(Component.literal(dev.voidaperture.hollow.Frontier77.cycle(sp)));
+                        }
+                        return InteractionResultHolder.sidedSuccess(stack,w.isClientSide);
+                    }
                     if(id.equals("plan")){
                         if(p instanceof ServerPlayer sp){
                             dev.voidaperture.hollow.ShardGenerator.recoverArchive(sp);
@@ -80,6 +91,9 @@ public final class R2 {
         tools("light",Tiers.DIAMOND,null);
         tools("alloy",Tiers.NETHERITE,ArmorMaterials.NETHERITE);
         ArchiveTerminal.register();
+        FrontierVault.register();
+        EyeCore.register();
+        Base77.register();
         BLOCKS.register(bus);TYPES.register(bus);
     }
     static void device(String id){DEVICES.add(block(id,()->new R2Device.Housing(id)));}
