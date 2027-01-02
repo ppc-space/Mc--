@@ -3,6 +3,7 @@ package dev.voidaperture;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Items;
 import net.minecraftforge.event.entity.player.ItemTooltipEvent;
 import net.minecraftforge.event.RegisterCommandsEvent;
@@ -54,6 +55,13 @@ public final class Events {
     }
     @SubscribeEvent public static void tooltip(ItemTooltipEvent e) {
         var stack = e.getItemStack();
+        if (stack.getItem() instanceof BlockItem item) {
+            var purpose = BlockGuide.purpose(item.getBlock());
+            if (purpose != null) {
+                var lines = e.getToolTip();
+                lines.add(Math.min(1, lines.size()), purpose.copy().withStyle(net.minecraft.ChatFormatting.GRAY));
+            }
+        }
         if(stack.is(R2.item("startup")))e.getToolTip().add(Component.literal("依次绑定货栈、高贵电池，再右击完整穹轨 · 64000 LE"));
         if(stack.is(R2.item("signal")))e.getToolTip().add(Component.literal(stack.hasTag()&&stack.getTag().contains("Source")?"已绑定旧版电池，可启动穹轨":"绑定折距货栈，首格放加工核心，其余格按图备料"));
         if(stack.is(R2.item("latitude")))e.getToolTip().add(Component.literal("未配对的空经洞会消耗纬图和经洞，掉落星图"));

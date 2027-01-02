@@ -29,7 +29,22 @@ public final class JadeMachines implements IWailaPlugin {
     }
     @Override public void registerClient(IWailaClientRegistration r){
         r.registerBlockComponent(new Display(),Block.class);
+        r.registerBlockComponent(new Purpose(),Block.class);
     }
+
+    private static final class Purpose implements IBlockComponentProvider {
+        private static final ResourceLocation UID = OrbitPrint.id("block_purpose");
+
+        @Override public ResourceLocation getUid() {
+            return UID;
+        }
+
+        @Override public void appendTooltip(ITooltip tip, BlockAccessor accessor, IPluginConfig config) {
+            var purpose = BlockGuide.purpose(accessor.getBlockState().getBlock());
+            if (purpose != null) tip.add(purpose);
+        }
+    }
+
     private static final class Data implements IServerDataProvider<BlockAccessor>{
         public ResourceLocation getUid(){return ID;}
         public void appendServerData(CompoundTag data,BlockAccessor a){
@@ -135,12 +150,7 @@ public final class JadeMachines implements IWailaPlugin {
             if(state.is(R2.SEEK.get())){
                 tip.add(Component.literal(state.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.LIT)
                     ?"已激活 · 右击进入折光空腔":"未激活 · 持研究笔记右击"));
-            }else if(state.is(R2.BROKEN.get()))tip.add(Component.literal("右击返程 · 成功后消耗"));
-            else if(state.is(R2.CACHE.get()))tip.add(Component.literal("采集获得物质蓝图 · 手持右击查看图鉴"));
-            else if(state.getBlock().getDescriptionId().equals("block.void_aperture.hollow_relic"))
-                tip.add(Component.literal("右击领奖 · 每人可领一次"));
-            else if(state.getBlock().getDescriptionId().equals("block.void_aperture.hollow_exit"))
-                tip.add(Component.literal("右击返回个人入口"));
+            }
             var data=a.getServerData();
             if(!data.contains(KEY))return;
             var t=data.getCompound(KEY);
