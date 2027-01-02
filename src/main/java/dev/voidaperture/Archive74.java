@@ -48,8 +48,12 @@ public final class Archive74 extends SavedData {
         root.put("Players",list);
         return root;
     }
+    static int recordedMask(ServerPlayer player) {
+        return get(player).pages.getOrDefault(player.getUUID(), 0) & ((1 << PAGES.length) - 1);
+    }
+
     public static boolean knows(ServerPlayer p,int kind){
-        return kind>=0&&kind<PAGES.length&&(get(p).pages.getOrDefault(p.getUUID(),0)&(1<<kind))!=0;
+        return kind>=0&&kind<PAGES.length&&(recordedMask(p)&(1<<kind))!=0;
     }
     public static void learn(ServerPlayer p,int kind){
         if(kind<0||kind>=PAGES.length)return;
@@ -62,17 +66,15 @@ public final class Archive74 extends SavedData {
             book.setDirty();
             p.playNotifySound(SoundEvents.PLAYER_LEVELUP,SoundSource.PLAYERS,.45f,1.45f);
         }
-        Page page=PAGES[kind];
-        p.sendSystemMessage(Component.literal((fresh?"§b新收录图纸 · ":"§7已收录图纸 · ")+page.name));
-        p.sendSystemMessage(Component.literal("主手持 §e"+page.cost+"§r 右击已点亮的遗迹空间锚。"));
-        p.sendSystemMessage(Component.literal("§b半径 32 格内§r · "+page.effect));
-        if(fresh&&EyeCore.qualified(p))p.sendSystemMessage(Component.literal("§d三张图纸已集齐 · 在空腔手持物质蓝图追踪空腔之眼，携带三枚折光晶体。"));
-        if(fresh)p.sendSystemMessage(Component.literal("§7手持物质蓝图对空右击可查看个人图鉴。"));
+        var name = Component.translatable("journal.void_aperture.archive."
+                + switch (kind) { case 0 -> "resonance"; case 1 -> "annealing"; default -> "navigation"; });
+        p.sendSystemMessage(Component.translatable(fresh ? "journal.void_aperture.learned"
+                : "journal.void_aperture.already_learned", name));
     }
     public static void journal(ServerPlayer p){
         if(EyeCore.qualified(p))p.sendSystemMessage(Component.literal("§d手持蓝图追踪空腔之眼 · 天衡遗城北侧阶梯通往深层。三镜各需一枚折光晶体，超时不退。"));
         if(EyeCore.qualified(p))p.sendSystemMessage(Component.literal("§b工业基地 · 在同一座锚修复三项设施。物质蓝图右击锚预览重建，示波器查看总览。建成四期轨道接驳港后用光导器连接穹轨。"));
-        int mask=get(p).pages.getOrDefault(p.getUUID(),0)&((1<<PAGES.length)-1);
+        int mask=recordedMask(p);
         p.sendSystemMessage(Component.literal("§b遗迹图鉴  "+Integer.bitCount(mask)+" / "+PAGES.length+"  §7共享半径 32 格"));
         for(int i=0;i<PAGES.length;i++){
             Page page=PAGES[i];

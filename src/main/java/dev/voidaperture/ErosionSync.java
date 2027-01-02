@@ -13,7 +13,12 @@ import net.minecraftforge.network.simple.SimpleChannel;
 
 /** One personal readout, never a client request to grant protection. */
 final class ErosionSync {
-    record State(int seconds,int stage,int kind,BlockPos center,int radius,int reserve,int modules){}
+    record State(int seconds,int stage,int kind,BlockPos center,int radius,int reserve,int modules) {
+        boolean protectedAt(net.minecraft.world.phys.Vec3 position) {
+            return kind == 4 || kind == 3 && reserve > 0
+                    || center != null && radius > 0 && center.distToCenterSqr(position) <= (double) radius * radius;
+        }
+    }
     private static final SimpleChannel NET=NetworkRegistry.ChannelBuilder
         .named(ResourceLocation.fromNamespaceAndPath(VoidAperture.ID,"erosion"))
         .networkProtocolVersion(()->"5").clientAcceptedVersions("5"::equals)

@@ -24,7 +24,7 @@ final class CreativeBlocksTab {
     // Keep related devices together. New entries without a position still appear at the end.
     private static final String[] ORDER=("""
         portable_aperture power_aperture feed_aperture anchor_key wormhole_upgrade wormhole_portable wormhole_vial
-        goggles black_hole_compass crystal stable_shard assimilated_shard
+        goggles black_hole_compass hollow_journal crystal stable_shard assimilated_shard
         warp_station_prism field_crystal warp_foot warp_conduit warp_repeater warp_prism warp_focus warp_crown
         rift_iron_block truss winding optic heat_sink register_bank seed_tube
         orbit_printer_core orbit_controller orbit_beacon orbit_lens

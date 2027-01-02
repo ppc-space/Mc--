@@ -63,6 +63,7 @@ public final class VoidAperture {
         ITEMS.register(bus);
         LayerBlueprintMenu.register();
         DeviceOptions.register();
+        HollowJournal.register();
         MENUS.register(bus);
         context.registerConfig(net.minecraftforge.fml.config.ModConfig.Type.SERVER, NaturalPairs.SPEC);
         Visuals.register();

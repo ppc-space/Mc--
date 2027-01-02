@@ -19,7 +19,7 @@ public final class ErosionOverlay {
     private static final int[] TINT={0xff94e7bf,0xff8fddff,0xffffda82,0xffffa567,0xffff727c};
     private static final int SAFE=0xff68eee1, TEXT=0xffedf5ff, MUTED=0xffb3c6df;
 
-    private static String clock(int seconds){
+    static String clock(int seconds){
         int n=Math.max(0,seconds);
         return n/60+":"+(n%60<10?"0":"")+n%60;
     }
@@ -47,7 +47,7 @@ public final class ErosionOverlay {
         boolean area=(s.kind()==1||s.kind()==2||s.kind()==5||s.kind()==6)&&s.center()!=null&&s.radius()>0;
         double margin=area?s.radius()-Math.sqrt(s.center().distToCenterSqr(p.position())):0;
         boolean personal=s.kind()==3&&s.reserve()>0;
-        boolean safe=s.kind()==4||personal||(area&&margin>=0);
+        boolean safe=s.protectedAt(p.position());
         boolean warn=!safe&&s.seconds()<=30;
         int accent=safe?SAFE:TINT[stage];
         String title=STAGES[stage]+(safe?" · 暂停":warn?" · 立即返程":"");

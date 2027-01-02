@@ -100,8 +100,6 @@ final class R2Player {
                 }
                 if(stage>=3)return;
             }
-            if(w.getGameTime()%120==0&&!p.isHolding(R2.item("guide"))&&!p.isHolding(R2.item("scope")))
-                Gate.note(p,ShardGenerator.region(w,p.blockPosition()));
         }else{
             ErosionSync.clear(p);
             HollowHorizon.update(p,0);

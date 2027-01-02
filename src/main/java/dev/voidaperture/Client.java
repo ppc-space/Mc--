@@ -30,6 +30,7 @@ public final class Client {
             MenuScreens.register(VoidAperture.WAREHOUSE_MENU.get(), WarehouseScreen::new);
             MenuScreens.register(LayerBlueprintMenu.TYPE.get(), LayerBlueprintScreen::new);
             MenuScreens.register(DeviceOptions.TYPE.get(),DeviceOptionsScreen::new);
+            MenuScreens.register(HollowJournal.TYPE.get(), HollowJournalScreen::new);
         });
     }
 

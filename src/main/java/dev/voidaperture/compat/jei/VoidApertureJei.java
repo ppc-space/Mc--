@@ -81,6 +81,10 @@ public final class VoidApertureJei implements IModPlugin {
         registerBlockInfo(registration);
         var scope = ForgeRegistries.ITEMS.getValue(id("scope"));
         if (scope != null) registration.addItemStackInfo(new ItemStack(scope), BlockGuide.overview());
+        var journal = ForgeRegistries.ITEMS.getValue(id("hollow_journal"));
+        if (journal != null)
+            registration.addItemStackInfo(new ItemStack(journal),
+                    Component.translatable("journal.void_aperture.item_hint"));
         info(registration,"terminal_spatial_matter","exploration_only");
         info(registration,"singularity_core","collapse_assembly");
         info(registration,"orbit_controller","orbit_authorization");

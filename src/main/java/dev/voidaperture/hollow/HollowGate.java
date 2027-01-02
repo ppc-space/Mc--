@@ -57,6 +57,15 @@ public final class HollowGate {
         return level.dimension()!=KEY;
     }
     public static boolean qualified(ServerLevel level,UUID owner){return HollowLedger.get(level).qualified(owner);}
+
+    public static boolean hasReturnRecord(ServerPlayer player) {
+        var level = player.serverLevel();
+        return level.dimension().equals(KEY) && HollowLedger.get(level).origins.containsKey(player.getUUID());
+    }
+
+    public static BlockPos returnMonument() {
+        return ShardGenerator.EXIT;
+    }
     public static ItemStack scan(ServerLevel level,UUID owner,BlockPos pos){
         return level.dimension()==KEY?HollowLedger.get(level).scan(owner,pos):ItemStack.EMPTY;
     }
