@@ -6,6 +6,7 @@ import java.util.zip.GZIPInputStream;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.*;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.core.*;
@@ -96,15 +97,31 @@ public final class TripodModels {
     private static final Map<Batch,Mesh> meshes=new HashMap<>();
     private static final Map<BlockPos,Float> spins=new HashMap<>();
     private static final BufferBuilder builder=new BufferBuilder(1<<20);
+    private static ClientLevel meshLevel;
     private static void clear(){
         meshes.values().forEach(Mesh::close);
         meshes.clear();
         spins.clear();
     }
+    private static void useLevel(ClientLevel level){
+        if(meshLevel==level)return;
+        // Section coordinates repeat across dimensions, and pending block
+        // entity updates for the new level may arrive before its first frame.
+        clear();
+        meshLevel=level;
+        Member.dirty.clear();
+        Member.visible.removeIf(m->m.getLevel()!=level||m.isRemoved());
+        Member.pending.removeIf(m->m.getLevel()!=level||m.isRemoved());
+        Printer.CLIENT_PRINTERS.removeIf(p->p.getLevel()!=level||p.isRemoved());
+        for(var m:Member.visible)Member.dirty.add(SectionPos.of(m.getBlockPos()));
+        for(var p:Printer.CLIENT_PRINTERS)Member.dirty.add(SectionPos.of(p.getBlockPos()));
+    }
     @SubscribeEvent public static void logout(net.minecraftforge.client.event.ClientPlayerNetworkEvent.LoggingOut event){
         clear();
+        meshLevel=null;
         Member.dirty.clear();
         Member.visible.clear();Member.pending.clear();
+        Printer.CLIENT_PRINTERS.clear();
     }
     // Split at the open air gap even when the base and pendants share a chunk section.
     private static BlockPos pivot(Member m){
@@ -161,6 +178,7 @@ public final class TripodModels {
     @SubscribeEvent public static void render(RenderLevelStageEvent e){
         if(e.getStage()!=RenderLevelStageEvent.Stage.AFTER_SOLID_BLOCKS)return;
         var mc=Minecraft.getInstance();
+        useLevel(mc.level);
         if(mc.level==null)return;
         if(!Member.dirty.isEmpty())rebuild(mc);
         animate(mc,e.getPartialTick());
@@ -276,14 +294,19 @@ public final class TripodModels {
             // Project before rotating, so clipped faces share one continuous block-local UV grid.
             boolean side=Math.abs(n.x)>Math.abs(n.z);
             boolean top=Math.abs(n.y)>=Math.max(Math.abs(n.x),Math.abs(n.z));
-            int tile=panel(cell,r,g,b,top);
+            int color=(r<<16)|(g<<8)|b;
+            boolean display=color==0x132733||color==0x329da6||color==0x56e5f2;
+            int tile=display?13:panel(cell,r,g,b,top);
             float u0=uvOrigin(p,!top&&side?2:0);
             float v0=uvOrigin(p,top?2:1);
             for(int i=0;i<turns;i++)n.set(-n.z,n.y,n.x);
             for(var pt:p){
                 float x=pt.x,z=pt.z;
                 for(int i=0;i<turns;i++){float tmp=x;x=1-z;z=tmp;}
-                vertex(pos,x,pt.y,z,r,g,b,n,occlusion>>>24,tile,(!top&&side?pt.z:pt.x)-u0,top?pt.z-v0:1-(pt.y-v0));
+                // The glass uses an even tint across chunk and block boundaries.
+                float u=display?.5f:(!top&&side?pt.z:pt.x)-u0;
+                float v=display?.5f:top?pt.z-v0:1-(pt.y-v0);
+                vertex(pos,x,pt.y,z,r,g,b,n,occlusion>>>24,tile,u,v);
                 occlusion<<=8;
             }
         }

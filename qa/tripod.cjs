@@ -145,6 +145,68 @@ for(let i=0;i<4;i++){
  for(const s of [-1,1])for(const t of [-1,1])
   rod(polar(a,10.85+t*1.12,1.521),polar(a,10.85,1.521,s*.34),.114,sun);
 }
+// The console occupies the south foot, whose center upper cell is the control block.
+function commandConsole(){
+ const glass=0x132733,display=0x329da6,selection=0x56e5f2;
+ plate(0,13,1.015,2.73,.23,2.68,graphite,steel,slate,.071);
+ bar(0,13,1.64,1.9,.82,1.8,black);
+ plate(0,12.67,1.997,2.18,1.185,1.96,graphite,steel,slate,.165);
+ for(const side of [-1,1]){
+  const x=side*.994;
+  plate(0,13.16,1.246,.465,.32,2.12,graphite,iron,slate,.075,x);
+  plate(0,13.08,1.559,.325,.54,1.61,graphite,steel,iron,.085,x);
+  plate(0,13,1.45,.22,.81,.63,slate,iron,steel,.052,side*1.411);
+  bar(0,14.15,1.58,.127,.11,.11,brass,x);
+ }
+ plate(0,13.36,1.93,2.42,.226,1.96,graphite,iron,slate,.077);
+ plate(0,14.333,2.061,.82,.047,.28,black,steel,graphite,.018);
+ for(let i=0;i<3;i++)
+  plate(0,14.402,2.109,.143,.028,.12,graphite,iron,i===1?brass:steel,.015,(i-1)*.215);
+
+ // A pitched, chamfered display sits inside a separate metal bezel.
+ const point=(x,y,offset)=>[x,y,14.399-.46*(y-2.14)+offset];
+ const outline=(half,bottom,top,cut,offset)=>[
+  [-half+cut,bottom],[half-cut,bottom],[half,bottom+cut],[half,top-cut],
+  [half-cut,top],[-half+cut,top],[-half,top-cut],[-half,bottom+cut],
+ ].map(([x,y])=>point(x,y,offset));
+ const back=outline(1.052,2.104,3.016,.144,-.412);
+ const housing=outline(1.29,2.134,3.165,.148,-.019);
+ const lip=outline(1.206,2.184,3.119,.106,.012);
+ const socket=outline(1.056,2.257,3.042,.083,.012);
+ const displayPane=outline(1.009,2.279,3.018,.069,-.056);
+ const ring=(outer,inner,materials)=>{
+  for(let i=0;i<outer.length;i++){
+   const j=(i+1)%outer.length;
+   face(materials[i],outer[i],outer[j],inner[j],inner[i]);
+  }
+ };
+ face(graphite,...back.slice().reverse());
+ ring(back,housing,[graphite,steel,slate,steel,slate,iron,slate,iron]);
+ ring(housing,lip,[steel,iron,steel,iron,iron,iron,iron,iron]);
+ ring(lip,socket,[bronze,steel,graphite,steel,brass,steel,graphite,steel]);
+ ring(socket,displayPane,Array(8).fill(black));
+ face(glass,...displayPane);
+
+ // Keep the orbit trace in the recessed glass plane and leave the rest dark.
+ const mark=(x,y)=>point(x,y,-.042);
+ const orbit=(angle,size)=>{
+  const u=.635*size*cos(angle),v=.224*size*sin(angle);
+  return mark(u+.23*v,2.657+v+.093*u);
+ };
+ for(let step=0;step<15;step++){
+  const a=(step*.114+.168)*PI,b=(step*.114+.271)*PI;
+  face(step===3||step===4?selection:display,orbit(a,1),orbit(b,1),orbit(b,.924),orbit(a,.924));
+ }
+ const crossbar=(x,y,w,h,color)=>face(color,mark(x,y),mark(x+w,y),mark(x+w,y+h),mark(x,y+h));
+ crossbar(-.917,2.478,.048,.179,display);
+ crossbar(-.815,2.478,.042,.109,display);
+ crossbar(-.736,2.478,.042,.07,display);
+ crossbar(.798,2.735,.109,.038,selection);
+ crossbar(.798,2.664,.091,.023,display);
+ crossbar(-.171,2.643,.138,.028,display);
+ crossbar(.033,2.643,.138,.028,display);
+ crossbar(-.019,2.598,.038,.118,selection);
+}
 // Lowered energy channels, split guide shoes and raised transverse clamps.
 for(let i=0;i<4;i++){
  const a=i*TAU/4;
@@ -164,8 +226,10 @@ for(let i=0;i<4;i++){
   plate(a,r,2.005,1.53,.135,.4,graphite,iron,steel,.047);
   bar(a,r,2.136,1.32,.038,.092,gold);
  }
+ bar(a,13,.5,3,1,3,basalt);
+ if(i===0){commandConsole();continue;}
  // Load-bearing corner posts flank a deeply set five-slit output window.
- bar(a,13,.5,3,1,3,basalt);bar(a,13,1.48,2.78,.96,2.73,slate);
+ bar(a,13,1.48,2.78,.96,2.73,slate);
  bar(a,13,2.39,2.52,1.08,2.28,dark);
  plate(a,13,2.897,2.56,.27,2.56,graphite,iron,steel,.072);
  for(const s of [-1,1]){
@@ -304,12 +368,56 @@ for(let i=0;i<8;i++){
  rod(polar(a,1.26,17.11),polar(a,.92,17.8),.16,sun);
 }
 ring(.87,17.41,.13,.11,gold,24);
+// Resolve flat trim overlaps at the precision used by the renderer. Check
+// each cell independently so removing a part never uncovers a gap in another.
+function trimCoplanar(faces){
+ const planes=new Map(),resolved=[];
+ for(let i=faces.length-1;i>=0;i--){
+  const [color,...points]=faces[i];
+  const axis=points[0].findIndex((_,k)=>points.every(p=>round(p[k]*16384)===round(points[0][k]*16384)));
+  if(axis<0){resolved.push([faces[i]]);continue;}
+  const u=(axis+1)%3,v=(axis+2)%3;
+  const uv=points.map(p=>[round(p[u]*16384),round(p[v]*16384)]);
+  const left=min(...uv.map(p=>p[0])),right=max(...uv.map(p=>p[0]));
+  const low=min(...uv.map(p=>p[1])),high=max(...uv.map(p=>p[1]));
+  if(left===right||low===high||new Set(uv.map(p=>p.join(','))).size!==4||
+     uv.some(([x,y])=>(x!==left&&x!==right)||(y!==low&&y!==high))){
+   resolved.push([faces[i]]);continue;
+  }
+  const winding=Math.sign(cross(sub(points[1],points[0]),sub(points[2],points[0]))[axis]);
+  const key=[axis,round(points[0][axis]*16384),winding].join(',');
+  const rect=[left,right,low,high],occluders=planes.get(key)??[];
+  let exposed=[rect];
+  for(const [a,b,c,d] of occluders){
+   exposed=exposed.flatMap(([x,X,y,Y])=>{
+    const l=max(a,x),r=min(b,X),s=max(c,y),t=min(d,Y);
+    if(l>=r||s>=t)return [[x,X,y,Y]];
+    return [[x,l,y,Y],[r,X,y,Y],[l,r,y,s],[l,r,t,Y]].filter(([l,r,s,t])=>l<r&&s<t);
+   });
+   if(!exposed.length)break;
+  }
+  if(exposed.length===1&&exposed[0]===rect){
+   resolved.push([faces[i]]);
+  }else{
+   resolved.push(exposed.map(([l,r,s,t])=>[color,...points.map((p,j)=>{
+    const q=p.slice();
+    q[u]=(uv[j][0]===left?l:r)/16384;
+    q[v]=(uv[j][1]===low?s:t)/16384;
+    return q;
+   })]));
+  }
+  occluders.push(rect);
+  planes.set(key,occluders);
+ }
+ return resolved.reverse().flat();
+}
 // The client mesh uses signed 1/16384 positions, plus one occlusion byte per vertex.
 // Game logic only needs the independent 16-byte records in orbit-tripod.layout.gz.
 function u16(n){let b=Buffer.alloc(2);b.writeUInt16BE(n);return b}
 const buffers=[];
 let total=0;
-for(const {x,y,z,id,faces} of cells.values()){
+for(const {x,y,z,id,faces:rawFaces} of cells.values()){
+ const faces=trimCoplanar(rawFaces);
  if(!faces.length)throw Error('Empty member '+[x,y,z]);
  total+=faces.length;
  const b=Buffer.alloc(6+31*faces.length);

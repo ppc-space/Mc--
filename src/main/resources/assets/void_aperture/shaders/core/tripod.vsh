@@ -24,7 +24,7 @@ void main() {
     distanceToCamera = fog_distance(ModelViewMat, Position, FogShape);
     panelUV = UV0;
     tint = Color.rgb;
-    // Only the cyan guides and amber output glass emit light.
+    // The output glass, guides and console display use emissive color.
     if (UV2.x < 0) return;
 
     ivec2 levels = ivec2(round(texelFetch(Sampler1, UV2, 0).rg * 255.0));
