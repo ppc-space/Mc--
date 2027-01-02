@@ -129,7 +129,7 @@ final class Rebuild77 {
         var q=c.at;
         return !w.isOutsideBuildHeight(q)&&w.getWorldBorder().isWithinBounds(q)&&w.isLoaded(q)
             &&w.getBlockState(q).isAir()&&w.getFluidState(q).isEmpty()&&w.getBlockEntity(q)==null
-            &&w.mayInteract(p,q)&&!ProjectionClaims.blocked(w,q)
+            &&w.mayInteract(p,q)&&!ProjectionClaims.blockedForCity(w,q)
             &&w.getEntities((net.minecraft.world.entity.Entity)null,new AABB(q),e->!e.isSpectator()).isEmpty();
     }
     private static Site select(ServerPlayer p,BlockPos anchor){

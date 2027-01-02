@@ -21,10 +21,13 @@ final class Freight {
     }
 
     static int move(SimpleContainer from, SimpleContainer to, java.util.function.Predicate<ItemStack> allow, int limit) {
+        return move(from,to,allow,limit,null);
+    }
+    private static int move(SimpleContainer from,SimpleContainer to,java.util.function.Predicate<ItemStack> allow,int limit,ServerLevel local){
         if (from == to || limit <= 0) return 0;
         int sent = 0;
         for (int i = 0; i < from.getContainerSize() && sent < limit; i++) {
-            if (!MachineBoundary.mayHaul(from.getItem(i)) || !allow.test(from.getItem(i))) continue;
+            if (!MachineBoundary.mayHaul(from.getItem(i),local,local) || !allow.test(from.getItem(i))) continue;
             // Try every matching stack before occupying another slot.
             for (int pass = 0; pass < 2 && sent < limit; pass++)
             for (int j = 0; j < to.getContainerSize() && sent < limit; j++) {
@@ -69,7 +72,7 @@ final class Freight {
         if(from==null||to==null)return 0;
         boolean express=a.mode==SupplyMode.EXPRESS;
         return FactoryIO.moveItems(from,to,mode,express?SupplyMode.EXPRESS_BATCH:Rules.BATCH,
-            express?null:FactoryIO.boost(level,a.wall.pos()),test);
+            express?null:FactoryIO.boost(level,a.wall.pos()),test,level,-1);
     }
     private static boolean send(ServerLevel level,Anchor a,Anchor b){
         int sent;
@@ -84,7 +87,7 @@ final class Freight {
                 var merge=FactoryIO.boost(level,a.wall.pos());
                 if(merge!=null&&merge.boost())limit*=4;
             }
-            sent=move(a.buffer,b.buffer,v->true,limit);
+            sent=move(a.buffer,b.buffer,v->true,limit,level);
         }
         if(sent==0)return false;
         MachineLink.record(level,a,b,sent);
@@ -109,7 +112,7 @@ final class Freight {
         if(!b.buffer.isEmpty()){
             var dst=FactoryIO.core(level,b.wall.pos());
             if(input(dst,b)&&endpoint(level,b,dst)!=null)
-                FactoryIO.moveItems(b.buffer,dst,2,b.mode==SupplyMode.EXPRESS?SupplyMode.EXPRESS_BATCH:Rules.BATCH,null,false);
+                FactoryIO.moveItems(b.buffer,dst,2,b.mode==SupplyMode.EXPRESS?SupplyMode.EXPRESS_BATCH:Rules.BATCH,null,false,level,-1);
         }
     }
 }

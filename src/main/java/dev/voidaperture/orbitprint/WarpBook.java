@@ -32,6 +32,14 @@ final class WarpBook extends SavedData {
         UUID confirming;
         WarpPreview.Node pending;
         Entry(WarpOrder order){this.order=order;}
+        boolean oldFactory(){return order.kind.device!=null&&positions.length==5;}
+        boolean oldPositionsValid(){
+            var expected=new HashSet<Long>();
+            expected.add(core.asLong());
+            for(var dir:net.minecraft.core.Direction.Plane.HORIZONTAL)expected.add(core.relative(dir).asLong());
+            for(long p:positions)if(!expected.remove(p))return false;
+            return expected.isEmpty();
+        }
         boolean locked(){return interrupted||pending!=null;}
         boolean owns(Printer p){
             return order.kind==WarpKind.ORBIT&&order.stage==WarpOrder.Stage.DEPLOYED&&order.owner.equals(p.productionOwner())
@@ -95,7 +103,7 @@ final class WarpBook extends SavedData {
                     e.core=BlockPos.of(t.getLong("Core"));e.printer=t.getUUID("Printer");
                     if(kind!=WarpKind.ORBIT){
                         e.turns=t.getInt("Turns");e.positions=t.getLongArray("Positions");
-                        if(!t.contains("Turns",Tag.TAG_INT)||e.turns<0||e.turns>3||e.positions.length!=kind.blocks
+                        if(!t.contains("Turns",Tag.TAG_INT)||e.turns<0||e.turns>3||(e.positions.length!=kind.blocks&&!(e.oldFactory()&&e.oldPositionsValid()))
                             ||Arrays.stream(e.positions).noneMatch(pos->pos==e.core.asLong()))throw new IllegalArgumentException();
                     }
                 }else if(t.contains("Core")||t.contains("Positions"))throw new IllegalArgumentException();

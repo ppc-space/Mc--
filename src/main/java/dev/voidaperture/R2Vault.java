@@ -19,6 +19,7 @@ final class R2Vault extends AbstractContainerMenu {
     final List<String> offline=new ArrayList<>();
     final R2Device hub;
     final ServerLevel world;
+    final Player viewer;
     final boolean remote;
     final ItemStack terminal;
     final SimpleContainerData page=new SimpleContainerData(58);
@@ -28,7 +29,7 @@ final class R2Vault extends AbstractContainerMenu {
     }
     R2Vault(int i,Inventory inv){this(i,inv,null,false);}
     private R2Vault(int i,Inventory inv,R2Device hub,boolean remote){
-        super(R2.VAULT.get(),i);this.hub=hub;this.remote=remote;
+        super(R2.VAULT.get(),i);viewer=inv.player;this.hub=hub;this.remote=remote;
         world=hub==null?null:(ServerLevel)hub.getLevel();terminal=inv.player.getMainHandItem().copy();
         if(hub!=null){
             nodes.add(new Node(hub,null,null));
@@ -59,7 +60,7 @@ final class R2Vault extends AbstractContainerMenu {
         for(int n=0;n<45;n++){
             final int k=n;
             addSlot(new Slot(empty,n,8+n%9*18,35+n/9*18){
-                @Override public boolean mayPlace(ItemStack v){return available(k)&&MachineBoundary.mayHaul(v);}
+                @Override public boolean mayPlace(ItemStack v){return available(k)&&allowed(v);}
                 @Override public boolean mayPickup(Player p){return available(k);}
                 @Override public ItemStack getItem(){return hub==null?super.getItem():available(k)?current().getItem(k):ItemStack.EMPTY;}
                 @Override public void set(ItemStack v){if(hub==null)super.set(v);else if(available(k))current().setItem(k,v);}
@@ -81,7 +82,17 @@ final class R2Vault extends AbstractContainerMenu {
     }
     String location(){StringBuilder b=new StringBuilder();for(int i=3;i<57&&page.get(i)!=0;i++)b.append((char)page.get(i));return b.toString();}
     private BaseContainerBlockEntity current(){return page.get(0)>=nodes.size()?hub:nodes.get(page.get(0)).container;}
-    private boolean available(int i){return hub==null||page.get(0)<nodes.size()&&i<current().getContainerSize();}
+    private boolean allowed(ItemStack stack){
+        return hub==null||MachineBoundary.mayHaul(stack,viewer.level()==world?world:null,current().getLevel());
+    }
+    // Hide restricted stacks from remote clicks, swaps, double-clicks and quick moves.
+    private boolean available(int i){
+        if(hub==null)return true;
+        if(page.get(0)>=nodes.size()||i>=current().getContainerSize())return false;
+        var stack=current().getItem(i);
+        // Physical same-world pickup remains possible even for an old invalid stack.
+        return stack.isEmpty()||viewer.level()==world&&current().getLevel()==world||allowed(stack);
+    }
     @Override public boolean stillValid(Player p){
         if(hub==null)return true;
         if(!p.isAlive()||p.isSpectator())return false;
@@ -108,7 +119,7 @@ final class R2Vault extends AbstractContainerMenu {
     @Override public ItemStack quickMoveStack(Player p,int i){
         if(!stillValid(p)||i<0||i>=slots.size()||hub!=null&&page.get(0)>=nodes.size())return ItemStack.EMPTY;
         var slot=slots.get(i);var v=slot.getItem();var copy=v.copy();
-        if(v.isEmpty()||!MachineBoundary.mayHaul(v)||!(i<45?moveItemStackTo(v,45,81,true):moveItemStackTo(v,0,hub==null?45:Math.min(45,current().getContainerSize()),false)))return ItemStack.EMPTY;
+        if(v.isEmpty()||!allowed(v)||!(i<45?moveItemStackTo(v,45,81,true):moveItemStackTo(v,0,hub==null?45:Math.min(45,current().getContainerSize()),false)))return ItemStack.EMPTY;
         if(v.isEmpty())slot.set(ItemStack.EMPTY);else slot.setChanged();return copy;
     }
 }

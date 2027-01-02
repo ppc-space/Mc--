@@ -8,6 +8,12 @@ import net.minecraftforge.gametest.*;
 @GameTestHolder("void_aperture")
 @PrefixGameTestTemplate(false)
 public final class R2Tests {
+ static void assemble(GameTestHelper h,BlockPos pos){
+    var d=(R2Device)h.getBlockEntity(pos);
+    for(var c:d.frame().facing(d.frameFace()))if(c.part()!=FactoryPlan.Part.CORE)
+        h.setBlock(pos.offset(c.offset()),c.part().block(d.id()));
+    h.assertTrue(d.structure(h.getLevel()),d.id()+" failed to form");
+ }
  @GameTest(template="va_empty",timeoutTicks=160)
  public static void lightfold(GameTestHelper h){
     var w=h.getLevel();
@@ -54,7 +60,7 @@ public final class R2Tests {
  public static void grow(GameTestHelper h){
     var a=new BlockPos(3,3,3);
     h.setBlock(a,Block.byItem(R2.item("grow")));
-    for(var side:net.minecraft.core.Direction.Plane.HORIZONTAL)h.setBlock(a.relative(side),R2.IRON.get());
+    assemble(h,a);
     h.setBlock(a.below(),Block.byItem(R2.item("energy10")));
     var gen=(R2Device)h.getBlockEntity(a.below());var device=(R2Device)h.getBlockEntity(a);
     gen.setItem(0,new ItemStack(Items.COAL_BLOCK,20));device.setItem(0,new ItemStack(R2.item("raw_refraction")));
@@ -112,7 +118,7 @@ public final class R2Tests {
  public static void isolation(GameTestHelper h){
     var w=h.getLevel();var p=new BlockPos(3,3,3);
     h.setBlock(p,Block.byItem(R2.item("abyss")));
-    for(var side:net.minecraft.core.Direction.Plane.HORIZONTAL)h.setBlock(p.relative(side),R2.IRON.get());
+    assemble(h,p);
     h.setBlock(p.below(),Block.byItem(R2.item("energy20")));
     var g=(R2Device)h.getBlockEntity(p.below());g.setItem(0,new ItemStack(Items.COAL_BLOCK,64));
     var black=(R2Device)h.getBlockEntity(p);black.setItem(0,new ItemStack(R2.item("anti")));
@@ -171,7 +177,7 @@ public final class R2Tests {
  public static void beam(GameTestHelper h){
     var p=new BlockPos(2,2,3);var q=p.east(4);
     h.setBlock(p,Block.byItem(R2.item("spectrum")));h.setBlock(q,Block.byItem(R2.item("well")));
-    for(var f:net.minecraft.core.Direction.Plane.HORIZONTAL){h.setBlock(p.relative(f),R2.IRON.get());h.setBlock(q.relative(f),R2.IRON.get());}
+    assemble(h,p);assemble(h,q);
     var star=(R2Device)h.getBlockEntity(p);var well=(R2Device)h.getBlockEntity(q);
     well.line.front=net.minecraft.core.Direction.NORTH;well.formed=true;well.energy=40;
     var w=h.getLevel();h.setBlock(p.east(2),Blocks.STONE);
@@ -186,7 +192,7 @@ public final class R2Tests {
     var d=(R2Device)h.getBlockEntity(p);d.energy=4800000;d.setItem(0,new ItemStack(R2.item("anti")));
     for(int i=0;i<200;i++)d.work(h.getLevel());
     h.assertTrue(d.line.ignited&&d.energy==1200000,"ignition");
-    d.line.maintain();h.assertTrue(d.energy==1198000,"maintenance");
+    d.line.maintain();h.assertTrue(d.energy==1200000,"no maintenance outside the Hollow");
     d.load(d.saveWithoutMetadata());h.assertTrue(d.line.ignited,"preserved");
     h.succeed();
  }
@@ -235,10 +241,8 @@ public final class R2Tests {
  @GameTest(template="va_empty",timeoutTicks=100)
  public static void sharedPanel(GameTestHelper h){
     var p=new BlockPos(3,2,3);
-    h.setBlock(p,Block.byItem(R2.item("well")));h.setBlock(p.east(2),Block.byItem(R2.item("grow")));
-    for(var side:net.minecraft.core.Direction.Plane.HORIZONTAL){
-        h.setBlock(p.relative(side),R2.IRON.get());h.setBlock(p.east(2).relative(side),R2.IRON.get());
-    }
+    h.setBlock(p,Block.byItem(R2.item("well")));h.setBlock(p.east(2),Block.byItem(R2.item("well")));
+    assemble(h,p);assemble(h,p.east(2));
     var a=(R2Device)h.getBlockEntity(p);
     h.assertTrue(FactoryIO.core(h.getLevel(),a.getBlockPos().east())==null,"shared frame rejected");
     h.assertTrue(FactoryIO.core(h.getLevel(),a.getBlockPos().west())==a,"independent frame");
@@ -262,9 +266,11 @@ public final class R2Tests {
     w.getChunkAt(pos);
     w.removeBlock(pos,false);
     w.setBlockAndUpdate(pos,Block.byItem(R2.item("abyss")).defaultBlockState());
-    for(var side:net.minecraft.core.Direction.Plane.HORIZONTAL)w.setBlockAndUpdate(pos.relative(side),R2.IRON.get().defaultBlockState());
+    for(var c:FactoryPlan.of("abyss").facing(net.minecraft.core.Direction.SOUTH))if(c.part()!=FactoryPlan.Part.CORE)
+        w.setBlockAndUpdate(pos.offset(c.offset()),c.part().block("abyss").defaultBlockState());
     var d=(R2Device)w.getBlockEntity(pos);
     d.line.ignited=true;d.energy=19000000;d.setChanged();
+    d.line.maintain();h.assertTrue(d.energy==18998000,"Hollow maintenance costs 2 LE");
     Production.sustain(d);
     for(int i=20;i<=320;i+=20)h.runAfterDelay(i,()->Production.sustain(d));
     h.runAfterDelay(330,()->{

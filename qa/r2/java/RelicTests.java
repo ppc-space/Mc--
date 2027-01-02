@@ -9,6 +9,11 @@ import net.minecraftforge.gametest.*;
 @GameTestHolder("void_aperture")
 @PrefixGameTestTemplate(false)
 public final class RelicTests {
+    public static net.minecraft.world.item.ItemStack receipt(net.minecraft.server.level.ServerLevel w,UUID owner){
+        var finder=new FakePlayer(w,new GameProfile(owner,"CitySupplier"));
+        if(HollowLedger.get(w).award(finder,ShardGenerator.FIRST)!=HollowGate.Result.FOUND)throw new AssertionError("relic");
+        return finder.getInventory().removeItemNoUpdate(0);
+    }
     @GameTest(template="va_empty",timeoutTicks=100)
     public static void independentRewards(GameTestHelper h){
         var w=h.getLevel().getServer().getLevel(HollowGate.KEY);

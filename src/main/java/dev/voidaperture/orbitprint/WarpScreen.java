@@ -162,7 +162,8 @@ public final class WarpScreen extends AbstractContainerScreen<WarpMenu> {
             button(g,x,y,80,(local(kind)?"本地":kind.hollowOnly()?"空腔":kind.tier()+" ")+kind.title,kind==current?CYAN:kind.device==null?VIOLET:TEXT,
                 ()->{selection=kind.ordinal();catalog=false;if(!hasShiftDown())order();});
             if(mx>=x&&mx<x+80&&my>=y&&my<y+17)
-                tip=kind.title+(local(kind)?" · 核心 ×1 + 隙铁块 ×4 + 临时信标 ×1":kind.hollowOnly()?" · 仅限折光空腔":(" · "+kind.blocks+" 格 · "+kind.cost+" 折能"+(kind.device==null?"":" · 本机 ×1 + 隙铁块 ×4")));
+                tip=kind.title+" · "+(kind.plan==null?kind.blocks+" 格":kind.plan.size()+" · "+kind.blocks+" 格")
+                    +(local(kind)?" · 另需临时信标":kind.hollowOnly()?" · 仅限折光空腔":" · "+kind.cost+" 折能");
         }
     }
     private boolean local(WarpKind k){return HollowAssembly.local(minecraft.level,k);}
@@ -196,7 +197,8 @@ public final class WarpScreen extends AbstractContainerScreen<WarpMenu> {
         if(k.hollowOnly()||local(k)){
             text(g,k.title+" · 折光空腔施工",74,42,219,TEXT);
             text(g,!local(k)?"请在折光空腔放置折跃站。":
-                creative?"创造模式免材料":"背包材料 · 对应核心 ×1   隙铁块 ×4   临时信标 ×1",74,67,236,CYAN);
+                creative?"创造模式免材料":"背包材料 · 另需临时信标 ×1",74,57,236,CYAN);
+            text(g,k.plan.materials(),74,73,236,TEXT);
             text(g,"核心上方留空 · 本地施工不消耗折能，建成后手动拆卸",74,90,236,MUTE);
             if(local(k)){
                 button(g,70,133,58,"选址",VIOLET,!busy?()->send(17):null);

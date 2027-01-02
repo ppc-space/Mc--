@@ -86,6 +86,8 @@ public final class R2 {
                 }
             });
         }
+        for(var part:FactoryPlan.Part.values())if(part.ordinal()>=2)
+            block(part.id,()->new WorkshopPart(part));
         for(String id:NODES.split(" "))device(id);
         for(int i=0;i<4;i++)for(int j=0;j<3;j++)device("energy"+i+j);
         tools("iron",RIFT_TIER,ArmorMaterials.IRON);

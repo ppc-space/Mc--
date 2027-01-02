@@ -35,11 +35,11 @@ public final class FactoryJei implements IModPlugin {
         for(String key:List.of("well","grow","forge","kettle","anneal","logic","abyss","spectrum")){
             var work=R2Device.WORK.get(key);
             String hint=switch(key){
-                case "anneal"->"仅限空腔。第二格手动投入有效间隙物质，强行退火会损毁原料。";
+                case "anneal"->"仅限空腔。第二格接收有效间隙物质，可在空腔内自动配送，强行退火会损毁原料。";
                 case "logic"->"仅限空腔。按左侧顺序投入三种材料。";
                 case "abyss"->"点火后在折光空腔内保护半径 64 格，另耗 2 LE/t。其他维度不扣保护费。范围吸收需另放下界之星并确认。";
                 case "spectrum"->"空腔制件。与锁光井同高，光口相向，距离 ≤32 格。井另耗 0.02 LE/t。";
-                default->"核心四侧各放一块隙铁块，下方供电。副产物槽堵塞会停机。";
+                default->"按折跃站分层图搭建，核心下方供电。副产物槽堵塞会停机。";
             };
             var list=new ArrayList<Batch>();
             list.add(new Batch("process",work,1,work.ticks(),work.price(),Production.extra(key),hint));
@@ -71,6 +71,10 @@ public final class FactoryJei implements IModPlugin {
     }
     @Override public void registerRecipes(IRecipeRegistration r){
         pages.forEach((key,list)->r.addRecipes(type(key),list));
+        for(var id:FactoryPlan.ids()){
+            var plan=FactoryPlan.of(id);
+            info(r,id,plan.name+" · 宽深高 "+plan.size()+"。"+plan.materials()+"。折跃站目录按 Shift 预览，点击逐层查看。正面留作操作，核心上方留空、下方供电。");
+        }
         info(r,"scope virtual stable_shard","在主世界新区块用示波器找裂隙。穿一件防御或韧性超过同部位钻石甲的护甲，从正面走入。崩塌会造成伤害，掉落 5 或 7 枚修饰碎片、1 枚虚拟稳定碎片和 3 块粗隙铁。");
         info(r,"latitude portable_aperture","准备两张纬图。用第一张与修饰容器、虚拟稳定碎片锻造 4 枚经洞。留一枚取笔记，另一枚配合第二张纬图制星图。");
         info(r,"notes","主手持经洞，潜行右击隙铁块顶面。消耗一枚经洞，隙铁块保留。右击寻光台激活一次即可共用。");

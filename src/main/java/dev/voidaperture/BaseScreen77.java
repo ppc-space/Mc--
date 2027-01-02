@@ -7,10 +7,10 @@ import net.minecraft.network.chat.Component;
 
 /** One server snapshot, opened from the anchor or any operational console. */
 final class BaseScreen77 extends Screen {
-    private static final int W=400,H=286,WHITE=0xffeef6ff,CYAN=0xff72ede0,SOFT=0xffacbfd6,
+    private static final int W=400,H=324,WHITE=0xffeef6ff,CYAN=0xff72ede0,SOFT=0xffacbfd6,
         GOLD=0xffffcd83,VIOLET=0xffc8afff;
     private static final String[] LEGACY={"工业基座","供能桁架","轨道接收塔"};
-    private static final String[] MACHINES={"相位推演阵列","光谐振星轨","空间应力退火炉","锁光井"};
+    private static final String[] MACHINES={"相位推演阵列","光谐振星轨","空间应力退火炉","锁光井","空腔黑洞"};
     private final Base77.Report data;
     private BaseScreen77(Base77.Report d){
         super(Component.literal("折光空腔 · "+(d.theme()==-2?"原接收塔":d.theme()<0?"工业基地":City79.THEME[d.theme()])));
@@ -63,15 +63,16 @@ final class BaseScreen77 extends Screen {
                 data.printing()||data.completed()>data.active()?GOLD:WHITE);
             readout(g,"能源调度",data.enabled()?"开启 · "+data.energy():data.energy(),101,
                 data.enabled()&&data.active()>=2?CYAN:SOFT);
-            readout(g,"轨道联动",data.relay(),124,data.online()?CYAN:SOFT);
-            g.fill(10,147,W-10,148,0xff33475d);
-            g.drawString(font,"已加载的设备",12,153,VIOLET,false);
-            right(g,"运行 / 总数",229,153,SOFT);
-            right(g,"当前加工消耗",W-12,153,SOFT);
+            readout(g,"物流 / 秒",data.freight(),124,city&&data.active()>=3?CYAN:SOFT);
+            readout(g,"轨道联动",data.relay(),147,data.online()?CYAN:SOFT);
+            g.fill(10,170,W-10,171,0xff33475d);
+            g.drawString(font,"已加载的设备",12,176,VIOLET,false);
+            right(g,"运行 / 总数",229,176,SOFT);
+            right(g,"当前加工消耗",W-12,176,SOFT);
             int total=0;
             int[] values=data.counts();
             for(int i=0;i<MACHINES.length;i++){
-                int y=166+15*i;
+                int y=189+15*i;
                 g.fill(10,y,W-10,y+14,i%2==0?0xff19283e:0xff122136);
                 g.drawString(font,MACHINES[i],13,y+3,WHITE,false);
                 int active=values[i*3+1];
@@ -81,13 +82,13 @@ final class BaseScreen77 extends Screen {
                 right(g,R2Device.le(use)+" LE/t",W-13,y+3,WHITE);
             }
             String info=city&&data.active()>=3?"非扫描制造 +"+(data.active()>=5?20:10)+"%":"同类基地取最高等级";
-            g.drawString(font,info,12,232,SOFT,false);
-            right(g,"合计 "+R2Device.le(total)+" LE/t",W-12,232,CYAN);
-            g.fill(10,247,W-10,248,0xff33475d);
-            g.drawString(font,city?"红石粉右击主控台切换调度 · 空手潜行右击主控台返锚":
-                "使用物质蓝图右击空间锚预览施工",12,254,WHITE,false);
-            g.drawString(font,"本次读数 · 重新打开总览刷新",12,270,SOFT,false);
-            right(g,"ESC  关闭",W-12,270,WHITE);
+            g.drawString(font,info,12,270,SOFT,false);
+            right(g,"合计 "+R2Device.le(total)+" LE/t",W-12,270,CYAN);
+            g.fill(10,285,W-10,286,0xff33475d);
+            g.drawString(font,city?"红石粉右击主控台切换供能 · 漏斗右击折距货栈切换物流":
+                "使用物质蓝图右击空间锚预览施工",12,292,WHITE,false);
+            g.drawString(font,"本次读数 · 重新打开总览刷新",12,308,SOFT,false);
+            right(g,"ESC  关闭",W-12,308,WHITE);
         }finally{pose.popPose();}
     }
 }

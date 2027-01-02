@@ -1,6 +1,7 @@
 package dev.voidaperture.orbitprint;
 
 import java.util.*;
+import dev.voidaperture.FactoryPlan;
 
 /** Persist enum names, never ordinals. Ingredient positions follow the original Dev.5.6 ledger. */
 public enum WarpKind {
@@ -16,15 +17,20 @@ public enum WarpKind {
 
     final String title;
     public final String device;
+    public final FactoryPlan plan;
     WarpKind(String title,String device){
         this.title=title;this.device=device;
-        blocks=5;height=1;cost=400;move=80;
-        quantities=new int[16];quantities[0]=1;quantities[1]=4;
+        plan=FactoryPlan.of(device);
+        blocks=plan.cells.size();height=plan.height;cost=400;move=80;
+        quantities=new int[16];for(int i=0;i<quantities.length;i++)quantities[i]=plan.count(i);
     }
     WarpOrder.Ingredient ingredient(int i){
         if(device!=null){
             if(i==0)return new WarpOrder.Ingredient("void_aperture:"+device,title,1);
-            if(i==1)return new WarpOrder.Ingredient("void_aperture:rift_iron_block","隙铁块",4);
+            if(plan.count(i)>0){
+                var part=FactoryPlan.Part.values()[i];
+                return new WarpOrder.Ingredient("void_aperture:"+part.id,part.label,plan.count(i));
+            }
         }
         return WarpOrder.BILL.get(i);
     }
@@ -37,7 +43,7 @@ public enum WarpKind {
     final int cost,move,blocks,height;
     private final int[] quantities;
     WarpKind(String title,int cost,int move,int blocks,int height,int... amounts){
-        this.title=title;this.device=null;this.cost=cost;this.move=move;this.blocks=blocks;this.height=height;
+        this.title=title;this.device=null;this.plan=null;this.cost=cost;this.move=move;this.blocks=blocks;this.height=height;
         quantities=Arrays.copyOf(amounts,16);
     }
     boolean hollowOnly(){return this==LOGIC||this==ANNEAL||this==SPECTRUM;}

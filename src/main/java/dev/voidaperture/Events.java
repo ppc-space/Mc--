@@ -55,7 +55,7 @@ public final class Events {
     @SubscribeEvent public static void tooltip(ItemTooltipEvent e) {
         var stack = e.getItemStack();
         if(stack.is(R2.item("startup")))e.getToolTip().add(Component.literal("依次绑定货栈、高贵电池，再右击完整穹轨 · 64000 LE"));
-        if(stack.is(R2.item("signal")))e.getToolTip().add(Component.literal(stack.hasTag()&&stack.getTag().contains("Source")?"已绑定旧版电池，可启动穹轨":"绑定折距货栈，首格放加工核心，另备四块隙铁"));
+        if(stack.is(R2.item("signal")))e.getToolTip().add(Component.literal(stack.hasTag()&&stack.getTag().contains("Source")?"已绑定旧版电池，可启动穹轨":"绑定折距货栈，首格放加工核心，其余格按图备料"));
         if(stack.is(R2.item("latitude")))e.getToolTip().add(Component.literal("未配对的空经洞会消耗纬图和经洞，掉落星图"));
         if(stack.is(VoidAperture.PORTABLE.get()))e.getToolTip().add(Component.literal("隙铁块顶面会消耗经洞取得笔记 · 锻造与星图共需三枚虚拟稳定碎片"));
         if(stack.is(R2.item("abyss"))){

@@ -16,7 +16,7 @@ final class FactoryIO {
         for(Direction side:Direction.Plane.HORIZONTAL){
             var p=q.relative(side);
             if(!w.isLoaded(p))return null;
-            if(w.getBlockEntity(p) instanceof R2Device d&&d.line.framed()){
+            if(w.getBlockEntity(p) instanceof R2Device d&&d.ironPort(side.getOpposite())){
                 if(result!=null||!d.structure(w))return null;
                 result=d;
             }
@@ -24,7 +24,7 @@ final class FactoryIO {
         return result;
     }
     static BlockPos face(R2Device d,Direction side){
-        return d.line.framed()&&side.getAxis().isHorizontal()?d.getBlockPos().relative(side):d.getBlockPos();
+        return d.ironPort(side)?d.getBlockPos().relative(side):d.getBlockPos();
     }
     static boolean pair(R2Device from,R2Device to){
         return to!=null&&to!=from&&!to.producer()&&!(from.battery()&&to.battery())&&!Set.of("depot","modified_case").contains(to.id());
@@ -120,28 +120,45 @@ final class FactoryIO {
     // Both endpoints are vanilla single inventories or our own direct slots. No capability callback or in-flight stack.
     static int move(ServerLevel w,BaseContainerBlockEntity from,BaseContainerBlockEntity to,int mode,boolean test){
         if(from==null||to==null)return 0;
-        return moveItems(from,to,mode,4,boost(w,from.getBlockPos()),test);
+        return moveItems(from,to,mode,4,boost(w,from.getBlockPos()),test,null,-1);
     }
     private static String address(Container c){
         return c instanceof BlockEntity be?be.getBlockPos().toShortString():"经洞仓";
     }
     // Local transfers and ordinary apertures share slot, filter and reserve checks.
+    static int dispatch(R2Device from,int slot,R2Device to){
+        if(from.getLevel()!=to.getLevel()||!from.line.allowed(to))return 0;
+        return moveItems(from,to,2,storage(to)?4:1,null,false,null,slot);
+    }
     static int moveItems(Container from,Container to,int mode,int limit,R2Device merge,boolean test){
+        return moveItems(from,to,mode,limit,merge,test,null,-1);
+    }
+    // A buffer world is supplied only by same-level ordinary freight. Physical
+    // endpoints always determine their own world, including industrial links.
+    static int moveItems(Container from,Container to,int mode,int limit,R2Device merge,boolean test,
+                         ServerLevel bufferWorld,int sourceSlot){
         if(from==to||storage(from)&&storage(to)||from instanceof BlockEntity a&&a.isRemoved()
                 ||to instanceof BlockEntity b&&b.isRemoved())return 0;
         var src=from instanceof R2Device r?r:null;var dst=to instanceof R2Device r?r:null;
         if(src!=null&&src.line.paused||dst!=null&&dst.line.paused)return 0;
         if(src!=null&&!storage(src)&&!src.formed||dst!=null&&!storage(dst)&&!dst.formed)return 0;
-        for(int index=0;index<from.getContainerSize();index++){
-            int i=storage(from)?index:8-index;
+        var origin=from instanceof BlockEntity a?a.getLevel():bufferWorld;
+        var destination=to instanceof BlockEntity b?b.getLevel():bufferWorld;
+        boolean city=sourceSlot>=0;
+        for(int index=0;index<(city?1:from.getContainerSize());index++){
+            int i=city?sourceSlot:storage(from)?index:8-index;
             if(!storage(from)&&(!src.line.output(i)||mode==3&&i!=7||src.line.filter==1&&i!=8||src.line.filter==2&&i!=7))continue;
             ItemStack v=from.getItem(i);
             if(src!=null&&!src.line.rule.isEmpty()&&!ItemStack.isSameItemSameTags(v,src.line.rule))continue;
             int available=v.getCount()-(src==null?0:src.line.keep);
-            if(available<=0||!MachineBoundary.mayHaul(v))continue;
-            for(int j=0;j<to.getContainerSize();j++){
+            if(available<=0||!MachineBoundary.mayHaul(v,origin,destination))continue;
+            // Consolidate stored products before opening a fresh slot.
+            boolean stackFirst=city&&storage(to);
+            for(int pass=0;pass<(stackFirst?2:1);pass++)for(int j=0;j<to.getContainerSize();j++){
                 if(!storage(to)&&!dst.line.accept(j,v))continue;
                 var t=to.getItem(j);
+                if(stackFirst&&t.isEmpty()!=(pass==1))continue;
+                if(city&&!storage(to)&&(!t.isEmpty()||j>=dst.line.recipe().inputs().size()))continue;
                 if(!t.isEmpty()&&!ItemStack.isSameItemSameTags(v,t))continue;
                 int count=Math.min(Math.min(available,merge==null?limit:limit*4),Math.min(v.getMaxStackSize(),to.getMaxStackSize())-t.getCount());
                 if(count<=0)continue;

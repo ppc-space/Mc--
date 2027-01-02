@@ -36,7 +36,14 @@ public final class VoidApertureJei implements IModPlugin {
     private static final String KEY="jei."+ID;
     private static final RecipeType<Job> WORK=RecipeType.create(ID,"workshop",Job.class);
     private List<Plan> plans;
-    private List<Plan> plans() { if(plans==null) plans=StructureGuide.plans(); return plans; }
+    private List<Plan> plans(){
+        if(plans==null){
+            plans=new ArrayList<>(StructureGuide.plans());
+            for(var plan:StructureGuide.stationPlans())
+                if(dev.voidaperture.FactoryPlan.of(plan.path())!=null)plans.add(plan);
+        }
+        return plans;
+    }
     private static ResourceLocation id(String path){return new ResourceLocation(ID,path);}
     private static Component tr(String suffix,Object... args){return Component.translatable(KEY+"."+suffix,args);}
     private static RecipeType<Layer> type(Plan plan){return RecipeType.create(ID,"structure_"+plan.path(),Layer.class);}
@@ -126,7 +133,7 @@ public final class VoidApertureJei implements IModPlugin {
         }
         @Override public IDrawable getBackground(){return background;}
         @Override public RecipeType<Layer> getRecipeType(){return type;}
-        @Override public Component getTitle(){return tr("plan."+plan.path());}
+        @Override public Component getTitle(){return dev.voidaperture.FactoryPlan.of(plan.path())==null?tr("plan."+plan.path()):plan.core().getName();}
         @Override public IDrawable getIcon(){return icon;}
         @Override public ResourceLocation getRegistryName(Layer layer){return id("structure/"+plan.path()+"/"+layer.y());}
         @Override public void setRecipe(IRecipeLayoutBuilder builder,Layer layer,IFocusGroup focuses) {
@@ -160,7 +167,14 @@ public final class VoidApertureJei implements IModPlugin {
                     if(step>=12)g.drawString(font,"×",x+(step-6)/2,y+(step-7)/2,0xff284c60,false);
                 } else {
                     g.fill(x,y,x+step-edge,y+step-edge,cell.role().color);
-                    if(step>=12){
+                    if(dev.voidaperture.FactoryPlan.of(plan.path())!=null){
+                        g.pose().pushPose();
+                        g.pose().translate(x,y,0);
+                        float scale=(step-edge)/16f;
+                        g.pose().scale(scale,scale,1);
+                        g.renderItem(new ItemStack(cell.block()),0,0);
+                        g.pose().popPose();
+                    }else if(step>=12){
                         String symbol=cell.role()==Role.CORE?"◆":cell.face()!=null?arrow(cell.face()):"·";
                         g.drawString(font,symbol,x+(step-font.width(symbol))/2,y+(step-7)/2,0xff101722,false);
                     }

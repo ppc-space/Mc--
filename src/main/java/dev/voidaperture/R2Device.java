@@ -51,6 +51,16 @@ final class R2Device extends BaseContainerBlockEntity implements WorldlyContaine
         @Override public InteractionResult use(BlockState s,Level w,BlockPos pos,Player p,InteractionHand h,BlockHitResult hit){
             if(p instanceof ServerPlayer sp&&w.getBlockEntity(pos) instanceof R2Device d&&w.mayInteract(p,pos)){
                 if(dev.voidaperture.orbitprint.WarpConstruction.interact(sp,pos))return InteractionResult.CONSUME;
+                if(id.equals("depot")&&h==InteractionHand.MAIN_HAND&&p.getMainHandItem().is(Items.HOPPER)
+                        &&w.dimension()==dev.voidaperture.hollow.HollowGate.KEY){
+                    if(!p.mayBuild()||!d.line.edit(sp)||d.line.owner==null)
+                        Gate.note(sp,"仅货栈放置者或管理员可切换工业城物流");
+                    else{
+                        d.cityDepot=!d.cityDepot;d.setChanged();
+                        Gate.note(sp,d.cityDepot?"已加入工业城物流 · 同主三期城内自动收发 · 红石信号暂停":"已退出工业城物流");
+                    }
+                    return InteractionResult.CONSUME;
+                }
                 if(!p.isShiftKeyDown()){
                     if(id.equals("vault")&&d.canOpen(p))R2Vault.open(sp,d,false);else sp.openMenu(d);
                 }
@@ -156,19 +166,25 @@ final class R2Device extends BaseContainerBlockEntity implements WorldlyContaine
     boolean shielding;
     String job="",status="待机";
     private UUID link=UUID.randomUUID();
-    boolean formed;
+    boolean formed,oldFrame,cityDepot;
     R2Device(BlockPos p,BlockState s){
         super(R2.TYPE.get(),p,s);
         stacks=NonNullList.withSize(switch(id()){case "modified_case","depot","vault"->45;default->9;},ItemStack.EMPTY);
     }
-    @Override public net.minecraft.world.phys.AABB getRenderBoundingBox(){return new net.minecraft.world.phys.AABB(worldPosition).inflate(1,2,1);}
+    @Override public net.minecraft.world.phys.AABB getRenderBoundingBox(){return id().equals("abyss")?new net.minecraft.world.phys.AABB(worldPosition).inflate(2,0,2).expandTowards(0,7,0):
+            new net.minecraft.world.phys.AABB(worldPosition).inflate(id().equals("parallel")?3:1,2,id().equals("parallel")?3:1);}
     String id(){return ((Housing)getBlockState().getBlock()).id;}
     int tier(){return id().startsWith("energy")?id().charAt(6)-48:0;}
     boolean battery(){return id().startsWith("energy")&&id().endsWith("1");}
     boolean producer(){return id().equals("harvester")||id().equals("polar")||id().startsWith("energy")&&id().endsWith("0");}
     int capacity(){return id().equals("abyss")?20000000:battery()?BANK[tier()]:producer()?CAP[tier()]:160000;}
     static String le(int n){return java.math.BigDecimal.valueOf(n,3).stripTrailingZeros().toPlainString();}
-    String reading(){return status+" · "+le(energy)+" / "+le(capacity())+" LE · "+le(rate)+" LE/t"+(progress>0?" · "+progress+" t":"");}
+    String reading(){
+        if(id().equals("depot")&&level instanceof ServerLevel depotWorld&&depotWorld.dimension()==dev.voidaperture.hollow.HollowGate.KEY){
+            if(!cityDepot)return "持漏斗右击加入三期工业城物流";
+            return line.redstoneOK(depotWorld)?"工业城物流 · 已加入 · 持漏斗右击退出":"工业城物流 · 红石信号已暂停收发";
+        }
+        return status+" · "+le(energy)+" / "+le(capacity())+" LE · "+le(rate)+" LE/t"+(progress>0?" · "+progress+" t":"");}
     @Override protected Component getDefaultName(){return getBlockState().getBlock().getName();}
     @Override protected AbstractContainerMenu createMenu(int i,Inventory inv){
         return stacks.size()==45?new ChestMenu(MenuType.GENERIC_9x5,i,inv,this,5):new FactoryMenu(i,inv,this);
@@ -182,11 +198,11 @@ final class R2Device extends BaseContainerBlockEntity implements WorldlyContaine
     @Override public void clearContent(){stacks.clear();setChanged();}
     @Override public boolean stillValid(Player p){return Container.stillValidBlockEntity(this,p);}
     @Override protected void saveAdditional(CompoundTag t){
-        super.saveAdditional(t);line.save(t);ContainerHelper.saveAllItems(t,stacks);t.putInt("LE",energy);t.putInt("Fuel",burn);
+        super.saveAdditional(t);if(cityDepot)t.putBoolean("CityDepot",true);t.putBoolean("WorkshopFrame",!oldFrame);line.save(t);ContainerHelper.saveAllItems(t,stacks);t.putInt("LE",energy);t.putInt("Fuel",burn);
         t.putInt("Work",progress);t.putString("Job",job);t.putUUID("Link",link);
     }
     @Override public void load(CompoundTag t){
-        super.load(t);line.load(t);stacks.clear();ContainerHelper.loadAllItems(t,stacks);
+        super.load(t);cityDepot=t.getBoolean("CityDepot");oldFrame=!t.getBoolean("WorkshopFrame");line.load(t);stacks.clear();ContainerHelper.loadAllItems(t,stacks);
         energy=Math.max(0,Math.min(capacity(),t.getInt("LE")));burn=Math.max(0,t.getInt("Fuel"));
         progress=t.getInt("Work");job=t.getString("Job");if(t.hasUUID("Link"))link=t.getUUID("Link");
         if(!t.contains("Factory")&&progress>0&&line.recipe()!=null)line.legacy=true;
@@ -269,14 +285,32 @@ final class R2Device extends BaseContainerBlockEntity implements WorldlyContaine
     public static boolean protectedWorld(ServerLevel w){
         return Production.protection(w)!=null;
     }
-    boolean structure(ServerLevel w){
-        if(id().startsWith("energy")||Set.of("harvester","depot","vault","merge").contains(id()))return true;
-        for(Direction dir:Direction.Plane.HORIZONTAL){
-            var at=worldPosition.relative(dir);
-            if(!w.isLoaded(at)||!w.getBlockState(at).is(R2.IRON.get()))return false;
+    FactoryPlan frame(){return oldFrame?FactoryPlan.OLD:FactoryPlan.of(id());}
+    Direction frameFace(){return getBlockState().getValue(BlockStateProperties.HORIZONTAL_FACING);}
+    boolean ironPort(Direction side){
+        if(!line.framed()||!side.getAxis().isHorizontal())return false;
+        var offset=BlockPos.ZERO.relative(side);
+        for(var cell:frame().facing(frameFace())){
+            if(cell.offset().getY()>0)break;
+            if(cell.offset().equals(offset))return cell.part()==FactoryPlan.Part.IRON;
         }
-        return true;
+        return false;
     }
+    record Fault(BlockPos at,String message){}
+    Fault missing(ServerLevel w){
+        if(!line.framed())return null;
+        if(!oldFrame&&(!w.isLoaded(worldPosition.above())||!w.isEmptyBlock(worldPosition.above())))
+            return new Fault(worldPosition.above(),"核心上方需留空");
+        var cells=frame().facing(frameFace());
+        for(int i=1;i<cells.size();i++){
+            var cell=cells.get(i);
+            var at=worldPosition.offset(cell.offset());
+            if(!w.isLoaded(at))return new Fault(at,"结构区块未加载");
+            if(!w.getBlockState(at).is(cell.part().block(id())))return new Fault(at,"缺少"+cell.part().label+" · 点定位");
+        }
+        return null;
+    }
+    boolean structure(ServerLevel w){return missing(w)==null;}
     record Work(String output,int ticks,int price,List<String> inputs){}
     static final Map<String,Work> WORK=Map.ofEntries(
         Map.entry("well",new Work("prism",80,800,List.of("blank"))),
@@ -352,9 +386,10 @@ final class R2Device extends BaseContainerBlockEntity implements WorldlyContaine
     static void tick(Level level,BlockPos pos,BlockState s,R2Device d){
         if(!(level instanceof ServerLevel w))return;
         d.rate=0;d.shielding=false;
-        d.formed=d.structure(w)&&d.line.redstoneOK(w);
+        var fault=d.missing(w);
+        d.formed=fault==null&&d.line.redstoneOK(w);
         if(d.formed&&d.line.paused)d.status="已暂停";
-        else if(!d.formed)d.status=d.structure(w)?"红石锁定":"检查四面隙铁框架";
+        else if(!d.formed)d.status=fault==null?"红石锁定":fault.message();
         else if(d.producer()||d.battery()){
             if(d.producer())d.generate(w);else d.status="储能";
             if(d.energy>0)d.share(w);

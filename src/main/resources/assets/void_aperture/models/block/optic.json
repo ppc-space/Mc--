@@ -1,0 +1,19 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {"particle": "#rim", "rim": "void_aperture:block/workshop/optic_rim", "top": "void_aperture:block/workshop/optic_top", "foot": "void_aperture:block/workshop/optic_foot", "spine": "void_aperture:block/workshop/optic_spine", "shadow": "void_aperture:block/workshop/optic_shadow", "iris": "void_aperture:block/workshop/optic_iris", "lens": "void_aperture:block/workshop/optic_lens"},
+  "elements": [
+    {"from": [0, 0, 0], "to": [16, 2, 16], "faces": {"north": {"texture": "#rim"}, "south": {"texture": "#rim"}, "east": {"texture": "#rim"}, "west": {"texture": "#rim"}, "up": {"texture": "#top"}, "down": {"texture": "#foot"}}},
+    {"from": [0, 14, 0], "to": [16, 16, 16], "faces": {"north": {"texture": "#rim"}, "south": {"texture": "#rim"}, "east": {"texture": "#rim"}, "west": {"texture": "#rim"}, "up": {"texture": "#top"}, "down": {"texture": "#foot"}}},
+    {"from": [1, 2, 1], "to": [4, 14, 4], "faces": {"north": {"texture": "#spine"}, "south": {"texture": "#spine"}, "east": {"texture": "#spine"}, "west": {"texture": "#spine"}, "up": {"texture": "#spine"}, "down": {"texture": "#spine"}}},
+    {"from": [1, 2, 12], "to": [4, 14, 15], "faces": {"north": {"texture": "#spine"}, "south": {"texture": "#spine"}, "east": {"texture": "#spine"}, "west": {"texture": "#spine"}, "up": {"texture": "#spine"}, "down": {"texture": "#spine"}}},
+    {"from": [12, 2, 1], "to": [15, 14, 4], "faces": {"north": {"texture": "#spine"}, "south": {"texture": "#spine"}, "east": {"texture": "#spine"}, "west": {"texture": "#spine"}, "up": {"texture": "#spine"}, "down": {"texture": "#spine"}}},
+    {"from": [12, 2, 12], "to": [15, 14, 15], "faces": {"north": {"texture": "#spine"}, "south": {"texture": "#spine"}, "east": {"texture": "#spine"}, "west": {"texture": "#spine"}, "up": {"texture": "#spine"}, "down": {"texture": "#spine"}}},
+    {"from": [4, 3, 4], "to": [12, 13, 12], "faces": {"north": {"texture": "#shadow"}, "south": {"texture": "#shadow"}, "east": {"texture": "#shadow"}, "west": {"texture": "#shadow"}, "up": {"texture": "#shadow"}, "down": {"texture": "#shadow"}}},
+    {"from": [5, 4, 3], "to": [11, 12, 13], "faces": {"north": {"texture": "#iris"}, "south": {"texture": "#iris"}, "east": {"texture": "#iris"}, "west": {"texture": "#iris"}, "up": {"texture": "#iris"}, "down": {"texture": "#iris"}}},
+    {"from": [3, 4, 5], "to": [13, 12, 11], "faces": {"north": {"texture": "#iris"}, "south": {"texture": "#iris"}, "east": {"texture": "#iris"}, "west": {"texture": "#iris"}, "up": {"texture": "#iris"}, "down": {"texture": "#iris"}}},
+    {"from": [6, 6, 2], "to": [10, 10, 14], "faces": {"north": {"texture": "#lens"}, "south": {"texture": "#lens"}, "east": {"texture": "#lens"}, "west": {"texture": "#lens"}, "up": {"texture": "#lens"}, "down": {"texture": "#lens"}}},
+    {"from": [2, 6, 6], "to": [14, 10, 10], "faces": {"north": {"texture": "#lens"}, "south": {"texture": "#lens"}, "east": {"texture": "#lens"}, "west": {"texture": "#lens"}, "up": {"texture": "#lens"}, "down": {"texture": "#lens"}}},
+    {"from": [3, 2, 3], "to": [13, 3, 13], "faces": {"north": {"texture": "#rim"}, "south": {"texture": "#rim"}, "east": {"texture": "#rim"}, "west": {"texture": "#rim"}, "up": {"texture": "#rim"}, "down": {"texture": "#rim"}}},
+    {"from": [3, 13, 3], "to": [13, 14, 13], "faces": {"north": {"texture": "#rim"}, "south": {"texture": "#rim"}, "east": {"texture": "#rim"}, "west": {"texture": "#rim"}, "up": {"texture": "#rim"}, "down": {"texture": "#rim"}}}
+  ]
+}

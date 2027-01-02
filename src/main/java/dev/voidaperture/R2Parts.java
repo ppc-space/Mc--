@@ -39,6 +39,7 @@ record R2Parts(PoseStack pose,MultiBufferSource buffers,int light,boolean lit,do
         boolean far=Minecraft.getInstance().gameRenderer.getMainCamera().getPosition().distanceToSqr(net.minecraft.world.phys.Vec3.atCenterOf(pos))>24*24;
         double t=lit?phase:0;
         pose.pushPose();pose.translate(.5,1.001,.5);
+        pose.mulPose(Axis.YP.rotationDegrees(-d.frameFace().toYRot()));
         switch(id){
             case "harvester"->{
                 for(int j=-2;j<=2;j++)part(GLASS,j*.18,.03,0,.14,.12+.03*j,.8);
@@ -76,6 +77,14 @@ record R2Parts(PoseStack pose,MultiBufferSource buffers,int light,boolean lit,do
                 }
             }
             case "forge"->{
+                if(w.getBlockState(pos.above(2)).is(FactoryPlan.Part.HEAT.block(id))){
+                    double h=.65-(lit?.46*Math.pow(.5+.5*Math.cos(t*8),4):0);
+                    part(CASE,0,0,0,.84,.12,.80);
+                    part(lit?Blocks.MAGMA_BLOCK:EDGE,0,.12,0,.65,.045,.56);
+                    part(EDGE,0,h,0,.82,.14,.66);
+                    part(CASE,0,h+.14,0,.46,.86-h,.42);
+                    break;
+                }
                 double spacing=compact?.4:.92;
                 for(double x:new double[]{-spacing,spacing})part(CASE,x,0,0,.17,.86,.52);
                 part(EDGE,0,.84,0,2*spacing+.23,.12,.69);
@@ -105,6 +114,12 @@ record R2Parts(PoseStack pose,MultiBufferSource buffers,int light,boolean lit,do
                 }
             }
             case "parallel"->{
+                var forward=d.frameFace();
+                if(lit&&w.getBlockState(pos.relative(forward,3).above().relative(forward.getClockWise())).is(FactoryPlan.Part.LENS.block(id))){
+                    double flight=(phase*2/Math.PI)%1;
+                    part(ICE,0,.28,2.8*flight,.24,.13,.4);
+                    part(VIOLET,0,.30,2.8*flight-.18,.14,.09,.20);
+                }
                 if(!compact)for(int j=0;j<4;j++){
                     part(CASE,0,0,1,.45,.22,.45);part(j%2==0?VIOLET:ICE,0,.22,1,.25,.11,.25);
                     pose.mulPose(Axis.YP.rotationDegrees(90));

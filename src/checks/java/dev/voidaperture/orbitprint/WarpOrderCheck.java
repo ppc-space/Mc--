@@ -102,13 +102,27 @@ public final class WarpOrderCheck {
             require(cycle.identity.equals(initial.identity)&&cycle.cost()==800&&Arrays.stream(cycle.amounts()).sum()==0);
         }
         var devices=new HashSet<String>();
+        var layouts=new HashSet<Set<BlockPos>>();
+        var expected=Map.of("polar",9,"well",16,"parallel",19,"grow",23,"forge",15,
+            "kettle",22,"abyss",40,"anneal",30,"logic",24,"spectrum",27);
         for(var k:WarpKind.values()){
             require(WarpKind.selected(k.action())==k&&k.action()<128);
             if(k.device!=null){
-                require(devices.add(k.device)&&k.blocks==5&&k.height==1&&k.tier()==1);
+                require(devices.add(k.device)&&k.blocks==expected.get(k.device)&&k.height>1&&k.tier()==1);
+                var positions=new HashSet<BlockPos>();
+                int[] needs=new int[16];
+                for(var cell:k.plan.cells){
+                    require(positions.add(cell.offset()));
+                    needs[cell.part().ordinal()]++;
+                }
+                require(layouts.add(positions)&&!positions.contains(BlockPos.ZERO.above()));
+                require(positions.stream().mapToInt(BlockPos::getY).max().orElseThrow()+1==k.height);
+                for(int i=0;i<needs.length;i++)require(k.required(i)==needs[i]);
                 require(k.ingredient(0).id().equals("void_aperture:"+k.device)&&k.required(0)==1);
-                require(k.ingredient(1).id().equals("void_aperture:rift_iron_block")&&k.required(1)==4);
-                for(int i=2;i<16;i++)require(k.required(i)==0);
+                require(k.ingredient(1).id().equals("void_aperture:rift_iron_block")&&k.required(1)>=4);
+                int[] crossBill=new int[16];crossBill[0]=1;crossBill[1]=4;
+                var prior=new WarpOrder(owner,UUID.randomUUID(),WarpOrder.Stage.MATERIALS,crossBill,k);
+                require(!prior.ready()&&Arrays.equals(prior.amounts(),crossBill)&&prior.submit(needs).ready());
             }
         }
         dev.voidaperture.WarpFactoryCheck.verify(devices);

@@ -125,7 +125,19 @@ public final class WarpConstruction {
     private static boolean recover(ServerLevel w,ServerPlayer p,WarpBook book,WarpBook.Entry e){
         var kind=e.order.kind;var core=e.core;var pattern=WarpPattern.of(kind);
         var cells=new ArrayList<Target>();
-        for(var piece:pattern.pieces(core,e.turns)){
+        // Older orders own only the cross, never remove anything outside that footprint.
+        var pieces=pattern.pieces(core,e.turns);
+        if(e.oldFactory()){
+            pieces=new ArrayList<>();
+            for(long raw:e.positions){
+                var pos=BlockPos.of(raw);
+                boolean control=pos.equals(core);
+                var block=net.minecraft.world.level.block.Block.byItem(R2.item(control?kind.device:"rift_iron_block"));
+                pieces.add(new WarpPattern.Piece(pos,block.defaultBlockState(),
+                    control?StructureGuide.Role.CORE:StructureGuide.Role.FRAME));
+            }
+        }
+        for(var piece:pieces){
             var at=piece.at();
             if(!w.hasChunkAt(at))return false;
             if(piece.state()==null)continue;
@@ -136,10 +148,10 @@ public final class WarpConstruction {
             if(!mayRemove(w,p,c))return false;
             cells.add(c);
         }
-        if(cells.size()!=kind.blocks||!validPlayer(w,p,core)||!stationLoaded(w,p,e.stationPos)||book.at(core)!=e||e.locked()
+        if(cells.size()!=e.positions.length||!validPlayer(w,p,core)||!stationLoaded(w,p,e.stationPos)||book.at(core)!=e||e.locked()
             ||!WarpMachines.idle(w,core,e.order.owner,kind)||cells.stream().anyMatch(c->!c.same(w)))return false;
         var next=e==null?null:e.order.recover();
-        var center=Printer.offset(core,e.turns,0,0,-pattern.shift);
+        var center=e.oldFactory()?core:Printer.offset(core,e.turns,0,0,-pattern.shift);
         // Detach the controller first. Native removal can reset port display states.
         cells.sort(Comparator.comparing(c->!core.equals(c.pos())));
         var snapshots=cells.stream().map(c->BlockSnapshot.create(w.dimension(),w,c.pos())).toList();

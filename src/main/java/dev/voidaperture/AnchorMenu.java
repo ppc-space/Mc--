@@ -26,7 +26,7 @@ final class AnchorMenu extends AbstractContainerMenu {
         this.revision = anchor == null ? -1 : anchor.revision;
         SimpleContainer buffer = anchor == null ? new SimpleContainer(9) : anchor.buffer;
         for (int x = 0; x < 9; x++) addSlot(new Slot(buffer, x, 8 + x * 18, 67) {
-            @Override public boolean mayPlace(ItemStack stack) { return acceptsItems() && MachineBoundary.mayHaul(stack); }
+            @Override public boolean mayPlace(ItemStack stack) { return acceptsItems() && acceptsCargo(stack); }
         });
         for (int y = 0; y < 3; y++) for (int x = 0; x < 9; x++)
             addSlot(new Slot(inv, 9 + y * 9 + x, 8 + x * 18, 99 + 18 * y));
@@ -62,6 +62,11 @@ final class AnchorMenu extends AbstractContainerMenu {
             ||block instanceof net.minecraft.world.level.block.entity.BarrelBlockEntity
             ||block instanceof R2Device d&&FactoryIO.storage(d))return -1;
         return anchor.mode==SupplyMode.BUFFER&&FactoryLink.stationSource(from,false)?station.amount()+1:0;
+    }
+    private boolean acceptsCargo(ItemStack stack){
+        if(level==null)return true; // client prediction; the server checks the receipt
+        if(anchor.channel!=0||anchor.worm()||!anchor.mode.freight())return MachineBoundary.mayHaul(stack);
+        return MachineBoundary.mayHaul(stack,level,level);
     }
     boolean acceptsItems(){return linked()&&(mode().freight()||mode()==SupplyMode.FEED&&source());}
     MachineLink.Status detail(){return MachineLink.Status.values()[detail.get()];}
@@ -133,7 +138,7 @@ final class AnchorMenu extends AbstractContainerMenu {
         Slot slot = getSlot(index);
         if (!slot.hasItem()) return ItemStack.EMPTY;
         ItemStack stack = slot.getItem(), original = stack.copy();
-        if (index >= 9 && (!acceptsItems() || !MachineBoundary.mayHaul(stack))) return ItemStack.EMPTY;
+        if (index >= 9 && (!acceptsItems() || !acceptsCargo(stack))) return ItemStack.EMPTY;
         boolean moved = index < 9 ? moveItemStackTo(stack, 9, 45, true) : moveItemStackTo(stack, 0, 9, false);
         if (!moved) return ItemStack.EMPTY;
         if (stack.isEmpty()) slot.set(ItemStack.EMPTY);

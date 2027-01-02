@@ -30,7 +30,10 @@ final class R2Renderer implements BlockEntityRenderer<BlockEntity> {
         double high="freq".equals(id)||"guidebase".equals(id)?1.78:1.52;
         pose.pushPose();pose.translate(.5,lit?high+.055*Math.sin(phase*2):1.035,.5);
         if(id.equals("anti")){
-            pose.translate(0,.45,0);PixelFxRenderer.cavity(pose,be.getLevel().getGameTime(),partial);
+            boolean tall=be.getLevel().getBlockState(be.getBlockPos().above(7)).is(FactoryPlan.Part.LENS.block("abyss"));
+            pose.translate(0,tall?2.95:.45,0);
+            if(tall)pose.scale(1.25f,1.25f,1.25f);
+            PixelFxRenderer.cavity(pose,be.getLevel().getGameTime(),partial);
             pose.popPose();return;
         }
         pose.mulPose(Axis.YP.rotation((float)(lit?phase:0)));

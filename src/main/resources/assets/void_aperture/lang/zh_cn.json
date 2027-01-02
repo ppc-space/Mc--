@@ -438,5 +438,11 @@
   "block.void_aperture.energy32": "高贵机器",
   "block.void_aperture.light_seeker": "寻光台",
   "block.void_aperture.broken_monument": "破碎暗淡碑",
-  "block.void_aperture.drifter_cache": "漂浮器物资舱"
+  "block.void_aperture.drifter_cache": "漂浮器物资舱",
+  "block.void_aperture.truss": "桁架",
+  "block.void_aperture.winding": "磁绕组",
+  "block.void_aperture.optic": "聚光镜",
+  "block.void_aperture.heat_sink": "热栅",
+  "block.void_aperture.register_bank": "算板",
+  "block.void_aperture.seed_tube": "晶筒"
 }

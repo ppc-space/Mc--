@@ -88,7 +88,7 @@ public final class WarpSurvival {
     }
     private static boolean site(ServerLevel w,Node n,ServerPlayer p){
         if(!p.isCreative()&&HollowAssembly.local(w,n.kind)){
-            if(!HollowAssembly.pay(p,n.kind,false)){say(p,"背包需要无附加数据的对应核心、4 个隙铁块和 1 个临时信标。");return false;}
+            if(!HollowAssembly.pay(p,n.kind,false)){say(p,"背包需备齐无附加数据的 "+n.kind.plan.materials()+"  临时信标×1。");return false;}
         }else if(!p.isCreative()&&!WarpUpgrade.permits(w,n,p))return false;
         n.coverage();
         if(!n.outside.isEmpty()){n.report(p);n.sync();return false;}

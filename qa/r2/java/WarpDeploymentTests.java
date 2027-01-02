@@ -86,6 +86,8 @@ public final class WarpDeploymentTests {
             box.setItem(3,new ItemStack(WarpMenu.item(kind,1),1));
             box.setItem(4,new ItemStack(WarpMenu.item(kind,1),9));
             box.setItem(5,new ItemStack(Items.COPPER_INGOT,32));
+            for(int i=2;i<16;i++)if(kind.required(i)>0)
+                box.setItem(6+i,new ItemStack(WarpMenu.item(kind,i),kind.required(i)*2));
             var tick=WarpPowerTests.chestRoute(h,player,chest,station,Direction.EAST,false);
             tick.run();
             h.assertTrue(box.getItem(5).getCount()==32,"no default order on an untouched station");
@@ -109,7 +111,8 @@ public final class WarpDeploymentTests {
             tick.run();
             h.assertTrue(book.find(pos,kind,0)==null&&box.getItem(4).getCount()==8,"no immediate refill after refund");
             h.assertTrue(menu.clickMenuButton(player,2),"resume supply");
-            tick.run();menu.broadcastChanges();
+            // Supply is limited to eight items per pulse. The well uses sixteen now.
+            tick.run();tick.run();menu.broadcastChanges();
             entry=book.find(pos,kind,0);
             h.assertTrue(entry.order.ready()&&box.getItem(2).isEmpty()&&box.getItem(4).getCount()==4,"replenish after resuming");
             h.assertTrue(menu.clickMenuButton(player,5),"switch order");

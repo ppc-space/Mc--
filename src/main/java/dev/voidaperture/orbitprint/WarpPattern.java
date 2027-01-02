@@ -32,7 +32,7 @@ public final class WarpPattern {
     }
     private WarpPattern(WarpKind k,StructureGuide.Plan plan){
         if(plan.solid()!=k.blocks||plan.height()!=k.height)throw new IllegalStateException("Blueprint mismatch "+k);
-        shift=plan.maxZ()/2;
+        shift=(plan.minZ()+plan.maxZ())/2;
         cells=plan.cells();
         var list=new ArrayList<WarpLayout.Part>();
         for(var c:cells)if(c.role()!=Role.CLEAR)

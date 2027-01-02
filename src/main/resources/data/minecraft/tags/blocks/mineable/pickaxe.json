@@ -54,6 +54,12 @@
     "void_aperture:drifter_cache",
     "void_aperture:hollow_exit",
     "void_aperture:hollow_relic",
-    "void_aperture:rift_iron_block"
+    "void_aperture:rift_iron_block",
+    "void_aperture:truss",
+    "void_aperture:winding",
+    "void_aperture:optic",
+    "void_aperture:heat_sink",
+    "void_aperture:register_bank",
+    "void_aperture:seed_tube"
   ]
 }

@@ -81,7 +81,8 @@ final class FactoryMenu extends AbstractContainerMenu {
         if(version!=l.revision){Gate.note(sp,"其他玩家已修改 · 请重开面板");return false;}
         if(op==8||op==9){
             var q=l.fault;
-            for(Direction f:Direction.Plane.HORIZONTAL)if(l.framed()&&!w.getBlockState(d.getBlockPos().relative(f)).is(R2.IRON.get()))q=d.getBlockPos().relative(f);
+            var missing=d.missing(w);
+            if(missing!=null)q=missing.at();
             if(op==8&&d.id().equals("spectrum")){if(l.signal(w,false))Gate.note(sp,"基准光可用");else Gate.note(sp,d.status);return true;}
             if(op==8){FactoryIO.probe(w,d,sp);return true;}
             if(q==null)q=d.getBlockPos();
@@ -113,7 +114,7 @@ final class FactoryMenu extends AbstractContainerMenu {
             case 10,11,12,13,14,15->l.ports[op-10]=(l.ports[op-10]+1)%7;
             case 16->l.keep=switch(l.keep){case 0->1;case 1->4;case 4->16;case 16->32;default->0;};
             case 17->l.filter=(l.filter+1)%3;
-            case 18->{l.front=l.front.getClockWise();w.setBlock(d.getBlockPos(),d.getBlockState().setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING,l.front),2);}
+            case 18->{l.front=l.front.getClockWise();if(!l.framed()||d.oldFrame)w.setBlock(d.getBlockPos(),d.getBlockState().setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING,l.front),2);}
             case 19->{
                 switch(d.id()){
                     case "well"->l.beam=!l.beam;

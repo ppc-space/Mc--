@@ -12,7 +12,11 @@ public final class ProjectionClaims {
     }
     /** The recessed base of a warp station shares a face with its own mounted apertures. */
     public static boolean blockedForStationPart(ServerLevel level,BlockPos pos,BlockPos station){
-        return OrbitMachine.claimed(level,pos)||blockedWithoutOrbit(level,pos,false,station);
+        return OrbitMachine.claimed(level,pos)||blockedWithoutOrbit(level,pos,false,station,station!=null);
+    }
+    /** Local city construction still respects every physical claim, including mounted faces. */
+    static boolean blockedForCity(ServerLevel level,BlockPos pos){
+        return OrbitMachine.claimed(level,pos)||blockedWithoutOrbit(level,pos,false,null,true);
     }
     /** For Orbit's audit only: the caller separately rejects foreign Orbit claims, retaining its own hub. */
     public static boolean blockedWithoutOrbit(ServerLevel level,BlockPos pos){
@@ -23,11 +27,14 @@ public final class ProjectionClaims {
         return OrbitMachine.claimed(level,pos)||blockedWithoutOrbit(level,pos,ownClaim);
     }
     private static boolean blockedWithoutOrbit(ServerLevel level,BlockPos pos,boolean ownSingularity){
-        return blockedWithoutOrbit(level,pos,ownSingularity,null);
+        return blockedWithoutOrbit(level,pos,ownSingularity,null,false);
     }
-    private static boolean blockedWithoutOrbit(ServerLevel level,BlockPos pos,boolean ownSingularity,BlockPos station){
+    private static boolean blockedWithoutOrbit(ServerLevel level,BlockPos pos,boolean ownSingularity,BlockPos station,boolean physical){
         var manager=ApertureManager.get(level);
-        if(manager.locked() || MachineBoundary.logisticsClaim(level,pos)
+        // A non-null station identifies its own shell in both the placement and repair scans.
+        // Ordinary projections (including remote orders) still require machine transport.
+        boolean localShell=physical && level.dimension()==dev.voidaperture.hollow.HollowGate.KEY;
+        if((!localShell && !MachineBoundary.permits(level,pos)) || MachineBoundary.logisticsOccupied(level,pos)
                 || !ownSingularity&&Singularity.claimed(level,pos) || CriticalRing.claimed(level,pos))return true;
         for(Direction face:Direction.values()){
             if(manager.at(new Surface(pos,face))!=null)return true;

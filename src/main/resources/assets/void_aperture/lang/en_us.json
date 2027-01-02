@@ -438,5 +438,11 @@
   "block.void_aperture.energy32": "Energy32",
   "block.void_aperture.light_seeker": "Light Seeker",
   "block.void_aperture.broken_monument": "Broken Monument",
-  "block.void_aperture.drifter_cache": "Drifter Cache"
+  "block.void_aperture.drifter_cache": "Drifter Cache",
+  "block.void_aperture.truss": "Titanium Truss",
+  "block.void_aperture.winding": "Field Winding",
+  "block.void_aperture.optic": "Collimating Lens",
+  "block.void_aperture.heat_sink": "Heat Exchanger",
+  "block.void_aperture.register_bank": "Logic Bank",
+  "block.void_aperture.seed_tube": "Crystal Culture Tube"
 }

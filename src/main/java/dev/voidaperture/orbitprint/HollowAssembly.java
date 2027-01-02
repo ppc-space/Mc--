@@ -26,18 +26,19 @@ final class HollowAssembly {
     static boolean pay(ServerPlayer p,WarpKind kind,boolean commit){
         if(!local(p.serverLevel(),kind))return false;
         var items=p.getInventory().items;
-        var need=new int[]{kind.required(0),kind.required(1),1};
+        var need=new java.util.IdentityHashMap<net.minecraft.world.item.Item,Integer>();
+        for(int i=0;i<WarpOrder.BILL.size();i++)if(kind.required(i)>0)need.put(WarpMenu.item(kind,i),kind.required(i));
+        need.put(R2.item("signal"),1);
         var take=new int[items.size()];
-        var types=new net.minecraft.world.item.Item[]{R2.item(kind.device),R2.item("rift_iron_block"),R2.item("signal")};
         for(int i=0;i<items.size();i++){
             ItemStack stack=items.get(i);
             if(!WarpMenu.plain(stack))continue;
-            for(int k=0;k<3;k++)if(need[k]>0&&stack.is(types[k])){
-                take[i]=Math.min(need[k],stack.getCount());
-                need[k]-=take[i];break;
-            }
+            var key=stack.getItem();
+            int left=need.getOrDefault(key,0);
+            take[i]=Math.min(left,stack.getCount());
+            if(take[i]==left)need.remove(key);else need.put(key,left-take[i]);
         }
-        if(need[0]+need[1]+need[2]!=0)return false;
+        if(!need.isEmpty())return false;
         if(commit){
             for(int i=0;i<take.length;i++)if(take[i]!=0)items.get(i).shrink(take[i]);
             p.getInventory().setChanged();

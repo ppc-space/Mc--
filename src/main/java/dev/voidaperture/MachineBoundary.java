@@ -18,6 +18,13 @@ public final class MachineBoundary {
     public static boolean mayHaul(ItemStack stack) {
         return stack!=null && !stack.isEmpty() && !ProjectionRules.isVirtual(stack) && !HollowGate.isExclusive(stack);
     }
+    // Unknown endpoints (including wormhole buffers) keep the restrictive default.
+    static boolean mayHaul(ItemStack stack, Level from, Level to) {
+        if(mayHaul(stack))return true;
+        return from instanceof ServerLevel w && from==to && w.dimension()==HollowGate.KEY
+            && stack!=null && !stack.isEmpty() && stack.is(R2.item("terminal_spatial_matter"))
+            && !ProjectionRules.isVirtual(stack) && HollowGate.isAuthentic(w,stack);
+    }
     public static boolean isWormhole(ServerLevel level, BlockPos pos, Direction side, UUID owner) {
         if (side==null || owner==null || !permits(level,pos) || !level.getServer().isSameThread()) return false;
         var wall=new Surface(pos,side);
@@ -27,7 +34,11 @@ public final class MachineBoundary {
         return !manager.locked() && a!=null && a.worm() && a.wall.equals(wall) && a.valid(level);
     }
     public static boolean logisticsClaim(ServerLevel level,BlockPos pos) {
-        if (!permits(level,pos) || !level.getServer().isSameThread()) return true;
+        return !permits(level,pos) || logisticsOccupied(level,pos);
+    }
+    // Physical claims remain binding even for construction that does not use the network.
+    static boolean logisticsOccupied(ServerLevel level,BlockPos pos) {
+        if (!level.getServer().isSameThread()) return true;
         var d=ApertureManager.get(level);
         return d.locked() || d.warehouse.station(pos)!=null || d.relay.station(pos)!=null;
     }

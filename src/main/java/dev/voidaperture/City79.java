@@ -253,7 +253,7 @@ final class City79 extends SavedData {
         for(var cell:cells){
             var q=s.center.offset(cell.offset);
             if(intact(w,q,cell.block))continue;
-            if(!vacant(w,q)||!w.mayInteract(p,q)||ProjectionClaims.blocked(w,q)){
+            if(!vacant(w,q)||!w.mayInteract(p,q)||ProjectionClaims.blockedForCity(w,q)){
                 say(p,"§e第 "+phase+" 期受阻 "+q.toShortString()+" · 请检查区块、占用与权限。");return;
             }
             if(first==null)first=q;
@@ -287,7 +287,7 @@ final class City79 extends SavedData {
     }
     private static boolean place(ServerLevel w,ServerPlayer p,Site site,BlockPos at,Block b){
         if(!vacant(w,at)||w.getBlockEntity(at)!=null||!w.mayInteract(p,at)||!w.getWorldBorder().isWithinBounds(at)
-           ||ProjectionClaims.blocked(w,at)||!w.getEntities((net.minecraft.world.entity.Entity)null,new AABB(at),e->!e.isSpectator()).isEmpty()
+           ||ProjectionClaims.blockedForCity(w,at)||!w.getEntities((net.minecraft.world.entity.Entity)null,new AABB(at),e->!e.isSpectator()).isEmpty()
            ||w.captureBlockSnapshots||w.restoringBlockSnapshots||!w.capturedBlockSnapshots.isEmpty())return false;
         var before=BlockSnapshot.create(w.dimension(),w,at,Block.UPDATE_ALL);
         var state=b.defaultBlockState();
@@ -347,6 +347,8 @@ final class City79 extends SavedData {
         s.paid=s.funded==0?0:Integer.numberOfTrailingZeros(s.funded);
         s.fault=null;s.reason="";setDirty();audit(w,s);
         if(s.active<phase){say(p,s.state()+" · 请复查施工现场。");return;}
+        if(phase==2)say(p,"红石粉右击主控台切换五类设备供能 · 优先维持黑洞保护");
+        if(phase==3)say(p,"三期物流已启用 · 持漏斗右击折距货栈加入或退出 · 生产设备可选连续生产");
         w.playSound(null,s.center,SoundEvents.BEACON_ACTIVATE,SoundSource.BLOCKS,1.2f,.65f+phase*.13f);
         say(p,"§b"+NAME[phase-1]+"已启用 · 主控台 "+s.console(phase).toShortString()+
             " · 空手潜行右击空间锚进城，空手潜行右击主控台返回。");
@@ -421,7 +423,7 @@ final class City79 extends SavedData {
                 p.getCooldowns().addCooldown(Items.REDSTONE,15);
                 s.enabled=!s.enabled;data(w).setDirty();
                 if(!s.enabled)Industry79.remove(w,s.anchor);
-                say(p,s.enabled?"§b集中供能已开启 · 仅调度建造者的电池，保留 25%。":"集中供能已关闭。");return;
+                say(p,s.enabled?"§b五类设备集中供能已开启 · 优先黑洞保护 · 同主电池保留 25%。":"集中供能已关闭。");return;
             }
             if(hand.is(R2.item("guide"))){
                 if(s.active<5||!owner(p,s)){say(p,"五期基地建造者可持光导器往返本人已加载的枢纽。");return;}

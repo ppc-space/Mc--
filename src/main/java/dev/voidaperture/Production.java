@@ -64,7 +64,7 @@ final class Production {
     boolean allowed(R2Device b){return Objects.equals(owner,b.line.owner);}
     boolean edit(ServerPlayer p){return owner==null||p.getUUID().equals(owner)||p.hasPermissions(2);}
     boolean redstoneOK(ServerLevel w){return red==1||w.hasNeighborSignal(d.getBlockPos())==(red==2);}
-    boolean framed(){return !d.id().startsWith("energy")&&!Set.of("harvester","merge","vault","depot","modified_case").contains(d.id());}
+    boolean framed(){return FactoryPlan.of(d.id())!=null;}
     int mode(Direction f){
         int explicit=ports[f.ordinal()];if(explicit!=0)return explicit;
         if(f==Direction.DOWN)return 4;

@@ -63,9 +63,10 @@ public final class StructureGuide {
             if(!(core instanceof R2Device.Housing h)||!h.id.equals(kind.device))
                 throw new IllegalStateException("Missing device "+kind.device);
             var cells=new ArrayList<Cell>();
-            cells.add(new Cell(BlockPos.ZERO,core,Role.CORE,FRONT));
-            for(Direction side:Direction.Plane.HORIZONTAL)
-                cells.add(new Cell(BlockPos.ZERO.relative(side),R2.IRON.get(),Role.FRAME,null));
+            for(var c:kind.plan.cells){
+                boolean control=c.part()==FactoryPlan.Part.CORE;
+                cells.add(new Cell(c.offset(),c.part().block(kind.device),control?Role.CORE:Role.FRAME,control?FRONT:null));
+            }
             plans.add(Plan.of(kind.device,core,cells,FRONT));
         }
         return List.copyOf(plans);

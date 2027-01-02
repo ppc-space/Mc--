@@ -50,7 +50,7 @@ final class FactoryScreen extends AbstractContainerScreen<FactoryMenu>{
             case 4->id().equals("parallel")?"解除校准":"取消本批";
             case 8->"试送";case 9->"定位";case 16->"保留 "+v(14)+" 件";
             case 17->"发送 "+new String[]{"全部产物","主产物","副产物"}[v(15)];
-            case 18->"正面 "+DIR[v(102)]+" · 旋转";
+            case 18->"接面 "+DIR[v(102)]+" · 旋转";
             case 19->switch(id()){
                 case "abyss"->"保护 "+flag(1);case "well"->"基准光 "+flag(2);
                 case "polar"->"留一频基 "+flag(8);case "spectrum"->"扫描 "+flag(16);default->"允许吸收 "+flag(4);};
@@ -89,7 +89,7 @@ final class FactoryScreen extends AbstractContainerScreen<FactoryMenu>{
         line(g,(v(12)>0?"暂停":v(13)>0?"连续":"单批")+"  已完成 "+v(105)+" 批",124,TEXT);
         if(tab==2){
             int y0=33;
-            for(var s:font.split(Component.literal(Journey.tip(id())+"\n\n青框进料，金框出料。带点的接面按正面自动分配。点击接面可指定用途。"),109)){
+            for(var s:font.split(Component.literal(Journey.tip(id())+"\n\n青框进料，金框出料。带点的接面按接面方向分配，旋转不移动结构。点击接面可指定用途。"),109)){
                 g.drawString(font,s,183,y0,TEXT,false);if((y0+=12)>188)break;
             }
         }else if(tab==0){

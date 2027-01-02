@@ -68,18 +68,18 @@ final class Base77 {
     // Theme -2 denotes an original tower, -1 an undeveloped anchor.
     record Report(BlockPos at,BlockPos center,int radius,int reach,int flags,int rank,int theme,
                   int active,int completed,boolean enabled,boolean printing,boolean online,
-                  String state,String energy,String relay,int[] counts){}
+                  String state,String energy,String freight,String relay,int[] counts){}
     private static final SimpleChannel NET=NetworkRegistry.ChannelBuilder
         .named(ResourceLocation.fromNamespaceAndPath(VoidAperture.ID,"base_report"))
-        .networkProtocolVersion(()->"2").clientAcceptedVersions("2"::equals)
-        .serverAcceptedVersions("2"::equals).simpleChannel();
+        .networkProtocolVersion(()->"3").clientAcceptedVersions("3"::equals)
+        .serverAcceptedVersions("3"::equals).simpleChannel();
     static void register(){
         NET.messageBuilder(Report.class,0,NetworkDirection.PLAY_TO_CLIENT)
             .encoder((s,b)->{
                 b.writeBlockPos(s.at);b.writeBlockPos(s.center);
                 b.writeByte(s.radius).writeByte(s.reach).writeByte(s.flags).writeByte(s.rank).writeByte(s.theme);
                 b.writeByte(s.active).writeByte(s.completed).writeBoolean(s.enabled).writeBoolean(s.printing).writeBoolean(s.online);
-                b.writeUtf(s.state,256);b.writeUtf(s.energy,256);b.writeUtf(s.relay,256);
+                b.writeUtf(s.state,256);b.writeUtf(s.energy,256);b.writeUtf(s.freight,256);b.writeUtf(s.relay,256);
                 for(int n:s.counts)b.writeVarInt(n);
             })
             .decoder(b->{
@@ -87,10 +87,10 @@ final class Base77 {
                 int radius=b.readUnsignedByte(),reach=b.readUnsignedByte(),mask=b.readUnsignedByte(),rank=b.readUnsignedByte();
                 int theme=b.readByte(),active=b.readUnsignedByte(),completed=b.readUnsignedByte();
                 boolean enabled=b.readBoolean(),printing=b.readBoolean(),online=b.readBoolean();
-                String state=b.readUtf(256),energy=b.readUtf(256),relay=b.readUtf(256);
-                int[] counts=new int[12];
+                String state=b.readUtf(256),energy=b.readUtf(256),freight=b.readUtf(256),relay=b.readUtf(256);
+                int[] counts=new int[15];
                 for(int i=0;i<counts.length;i++)counts[i]=b.readVarInt();
-                return new Report(pos,center,radius,reach,mask,rank,theme,active,completed,enabled,printing,online,state,energy,relay,counts);
+                return new Report(pos,center,radius,reach,mask,rank,theme,active,completed,enabled,printing,online,state,energy,freight,relay,counts);
             })
             .consumerMainThread((s,c)->DistExecutor.unsafeRunWhenOn(Dist.CLIENT,()->()->BaseScreen77.show(s))).add();
     }
@@ -101,7 +101,7 @@ final class Base77 {
         int theme=s!=null?s.theme:Rebuild77.exists(w,at)?-2:-1;
         int rank=flags!=7?0:s==null?rank(w,at):s.rank(w);
         int active=s==null?Math.min(3,rank):s.active;
-        int[] data=new int[12];
+        int[] data=new int[15];
         int r=s==null?Restoration.RADIUS:s.reach();
         var center=s==null?at:s.center;
         if(r>0)for(int x=(center.getX()-r)>>4;x<=(center.getX()+r)>>4;x++)
@@ -110,7 +110,7 @@ final class Base77 {
                 if(chunk==null)continue;
                 for(var entity:chunk.getBlockEntities().values()){
                     if(!(entity instanceof R2Device d)||d.isRemoved()||center.distSqr(d.getBlockPos())>r*r)continue;
-                    int offset=switch(d.id()){case "logic"->0;case "spectrum"->3;case "anneal"->6;case "well"->9;default->-1;};
+                    int offset=switch(d.id()){case "logic"->0;case "spectrum"->3;case "anneal"->6;case "well"->9;case "abyss"->12;default->-1;};
                     if(offset<0)continue;
                     data[offset]++;
                     if(d.rate<0){data[offset+1]++;data[offset+2]-=d.rate;}
@@ -121,6 +121,6 @@ final class Base77 {
         String energy=s==null||active<2?"二期能源中枢投用后可调度":s.enabled?Industry79.status(w,center):"已关闭";
         NET.send(PacketDistributor.PLAYER.with(()->p),new Report(at,center,RuinNodes.radius(w,at),r,flags,rank,
             theme,active,s!=null?s.completed:active,s!=null&&s.enabled,s!=null&&s.printing,Relay77.online(w,at),
-            state,energy,Relay77.status(w,at),data));
+            state,energy,s==null||active<3?"三期工业生产区投用后启用":Industry79.freight(w,center),Relay77.status(w,at),data));
     }
 }

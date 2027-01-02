@@ -1,0 +1,14 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {"particle": "#rim", "rim": "void_aperture:block/workshop/winding_rim", "top": "void_aperture:block/workshop/winding_top", "foot": "void_aperture:block/workshop/winding_foot", "shadow": "void_aperture:block/workshop/winding_shadow", "wire": "void_aperture:block/workshop/winding_wire", "induction": "void_aperture:block/workshop/winding_induction", "terminal": "void_aperture:block/workshop/winding_terminal"},
+  "elements": [
+    {"from": [0, 0, 0], "to": [16, 2, 16], "faces": {"north": {"texture": "#rim"}, "south": {"texture": "#rim"}, "east": {"texture": "#rim"}, "west": {"texture": "#rim"}, "up": {"texture": "#top"}, "down": {"texture": "#foot"}}},
+    {"from": [0, 14, 0], "to": [16, 16, 16], "faces": {"north": {"texture": "#rim"}, "south": {"texture": "#rim"}, "east": {"texture": "#rim"}, "west": {"texture": "#rim"}, "up": {"texture": "#top"}, "down": {"texture": "#foot"}}},
+    {"from": [3, 2, 3], "to": [13, 14, 13], "faces": {"north": {"texture": "#shadow"}, "south": {"texture": "#shadow"}, "east": {"texture": "#shadow"}, "west": {"texture": "#shadow"}, "up": {"texture": "#shadow"}, "down": {"texture": "#shadow"}}},
+    {"from": [1, 3, 1], "to": [15, 5, 15], "faces": {"north": {"texture": "#wire"}, "south": {"texture": "#wire"}, "east": {"texture": "#wire"}, "west": {"texture": "#wire"}, "up": {"texture": "#wire"}, "down": {"texture": "#wire"}}},
+    {"from": [1, 6, 1], "to": [15, 8, 15], "faces": {"north": {"texture": "#induction"}, "south": {"texture": "#induction"}, "east": {"texture": "#induction"}, "west": {"texture": "#induction"}, "up": {"texture": "#induction"}, "down": {"texture": "#induction"}}},
+    {"from": [1, 9, 1], "to": [15, 11, 15], "faces": {"north": {"texture": "#wire"}, "south": {"texture": "#wire"}, "east": {"texture": "#wire"}, "west": {"texture": "#wire"}, "up": {"texture": "#wire"}, "down": {"texture": "#wire"}}},
+    {"from": [1, 12, 1], "to": [15, 14, 15], "faces": {"north": {"texture": "#wire"}, "south": {"texture": "#wire"}, "east": {"texture": "#wire"}, "west": {"texture": "#wire"}, "up": {"texture": "#wire"}, "down": {"texture": "#wire"}}},
+    {"from": [2, 8, 2], "to": [14, 9, 14], "faces": {"north": {"texture": "#terminal"}, "south": {"texture": "#terminal"}, "east": {"texture": "#terminal"}, "west": {"texture": "#terminal"}, "up": {"texture": "#terminal"}, "down": {"texture": "#terminal"}}}
+  ]
+}

@@ -49,7 +49,7 @@ public final class PortableTests {
         var user=new FakePlayer(w,new GameProfile(UUID.randomUUID(),"PortableTest"));
         var src=device(h,LEFT,"energy02");
         var dst=device(h,RIGHT,"well");
-        for(var f:Direction.Plane.HORIZONTAL)h.setBlock(RIGHT.relative(f),R2.IRON.get());
+        R2Tests.assemble(h,RIGHT);
         src.line.owner=dst.line.owner=user.getUUID();
         src.setItem(8,new ItemStack(R2.item("blank"),11));
         src.line.keep=4;

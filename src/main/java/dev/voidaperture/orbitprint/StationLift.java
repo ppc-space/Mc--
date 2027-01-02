@@ -64,7 +64,7 @@ final class StationLift {
         }
         for(int i=0;i<plan.size();i++)if((mask&(1L<<i))!=0){
             var pos=at(n,plan.get(i));
-            if(!MachineBoundary.permits(w,pos)||!WarpSurvival.clear(w,pos,p,n.getBlockPos())||!WarpMachines.available(w,pos,n.getBlockPos()))
+            if(!WarpSurvival.clear(w,pos,p,n.getBlockPos())||!WarpMachines.available(w,pos,n.getBlockPos()))
                 return new Clearance(pos,0);
             for(var local:plan.get(i).state().getCollisionShape(w,pos).toAabbs()){
                 var box=local.move(pos);
@@ -164,7 +164,10 @@ final class StationLift {
             }
             boolean repair=job.layer<=n.rank;
             n.rank=Math.max(n.rank,job.layer);success=true;
-            say(p,repair?"第 "+job.layer+" 层已修复。":"已升至 "+n.rank+" 级，解锁"+WarpKind.fromIndex(n.rank-1).title+"。");
+            if(repair)say(p,"第 "+job.layer+" 层已修复。");
+            else if(w.dimension()==dev.voidaperture.hollow.HollowGate.KEY)
+                say(p,"折跃站已展开至 "+n.rank+" 阶。空腔内可使用背包材料和临时信标就地施工。");
+            else say(p,"已升至 "+n.rank+" 级，解锁"+WarpKind.fromIndex(n.rank-1).title+"。");
             w.playSound(null,n.getBlockPos(),SoundEvents.AMETHYST_BLOCK_CHIME,SoundSource.BLOCKS,.85f,1.15f);
             for(var c:plan)if(c.tier()==job.layer)FormationFx.flash(w,at(n,c),0x65f6ff);
         }finally{
