@@ -5,6 +5,7 @@ import dev.voidaperture.StructureGuide.Cell;
 import dev.voidaperture.StructureGuide.Plan;
 import dev.voidaperture.StructureGuide.Role;
 import dev.voidaperture.VoidAperture;
+import dev.voidaperture.BlockGuide;
 import dev.voidaperture.Industry;
 import dev.voidaperture.Industry.Job;
 import java.util.*;
@@ -70,11 +71,47 @@ public final class VoidApertureJei implements IModPlugin {
             registration.addItemStackInfo(new ItemStack(Industry.item("fold_generator")),
                 Component.literal("折能燃料芯片每片 400 点，每刻向相邻储能设备输送最多 8 点。"));
         }
+        registerBlockInfo(registration);
+        var scope = ForgeRegistries.ITEMS.getValue(id("scope"));
+        if (scope != null) registration.addItemStackInfo(new ItemStack(scope), BlockGuide.overview());
         info(registration,"terminal_spatial_matter","exploration_only");
         info(registration,"singularity_core","collapse_assembly");
         info(registration,"orbit_controller","orbit_authorization");
         info(registration,"terminal_projector","terminal_assembly");
     }
+    private static void registerBlockInfo(IRecipeRegistration registration) {
+        var generated = new LinkedHashMap<String, List<Component>>();
+        for (var key : ForgeRegistries.BLOCKS.getKeys()) {
+            if (!ID.equals(key.getNamespace())) continue;
+            var block = ForgeRegistries.BLOCKS.getValue(key);
+            if (block == null) continue;
+            var purpose = BlockGuide.purpose(block);
+            if (purpose == null) continue;
+            var stack = new ItemStack(block);
+            if (!stack.isEmpty()) {
+                registration.addItemStackInfo(stack, purpose);
+            } else {
+                String entry = generatedBlockEntry(key.getPath());
+                generated.computeIfAbsent(entry, ignored -> new ArrayList<>())
+                    .add(block.getName().copy().append(" · ").append(purpose));
+            }
+        }
+        generated.forEach((entry, lines) -> {
+            var item = ForgeRegistries.ITEMS.getValue(id(entry));
+            if (item != null) registration.addItemStackInfo(new ItemStack(item), lines.toArray(Component[]::new));
+        });
+    }
+
+    private static String generatedBlockEntry(String path) {
+        if (path.startsWith("civic_")) return "plan";
+        if (path.startsWith("orbit_")) return "orbit_printer_core";
+        return switch (path) {
+            case "projection_image" -> "basic_projector";
+            case "terminal_image" -> "terminal_projector";
+            default -> "scope";
+        };
+    }
+
     private static void info(IRecipeRegistration registration,String path,String text) {
         var item=ForgeRegistries.ITEMS.getValue(id(path));
         if(item!=null)registration.addItemStackInfo(new ItemStack(item),tr(text));
